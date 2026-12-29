@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, dialog, Menu, session, shell, protocol, clipboard, safeStorage, net } = require("electron"); // session: TASKS.csv #300; shell: TASKS.csv #310; protocol: #562
+const { app, BrowserWindow, ipcMain, dialog, Menu, session, shell, protocol, clipboard, safeStorage, net, powerMonitor } = require("electron"); // session: TASKS.csv #300; shell: TASKS.csv #310; protocol: #562
 // User-reported bug: "there's a bug on the app that won't let me close it. I can only close it ending
 // the task" — App.jsx's beforeunload handler correctly calls e.preventDefault() when a tab has unsaved
 // changes (the standard web pattern, meant to trigger a native "leave site?" confirm), but Electron
@@ -282,14 +282,10 @@ function stopPythonSidecar() {
 // NOTE (#36 is a separate, still-open row): installers aren't code-signed yet, so an update download
 // will still show Windows SmartScreen/Mac Gatekeeper warnings same as a fresh manual install would —
 // this doesn't make that worse, just doesn't fix it either.
-// User report: clicking Help > Check for Updates... appeared to do nothing when already on the
-// latest version (a real, confusing gap — even a "no update" result should tell the person who
-// explicitly asked that the click actually did something, rather than the silent-unless-actionable
-// behavior that's correct for the automatic startup check). manualCheckInFlight distinguishes the
-// two triggers of the SAME autoUpdater instance/events so the renderer can show a transient
-// "you're up to date" confirmation only for a check the user actually asked for, not the routine
-// background one on launch.
-let manualCheckInFlight = false;
+// User report: clicking Help > Check for Updates... appeared to do nothing when already on the latest version: the events say manual: true for a check
+// the user asked for, and the renderer then answers "you're up to date"; the checks GeoStrix makes by itself stay silent about it.
+// TASKS.csv #6045 — when it looks by itself (5 s after the start, every 4 hours, after a sleep), and what is sent: electron/updateChecks.js
+let updates = null;
 // TASKS.csv #473 — the portable zip carries app-update.yml too (electron-builder writes it whenever an NSIS
 // target exists), so a zip copy offered "Download / Restart & install": that ran the NSIS INSTALLER into the
 // default install folder, left the zip copy on the old version (offering the update forever) and created a
@@ -298,13 +294,13 @@ const IS_PORTABLE = app.isPackaged && process.platform === "win32" && !fs.exists
 function setupAutoUpdater() {
   autoUpdater.autoDownload = false;
   autoUpdater.autoInstallOnAppQuit = false;
-  const send = (event, payload) => mainWindow?.webContents.send("updater-event", { event, ...payload });
-  autoUpdater.on("checking-for-update", () => send("checking", { manual: manualCheckInFlight }));
-  autoUpdater.on("update-available", (info) => { send("available", { version: info.version, manual: manualCheckInFlight, portable: IS_PORTABLE }); manualCheckInFlight = false; }); // #473
-  autoUpdater.on("update-not-available", () => { send("not-available", { manual: manualCheckInFlight, currentVersion: app.getVersion() }); manualCheckInFlight = false; });
-  autoUpdater.on("error", (err) => { installing = false; send("error", { message: err.message, manual: manualCheckInFlight }); manualCheckInFlight = false; });
-  autoUpdater.on("download-progress", (p) => send("downloading", { percent: Math.round(p.percent) }));
-  autoUpdater.on("update-downloaded", (info) => send("downloaded", { version: info.version }));
+  updates = require("./updateChecks.js").createUpdateChecks({
+    updater: autoUpdater, send: (e) => mainWindow?.webContents.send("updater-event", e), portable: IS_PORTABLE, currentVersion: app.getVersion(),
+    allowed: app.isPackaged && updateSupport(process.platform).checks, on: readPrefs().checkUpdatesAtStartup !== false, // #591, #4092
+    onInstallFailed: () => { installing = false; },
+  });
+  powerMonitor.on("resume", () => updates.wake());
+  updates.start();
 }
 
 // TASKS.csv #321 — see the spawn() env comment in startPythonSidecar.
@@ -335,23 +331,11 @@ app.on("will-quit", () => addons.stopAll());
 ipcMain.handle("updater-check", async () => {
   if (!app.isPackaged) return { ok: false, message: "Update checks only run in a packaged build (see electron-updater's own requirement — there's no publish feed to check against in a dev run)." };
   if (!updateSupport(process.platform).checks) return { ok: false, message: updateSupport(process.platform).message }; // TASKS.csv #4092 — no Linux feed
-  manualCheckInFlight = true;
-  try {
-    await autoUpdater.checkForUpdates();
-    return { ok: true };
-  } catch (err) {
-    manualCheckInFlight = false;
-    return { ok: false, message: err.message };
-  }
+  return updates.check();
 });
 ipcMain.handle("updater-download", async () => {
   if (IS_PORTABLE) return { ok: false, portable: true, message: "Portable copy: download the installer from GitHub Releases." }; // #473; #4099 — the zip is no longer published
-  try {
-    await autoUpdater.downloadUpdate();
-    return { ok: true };
-  } catch (err) {
-    return { ok: false, message: err.message };
-  }
+  return updates.download();
 });
 // TASKS.csv #461 — quitAndInstall starts the NSIS installer FIRST, and in update mode NSIS kills every
 // GeoStrix process after ~1.3 s; the window "close" guard below would show its blocking "Unsaved changes"
@@ -374,6 +358,7 @@ ipcMain.handle("updater-install", async () => {
   if (mainWindow && !mainWindow.isDestroyed() && !(await mayCloseSectionsAsk(mainWindow, [...sectionTabs.keys()]))) return { ok: false, cancelled: true }; // sections' unsaved lines too: once the installer runs it is too late to ask
   installing = true; // the close guard must not re-ask while the installer is closing the app
   try { stopPythonSidecar(); } catch (_) { /* best effort */ }
+  updates.installing();
   setImmediate(() => autoUpdater.quitAndInstall());
   return { ok: true };
 });
@@ -1880,8 +1865,8 @@ function buildMenu() {
         { label: L("Keyboard Shortcuts"), accelerator: "CmdOrCtrl+/", click: () => mainWindow?.webContents.send("menu", "shortcuts") },
         // TASKS.csv #591 — the startup check is network contact the user didn't start (camp satellite links,
         // firewalled laptops, "offline and private"): it can be switched off; the manual check stays
-        { label: L("Check for Updates at Startup"), type: "checkbox", checked: readPrefs().checkUpdatesAtStartup !== false, click: (item) => writePrefs({ checkUpdatesAtStartup: item.checked }) },
-        { label: L("Check for Updates…"), click: () => { if (!updateSupport(process.platform).checks) { mainWindow?.webContents.send("updater-event", { event: "error", message: updateSupport(process.platform).message, manual: true }); return; } manualCheckInFlight = true; autoUpdater.checkForUpdates().catch((err) => { manualCheckInFlight = false; mainWindow?.webContents.send("updater-event", { event: "error", message: err.message, manual: true }); }); } },
+        { label: L("Check for Updates at Startup"), type: "checkbox", checked: readPrefs().checkUpdatesAtStartup !== false, click: (item) => { writePrefs({ checkUpdatesAtStartup: item.checked }); updates.setOn(item.checked); } },
+        { label: L("Check for Updates…"), click: () => { if (!updateSupport(process.platform).checks) { mainWindow?.webContents.send("updater-event", { event: "error", message: updateSupport(process.platform).message, manual: true }); return; } updates.check(); } },
         // Bug fix while touching this menu: "About GeoStrix" sent a "menu"/"about" action that nothing
         // on the renderer side ever handled — clicking it silently did nothing. Now shares the same
         // modal as the new Keyboard Shortcuts entry (see ShortcutsModal in App.jsx), just opened to a
@@ -2091,10 +2076,6 @@ app.whenReady().then(async () => {
   { const m = readPrefs().mcp; if (m?.remember && m?.enabled) mcp().resumeIfRemembered(); } // TASKS.csv #3190 — AI App Access, on again only when it was left on with 'remember'
   // TASKS.csv #440 — the Python sidecar is started on first use (see startPythonSidecar), not here.
   setupAutoUpdater();
-  // A short delay so the startup update check doesn't compete with the app's own initial render/
-  // autosave-recovery-prompt work for network priority on a slow connection — same reasoning as any
-  // other "let the app feel responsive first" deferred background task.
-  if (app.isPackaged && updateSupport(process.platform).checks && readPrefs().checkUpdatesAtStartup !== false) setTimeout(() => autoUpdater.checkForUpdates().catch(() => {}), 5000); // #591 — unless switched off
 });
 app.on("window-all-closed", () => { if (process.platform !== "darwin") app.quit(); });
 app.on("activate", () => { if (BrowserWindow.getAllWindows().length === 0) createMainWindow(); });

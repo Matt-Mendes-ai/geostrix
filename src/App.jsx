@@ -53,6 +53,7 @@ import { HIDDEN_TABS } from "./lib/features.js"; // TASKS.csv #3897 — Mine Des
 import { groupModules, TIER_CAPTION, TIER_GROUP_LABEL } from "./lib/moduleTiers.js"; // TASKS.csv #3890
 import { noMarks } from "./lib/pageText.js"; // TASKS.csv #5857
 import { useImportGate } from "./lib/useImportGate.js"; // TASKS.csv #3931 — every file input waits while a project is coming forward
+import { freshNotice, later, nextNotice, promptFor } from "./lib/updateNotice.js"; // TASKS.csv #6045
 import { askAlert, onTakeDown } from "./lib/confirmDialog.js"; // TASKS.csv #3957; onTakeDown: #5436
 // TASKS.csv #224 (software-design-specialist audit finding: "grep for import()/React.lazy across src/
 // returns one hit -- a comment. A fresh launch eagerly fetches ~100 modules including three, geotiff,
@@ -136,6 +137,7 @@ const recoveryCheck = oncePerWindow(() => recoveryCheck.fn());
 const uncleanExitCheck = oncePerWindow(() => problemReportInfo());
 
 const LAT_LON_FMT = { minimumFractionDigits: 5, maximumFractionDigits: 5, useGrouping: false }; // TASKS.csv #3875
+let updateNotice = freshNotice(); // TASKS.csv #6045 — a change of language mounts App again: "Later", and an update ready to install, are kept
 export default function App() {
   const store = useStore();
   const importGate = useImportGate(); // TASKS.csv #3931
@@ -273,17 +275,11 @@ export default function App() {
   // TASKS.csv #37 — auto-update status. Only the states worth surfacing to the user get shown in the
   // status bar (below) — "checking"/"not-available" stay silent, since a routine background check
   // finding nothing is not something worth a persistent UI element for.
-  const [updater, setUpdater] = useState({ event: "idle" });
-  useEffect(() => onUpdaterEvent(setUpdater), []);
-  // TASKS.csv #915 — the update dialog in the middle of the app; "Later" hides it for this session (per stage: a later
-  // "downloaded" still shows once)
-  const [updateLater, setUpdateLater] = useState(() => new Set());
-  // the progress events carry no version: keep the last one seen, so the dialog does not read "v?" while downloading
-  const lastUpdateVersion = useRef(null);
-  if (updater.version) lastUpdateVersion.current = updater.version;
-  const upd = { ...updater, version: updater.version || lastUpdateVersion.current };
-  const updateStage = upd.event === "available" || upd.event === "downloading" ? "get" : upd.event === "downloaded" ? "install" : null;
-  const showUpdatePrompt = !!updateStage && !updateLater.has(`${upd.version || ""}|${updateStage}`);
+  // TASKS.csv #915, #6045 — the dialog in the middle or the status bar alone, and what "Later" was said to: lib/updateNotice.js
+  const [notice, setNotice] = useState(() => updateNotice);
+  const tellUpdate = (f) => setNotice((updateNotice = f(updateNotice)));
+  const { updater } = notice;
+  useEffect(() => onUpdaterEvent((e) => tellUpdate((n) => nextNotice(n, e))), []);
   // TASKS.csv #834 — the full EPSG registry (~1 MB, its own chunk): right away when the project's CRS needs it, otherwise
   // in idle time a few seconds after start, so every file / layer lookup finds it without slowing the start
   const [, setEpsgReg] = useState(0);
@@ -301,7 +297,7 @@ export default function App() {
   // Self-clears after a few seconds rather than sitting in the status bar permanently.
   useEffect(() => {
     if (updater.event !== "not-available" || !updater.manual) return;
-    const t = setTimeout(() => setUpdater((cur) => (cur.event === "not-available" ? { event: "idle" } : cur)), 4000);
+    const t = setTimeout(() => tellUpdate((n) => (n.updater.event === "not-available" ? nextNotice(n, { event: "idle" }) : n)), 4000);
     return () => clearTimeout(t);
   }, [updater]);
 
@@ -838,7 +834,7 @@ export default function App() {
       {helpAt && <Suspense fallback={null}><HelpPane key={helpAt.n} initialId={helpAt.id} initialQuery={helpAt.query} area={MODULES.find((m) => m.id === active)?.label || null} onClose={() => setHelpAt(null)} /></Suspense>}{/* #1966 */}
       {dataTable && <Suspense fallback={null}><DrillTableModal key={dataTable.n} request={dataTable} onClose={() => setDataTable(null)} /></Suspense>}
       {shortcutsTab && <Suspense fallback={null}><ShortcutsModal initialTab={shortcutsTab} pyStatus={pyStatus} onClose={() => setShortcutsTab(null)} /></Suspense>}
-      {showUpdatePrompt && <Suspense fallback={null}><UpdatePrompt updater={upd} onLater={() => setUpdateLater((s) => new Set(s).add(`${upd.version || ""}|${updateStage}`))} /></Suspense>}{/* TASKS.csv #915 */}
+      {promptFor(notice) && <Suspense fallback={null}><UpdatePrompt updater={notice.shown} onLater={() => tellUpdate(later)} /></Suspense>}{/* TASKS.csv #915 */}
       {mineCopy && <Suspense fallback={null}><MineGridCopyDialog onClose={() => setMineCopy(false)} /></Suspense>}
       {kmzOpen && <Suspense fallback={null}><ProjectKmzDialog store={store} onExport={runKmzExport} onClose={() => setKmzOpen(false)} /></Suspense>}{/* TASKS.csv #3087 */}
       {reportOpen && (
