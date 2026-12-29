@@ -52,5 +52,5 @@ test("wiring: the value rules on arithmetic axes; 'Below' and the saved directio
   assert.match(s, /THRESHOLD_METHODS\.filter\(\(m\) => !ARITH_RULES\.has\(m\.id\)\) : THRESHOLD_METHODS\.filter\(\(m\) => !LOG_RULES\.has\(m\.id\)\)/);
   assert.match(s, /\.\.\.\(isLowRule\(method\) \? \{ direction: "below" \} : \{\}\)/);
   assert.match(s, /isLowRule\(method\) \? tr\("Below"\) : tr\("Above"\)/);
-  assert.match(s, /isLowRule\(method\) \? v <= p\.cand\.values\[method\] : v >= p\.cand\.values\[method\]/);
+  assert.match(s, /thresholdCount\(p, p\.cand\.values\[method\], isLowRule\(method\)/); // #6018 counts by the files' rule
 });

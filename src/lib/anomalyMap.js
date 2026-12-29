@@ -26,7 +26,7 @@ import { CATEGORY_COLORS, assignCodeColours } from "./codeColour.js"; // TASKS.c
 import { isNoValue } from "./nullText.js"; // TASKS.csv #4245 — NULL / NA in a flag column are no value
 import { textAttrFields, textAttrFieldGroups, numericAttrValues } from "./textAttrFields.js"; // TASKS.csv #4263; numericAttrValues: #4261
 import { rampColours } from "./mapGraduated.js"; // TASKS.csv #4261
-import { populations, groupKeyFn, candidateThresholds, robustZ, quantileSorted, defaultPopulations, populationSummary, surfaceThresholdIn } from "./thresholds.js"; // surfaceThresholdIn: #5140
+import { populations, groupKeyFn, candidateThresholds, robustZ, quantileSorted, defaultPopulations, populationSummary, surfaceThresholdIn, limitTooHigh, thresholdVerdict } from "./thresholds.js"; // surfaceThresholdIn: #5140
 import { valueIn } from "./geochem.js";
 import { isBelowDetection } from "./assayFlags.js";
 import { gradeUnitLabel } from "./geochemColumns.js"; // TASKS.csv #3749 — g/t for a precious metal stored in ppm, in the labels
@@ -62,7 +62,7 @@ export function unrankableBelow(samples, symbol, { valueOf, keyOf, cutOf = anoma
       p.idx.forEach((i, k) => { if (isBelowDetection(samples[i], symbol)) below.push([samples[i], p.values[k]]); else found.push(p.values[k]); });
       if (!below.length) continue;
       const cut = cutOf(p, found);
-      if (cut != null) below.forEach(([s, v]) => { if (2 * v > cut * (1 + 1e-9)) out.add(s); });
+      below.forEach(([s, v]) => { if (limitTooHigh(v, cut)) out.add(s); });
     }
   }
   return out;
@@ -188,7 +188,8 @@ export function anomalyClasses(samples, cfg, { units = {}, mapLayers = [], thres
         p.idx.forEach((i, k) => {
           const v = p.values[k], nd = isBelowDetection(samples[i], sym); // #5507 — below detection: never above the lowest class by a tie
           if (nd && !below && 2 * v > p75) under = true;
-          classOf[i] = below ? (t != null && v <= t ? 2 : v <= p25 ? 1 : 0) : nd ? 0 : t != null && v >= t ? 2 : v >= p75 && lowRank(v) ? 1 : 0;
+          const hit = thresholdVerdict(v, nd, t, below) === "yes"; // #6018 — the CSVs' rule
+          classOf[i] = hit ? 2 : below ? (v <= p25 ? 1 : 0) : !nd && v >= p75 && lowRank(v) ? 1 : 0;
         });
       });
       label = `${sym} (${gradeUnitLabel(sym, unit)}): ${saved.methodLabel}${saved.ref ? ` (${saved.ref})` : ""}, populations by ${String(saved.groupLabel || groupBy).toLowerCase()}, decided ${saved.decided}`;

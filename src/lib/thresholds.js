@@ -151,6 +151,17 @@ export const THRESHOLD_METHODS = [
   { id: "amean2sdLow", label: "Mean − 2 SD (depletion)", ref: "", assumption: "The low side: a sample at or below it is depleted (an element lost in alteration, say). On the values themselves; assumes one roughly normal population.", arith: true, low: true },
 ];
 export const ARITH_RULES = new Set(THRESHOLD_METHODS.filter((m) => m.arith).map((m) => m.id)); // #3173
+// TASKS.csv #6018 — one verdict for a result against a threshold, for the anomaly map, the threshold CSVs and the counts of the window. v: the stored value (half the limit
+// of a '<x' result); below: it is one. '<10' against 1.95 could be either: UNRANKED, never 'yes' by its half. '<1' against 1.95 is a 'no', and a 'yes' of a depletion rule
+export const UNRANKED = "limit too high to rank";
+export const limitTooHigh = (v, cut) => cut != null && 2 * v > cut * (1 + 1e-9);
+export const thresholdVerdict = (v, below, t, low = false) => (t == null ? "" : below && limitTooHigh(v, t) ? UNRANKED : (low ? v <= t : !below && v >= t) ? "yes" : "no");
+// how many of a population's results a threshold flags, and how many it cannot judge; belowAt(k): the k-th value is below detection
+export function thresholdCount(p, t, low, belowAt) {
+  let n = 0, unranked = 0;
+  p.values.forEach((v, k) => { const r = thresholdVerdict(v, belowAt(k), t, low); if (r === "yes") n++; else if (r === UNRANKED) unranked++; });
+  return { n, unranked };
+}
 export const isLowRule = (id) => !!THRESHOLD_METHODS.find((m) => m.id === id)?.low; // #3173 — the anomaly is at or below the threshold
 // TASKS.csv #3070 (split from #2912, review #2876 WA iron) — the rules worked out on log10 values. On Fe of an iron ore (20-65 %) Thresholds
 // drew 'log10 Fe' and offered Mean + 2 SD (log) = 87 %: a percentage-scale major is not log-normal, and these rules assume it is.

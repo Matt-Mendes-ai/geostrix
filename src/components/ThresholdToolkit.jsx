@@ -9,7 +9,7 @@ import { useLeadCommodity } from "../lib/useLeadCommodity.js"; // #1523 — Au o
 import { Download } from "./icons.js";
 import { valueIn } from "../lib/geochem.js";
 import { arrMin, arrMax } from "../lib/arrayStats.js"; // TASKS.csv #2902 — no Math.min / max(...spread) over a population (#371)
-import { missingThresholdIn } from "../lib/thresholds.js"; // TASKS.csv #5149
+import { missingThresholdIn, thresholdCount } from "../lib/thresholds.js"; // TASKS.csv #5149; thresholdCount: #6018
 import { THRESHOLD_METHODS, MIN_N_BREAKS, MIN_N_ROBUST, candidateThresholds, groupOptions, groupKeyFn, populations, normalQuantile, hasMixedSources, intervalLength, DRILL_DOMAINS, drillDomainKeyFn } from "../lib/thresholds.js"; import { thresholdUnreachable, usableDefaultMethod, LOG_RULES, thresholdScale, ARITH_RULES, isLowRule } from "../lib/thresholds.js"; import { linTicks } from "./GeochemPlot.jsx"; // ARITH_RULES / isLowRule: #3173; // LOG_RULES, thresholdScale, linTicks: #3070 // drill: TASKS.csv #2196
 import { DISPLAY_UNITS, isPlainUnit, displayUnitOf, displayFactor, toDisplay } from "../lib/displayUnits.js"; // TASKS.csv #3236 / #3290
 import { gradeUnitLabel } from "../lib/geochemColumns.js"; // TASKS.csv #3749 — g/t for a precious metal stored in ppm, in every label here
@@ -207,7 +207,7 @@ export default function ThresholdToolkit({ surfaceSamples = [], surfaceElements 
                   <td style={td}>{p.summary.n}</td>
                   <td style={{ ...td, color: p.summary.censoredPct > 30 || p.zero ? "var(--color-warn-text)" : undefined }} title={p.zero ? tr("{n} more reported as 0 by the source (below detection or not analysed: the layer does not say), not in n or these statistics", { n: p.zero }) : undefined}>{p.zero ? tr("{pct} (+{n} at 0)", { pct: Math.round(p.summary.censoredPct), n: p.zero }) : Math.round(p.summary.censoredPct)}</td>
                   {shownMethods.map((m) => { const off = thresholdUnreachable(p.cand.values[m.id], p.summary, unit, !!m.low); /* #2507 */ return <td key={m.id} title={off ? tr("Above every sample of this population (its highest is {max} {unit}): no anomaly by this rule", { max: fmt(sh(p.summary.max)), unit: dispUnit }) : undefined} style={{ ...td, fontWeight: method === m.id ? 600 : 400, background: method === m.id ? "var(--color-selected-bg)" : undefined, color: off ? "var(--color-text-disabled)" : undefined, textDecoration: off ? "line-through" : undefined }}>{fmt(sh(p.cand.values[m.id]))}</td>; })}
-                  <td style={td}>{p.cand.values[method] == null ? "—" : p.values.filter((v) => (isLowRule(method) ? v <= p.cand.values[method] : v >= p.cand.values[method])).length}</td>
+                  {(() => { const c = p.cand.values[method] == null ? null : thresholdCount(p, p.cand.values[method], isLowRule(method), (k) => flaggedLt(popData[p.idx[k]])); /* #6018 — the file's own count */ return <td style={td} title={c?.unranked ? tr("Limit too high to rank: {n}.", { n: c.unranked }) : undefined}>{c ? c.n : "—"}</td>; })()}
                 </tr>
               ))}
             </tbody>
