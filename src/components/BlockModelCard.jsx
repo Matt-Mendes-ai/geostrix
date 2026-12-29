@@ -18,6 +18,7 @@ import { writtenModel } from "../lib/viewer/geomath.js";
 import UnmeasuredChoice from "./UnmeasuredChoice.jsx";
 import { usePrompt } from "./usePrompt.jsx";
 import { offersGradeTonnage } from "../lib/gradeTonnage.js";
+import { fileLabel, statedProperty } from "../lib/modelSource.js"; // TASKS.csv #5992
 import { askConfirm } from "../lib/confirmDialog.js";
 import { ArrowDownToLine, Box, ChevronDown, ChevronRight, Download, Eye, EyeOff, PackageOpen, Palette, Scale, Trash2, ZoomIn } from "./icons.js";
 import { RowPick, Squares } from "./tileParts.jsx";
@@ -87,7 +88,7 @@ export default function BlockModelCard({ open, onOpen, withSet = false /* #3014 
   // and hovering the label shows the parameters that produced them.
   // #1842 — a model of named units (solids from surfaces, a GemPy block) is not a CSV and its codes are not grades
   const categorical = !!model.valueLabels;
-  const sourceLabel = categorical && (model.source === "surfaces" || model.source === "gempy") ? tr("Modelled units") : model.source === "ubc" ? "UBC" : model.source === "omf" ? "OMF" : model.source === "geoh5" ? "geoh5" /* #5991 */ : model.source === "simpeg" ? "SimPEG" : model.source === "res3dinv" ? "Res3DInv" /* #4078 */
+  const sourceLabel = categorical && (model.source === "surfaces" || model.source === "gempy") ? tr("Modelled units") : fileLabel(model.source) /* #5991, #5992 */ ? fileLabel(model.source) : model.source === "simpeg" ? "SimPEG"
     : String(model.source || "").startsWith("estimate-") ? tr("Estimate") : String(model.source || "").startsWith("support-index-") ? tr("Support index")
     : model.source === "kriging-variance" ? tr("Kriging variance") : model.source === "geoml" ? "geoML" : model.source === "gempy-ensemble" ? tr("Realizations") /* #5944 — GeoStrix made it: it was "CSV" */ : model.source === "calc" ? tr("Calculated") /* #3596 */ : "CSV"; // #1418 — kriging variance / geoML were "CSV"
   const p = model.params;
@@ -112,7 +113,7 @@ export default function BlockModelCard({ open, onOpen, withSet = false /* #3014 
       {open && <>
         {/* TASKS.csv #711 — an OMF / UBC volume names no property or unit: the user says what the values are (stored as model.property). #1786 — every block model of values */}
         {!categorical && <div className="bm-line"><span>{tr("Values are")}</span>
-          <RowPick value={model.params?.declaredGrade && !model.property ? "__grade" /* #2667 */ : VOXEL_PROPERTIES.includes(model.property) ? model.property : model.property ? "__other" : ""} aria-label={tr("What the values of \"{name}\" are", { name: model.name })}
+          <RowPick value={model.params?.declaredGrade && !model.property ? "__grade" /* #2667 */ : VOXEL_PROPERTIES.includes(model.property) ? model.property : statedProperty(model) ? "__other" : ""} aria-label={tr("What the values of \"{name}\" are", { name: model.name })}
             onChange={async (e) => { const v = e.target.value;
               // TASKS.csv #2667 — a grade: its element and unit (Grade-tonnage then offered on a CSV model); a property chosen after one drops it
               if (v === "__grade") { askPrompt(tr("Which element and unit are the values? (e.g. Cu ppm, Au g/t, Fe %)"), model.params?.declaredGrade ? `${model.params.element} ${model.params.unit}` : "", (txt) => { const g = parseGradeLabel(txt); if (g) onUpdate(model.id, { property: null, propertyChosen: true, params: { ...(model.params || {}), element: g.element, unit: g.unit, declaredGrade: true } }); }); return; }
@@ -128,7 +129,7 @@ export default function BlockModelCard({ open, onOpen, withSet = false /* #3014 
             <option value="">{!model.property && model.params?.element && !model.params?.declaredGrade ? (model.params.unit ? tr("{el} ({unit}), from the estimate", { el: isGeomlSpread(model) ? `${model.params.element} P90 − P10` : model.params.element, unit: gradeUnitLabel(model.params.element, model.params.unit) /* #3286 (3) */ }) : tr("{el}, from the estimate", { el: isGeomlSpread(model) ? `${model.params.element} P90 − P10` : model.params.element })) : own || tr("Not stated (the file names no unit)")}</option>
             {VOXEL_PROPERTIES.map((v) => <option key={v} value={v}>{tr(v)}</option>)}
             <option value="__grade">{model.params?.declaredGrade ? tr("{el} ({unit}), a grade", { el: model.params.element, unit: model.params.unit }) : tr("A grade (element, unit)…")}</option>{/* #2667 */}
-            <option value="__other">{model.property && !VOXEL_PROPERTIES.includes(model.property) ? model.property : tr("Other…")}</option>
+            <option value="__other">{statedProperty(model) && !VOXEL_PROPERTIES.includes(model.property) ? model.property : tr("Other…")}</option>
           </RowPick>
           {onReciprocal && /^(Conductivity|Resistivity)/.test(model.property || "") && <button className="gs-btn gs-btn--sm" style={{ flexShrink: 0 }} type="button" onClick={() => onReciprocal(model)} title={tr("Adds a copy of this model at 1 / x (S/m conductivity to ohm·m resistivity, and back); the model itself is unchanged.")}>{/^Conductivity/.test(model.property) ? tr("As resistivity (1 / x)") : tr("As conductivity (1 / x)")}</button>}{/* TASKS.csv #3809 */}
         </div>}

@@ -1,0 +1,9 @@
+// TASKS.csv #5992 — the block models read from another program's file (or a table): one list, for the card's label and for what waits until the user says what the values are.
+// OMF was named by itself in each place, so geoh5 and GOCAD models were called "CSV" (#5991) and a geophysics model from them got a tonnage table (#1592).
+const FILE_LABEL = { csv: "CSV", "blockmodel-csv": "CSV", omf: "OMF", geoh5: "geoh5", gocad: "GOCAD", ubc: "UBC", res3dinv: "Res3DInv" };
+export const fileLabel = (source) => (Object.hasOwn(FILE_LABEL, source || "") ? FILE_LABEL[source] : null);
+export const isFromFile = (m) => fileLabel(m?.source) != null;
+
+// A GOCAD file names its property ("Au", "Density") and the import keeps the name; that is a column's name, as an OMF attribute's is, not what the values are: only its unit,
+// or the user's own choice, says it. -> the model's property when it is one, else null
+export const statedProperty = (m) => (m?.source === "gocad" && !m.propertyChosen && !m.unit ? null : m?.property || null);
