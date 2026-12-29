@@ -10,6 +10,7 @@ import { headerUnit } from "./assayCells.js"; // TASKS.csv #5688
 import { DIP_MARK_COL, DIP_MARK } from "./dipSign.js"; // TASKS.csv #5739
 import { LAYER_META } from "./layers.js"; // TASKS.csv #6025
 import { LIMIT } from "./detectionLimit.js"; // TASKS.csv #6027
+import { settingsLine } from "./ownTables.js"; // TASKS.csv #6025
 
 export async function geoh5ToProjectObjects(arrayBuffer, maxCells, opts = {}) {
   const ws = await parseGeoh5(arrayBuffer);
@@ -80,21 +81,24 @@ export function drillholeTables(holes, base = "geoh5", own = false) {
   if (!own) { if (ptN.length) out.push({ name: `${b}_points.csv`, text: csv(["hole_id", "depth", ...ptN], readings.map((r) => [r.hole, r.md, ...ptN.map(r.at)])) }); return out; }
   readingLogs(logs, readings, ptN);
   const taken = new Set();
-  const write = (log, rows, names, more = "") => {
+  const write = (log, rows, names) => {
     const cols = [...new Set([log, ...names])].filter((k) => k === log || rows.some((r) => !none(r.at(k)))), spans = rows.some((r) => r.from != null), depths = rows.some((r) => r.md != null), planes = log === LAYER_META.structure.label;
     // a built-in log is from / to in the import, a reading of one has from = to (#605); a structure is at a depth (the import takes its From when it has no other, #1345)
     const asSpan = depths && builtIn(log) && !planes, head = asSpan ? ["from", "to"] : [...(spans ? ["from", "to"] : []), ...(depths ? ["depth"] : [])];
-    let n = safeName(log) + more; while (taken.has(n.toLowerCase())) n += "_2"; taken.add(n.toLowerCase());
+    let n = safeName(log); while (taken.has(n.toLowerCase())) n += "_2"; taken.add(n.toLowerCase());
     out.push({ name: `${b}_${n}.csv`, text: csv(["hole_id", ...head, ...cols], rows.map((r) => [r.hole, ...head.map((k) => (k === "depth" ? r.md ?? r.from : asSpan ? r[k] ?? r.md : r[k])), ...cols.map(r.at)])) });
   };
-  for (const [log, { rows, names }] of logs) {
-    const at = builtIn(log) ? [] : rows.filter((r) => r.md != null), over = at.length ? rows.filter((r) => r.md == null) : rows;
-    // a custom layer with both: two tables, as the import reads a custom table as intervals or as depths (#2338); each is a layer of its own, so none takes the other's place
-    if (over.length) write(log, over, names);
-    if (at.length) write(log, at, names, over.length ? "_readings" : "");
-  }
+  // a custom layer is written as our own tables have one, with the line that names it (#5765): the import adds it as that layer, intervals and readings together. Guessed by its column, it went to Lithology
+  const writeOwn = (log, rows, names) => {
+    const cols = names.filter((k) => k !== log && rows.some((r) => !none(r.at(k)))), head = [...(rows.some((r) => r.from != null) ? ["from", "to"] : []), ...(rows.some((r) => r.md != null) ? ["depth"] : [])], base = `custom_${safeName(log)}`;
+    let n = base; for (let i = 2; taken.has(n.toLowerCase()); i++) n = `${base}_${i}`; taken.add(n.toLowerCase());
+    out.push({ name: `${n}.csv`, layer: settingsLine(`${n}.csv`, { name: log }), text: csv(["hole_id", ...head, "value", ...cols], rows.filter((r) => !none(r.at(log))).map((r) => [r.hole, ...head.map((k) => (k === "depth" ? r.md : r[k])), r.at(log), ...cols.map(r.at)])) });
+  };
+  for (const [log, { rows, names }] of logs) (builtIn(log) ? write : writeOwn)(log, rows, names);
   return out;
 }
+// the tables as files for the 3D View's import
+export const tableFiles = (tables) => tables.map((d) => Object.assign(new File([d.text], d.name, { type: "text/csv" }), d.layer ? { gsProvenance: d.layer } : {}));
 // TASKS.csv #6025 — a file GeoStrix wrote comes back as one table a log, its intervals and its readings with all their fields: the import takes one log a table, and a second table of a log takes
 // the place of the first in the same holes. A built-in log is known by its value's column; a custom layer's value was written before its other fields, so it is its first column of its own
 const none = (v) => v == null || v === "" || Number.isNaN(v);

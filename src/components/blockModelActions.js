@@ -185,7 +185,7 @@ export function useBlockModelActions() {
       // is sure of and opens the mapping dialog for the rest (assays to Geochem, logs to their layer); the dip sign is its own check's (#2886)
       if (res.drillholeTables?.length) {
         goToModule?.("viewer");
-        requestModuleAction("import-dropped-files", { files: res.drillholeTables.map((d) => new File([d.text], d.name, { type: "text/csv" })), origin: "geophysics", notes: [tr("{name}: {n} drillhole(s) with {s} survey station(s), read as {tables}. Dips are negative down, as geoh5 writes them.", { name: file.name, n: res.drillholes, s: res.surveyStations ?? 0, tables: res.drillholeTables.map((d) => d.name).join(", ") })] }); // counts and the dip convention said: Main's ask, so a user can check them against ANALYST
+        requestModuleAction("import-dropped-files", { files: (await import("../lib/geoh5Import.js")).tableFiles(res.drillholeTables), origin: "geophysics", notes: [tr("{name}: {n} drillhole(s) with {s} survey station(s), read as {tables}. Dips are negative down, as geoh5 writes them.", { name: file.name, n: res.drillholes, s: res.surveyStations ?? 0, tables: res.drillholeTables.map((d) => d.name).join(", ") })] }); // counts and the dip convention said: Main's ask, so a user can check them against ANALYST
       }
     } catch (err) {
       setOmfError(failNote("omf", err));

@@ -8,7 +8,8 @@ import { writeGeoh5 } from "../src/lib/geoh5Write.js";
 import { parseGeoh5 } from "../src/lib/geoh5.js";
 import { projectGeoh5Elements } from "../src/lib/geoh5Export.js";
 import { omfElementsFromProject } from "../src/lib/omfProjectExport.js";
-import { drillholeTables } from "../src/lib/geoh5Import.js";
+import { drillholeTables, tableFiles } from "../src/lib/geoh5Import.js";
+import { runImport, said } from "./helpers/importPipeline.mjs";
 import { guessTargetFor, guessMapping } from "../src/lib/layersImport.js";
 import { LAYER_META } from "../src/lib/layers.js";
 import { normNumericInterval } from "../src/lib/viewer/importHelpers.js";
@@ -53,19 +54,35 @@ test("#6025 geoh5: intervals stay intervals and readings stay readings, in every
   delete rows["t_collars.csv"];
   assert.deepEqual(rows, {
     "t_Lithology.csv": ["hole_id,from,to,Lithology,comment", "A,0,60,TUFF,banded", "A,60,100,RHY,massive", "B,0,100,TUFF,"],
-    "t_Water.csv": ["hole_id,from,to,Water", "A,1,3,dry", "A,3,9,wet"],
-    "t_Water_readings.csv": ["hole_id,depth,Water", "A,11,strike"],
+    "custom_Water.csv": ["hole_id,from,to,depth,value", "A,1,3,,dry", "A,3,9,,wet", "A,,,11,strike"],
     "t_Mineralization.csv": ["hole_id,from,to,Mineralization,comment,extra", "A,10,14,PY,trace,0", "A,20,20,CPY,,2", "B,33,33,SPH,,"],
     "t_Mag_susc.csv": ["hole_id,from,to,Mag. susc.", "A,0,2,0", "A,5,5,0.3", "A,7,7,0"],
     "t_Structure_planes.csv": ["hole_id,from,to,depth,Structure planes,alpha,dip,azimuth", "A,41,43,41,SHR,30,,", "A,,,40,FLT,,0,90"],
-    "t_Temp.csv": ["hole_id,from,to,Temp", "B,10,20,7"],
-    "t_Temp_readings.csv": ["hole_id,depth,Temp", "B,5,0", "B,6,4"] });
-  for (const [name, key] of [["Lithology", "litho"], ["Mineralization", "mnlgy"], ["Mag_susc", "magsusc"], ["Structure_planes", "structure"], ["Water", "custom"], ["Temp", "custom"]]) {
+    "custom_Temp.csv": ["hole_id,from,to,depth,value", "B,10,20,,7", "B,,,5,0", "B,,,6,4"] });
+  for (const [name, key] of [["Lithology", "litho"], ["Mineralization", "mnlgy"], ["Mag_susc", "magsusc"], ["Structure_planes", "structure"]]) {
     const [head, ...body] = rows[`t_${name}.csv`].map((l) => l.split(",")), recs = body.map((r) => Object.fromEntries(head.map((h, i) => [h, r[i]])));
     const target = guessTargetFor(head, `t_${name}.csv`, recs);
-    if (key !== "custom") assert.deepEqual([target, guessMapping(target, head, recs).value], [key, LAYER_META[key].label], `the import takes ${name} for what it is`);
+    assert.deepEqual([target, guessMapping(target, head, recs).value], [key, LAYER_META[key].label], `the import takes ${name} for what it is`);
   }
   assert.ok("t_points.csv" in Object.fromEntries(drillholeTables(Object.values(holes), "t").map((x) => [x.name, 1])), "another program's points stay one table");
+});
+
+// the tables go to the 3D View's import as files: a custom layer's was taken for Lithology there, and joined the project's own
+test("#6025 geoh5: a custom layer comes back as the same layer, under its name, with nothing asked", async () => {
+  const layers = [...STORE.customLayers, { name: "Eau / forage n° 2", rows: [{ hole_id: "A", from: 0, to: 5, value: "001", logger: "AB" }, { hole_id: "B", from: 0, to: 5, value: "a, b", logger: "" }] }];
+  const store = { ...STORE, customLayers: layers }, { holes } = await readBack(store);
+  const S = await runImport({ collars: STORE.collars }, async (P, St, withDialog) => {
+    await P.handleDrop({ preventDefault() {}, dataTransfer: { files: tableFiles(drillholeTables(Object.values(holes), "t", true)) } });
+    for (let i = 0, answered = 0; i < 200 && St.customLayers.length < 3; i++) { // the other tables' windows: Import
+      if (St.asked.length > answered) await withDialog(St.asked[answered++]).commitImport();
+      await new Promise((r) => setTimeout(r, 25));
+    }
+    await new Promise((r) => setTimeout(r, 300));
+  });
+  const bare = (rows) => rows.map((r) => Object.fromEntries(Object.entries(r).filter(([k, v]) => v !== "" && v != null && !Number.isNaN(v) && !k.startsWith("_")))).sort((a, b) => JSON.stringify(a) < JSON.stringify(b) ? -1 : 1);
+  assert.deepEqual(S.customLayers.map((l) => [l.name, bare(l.rows)]).sort(), layers.map((l) => [l.name, bare(l.rows)]).sort(), said(S));
+  assert.deepEqual([...new Set((S.layers.litho || []).map((r) => r.value))].sort(), ["RHY", "TUFF"], "nothing of theirs in Lithology");
+  assert.ok(!S.asked.some((m) => /^custom_/.test(m.fileName)), "no window for them");
 });
 
 test("#6025 OMF: the intervals of those layers are segments", () => {

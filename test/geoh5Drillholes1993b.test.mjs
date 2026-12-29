@@ -41,7 +41,7 @@ test("a cell with a comma or a quote is quoted; a hole with no data is still a c
 
 test("wired: the Geophysics import hands the tables to the 3D View's import queue", () => {
   const g = geophysicsSource();
-  assert.match(g, /requestModuleAction\("import-dropped-files", \{ files: res\.drillholeTables\.map/);
+  assert.match(g, /requestModuleAction\("import-dropped-files", \{ files: \(await import\("\.\.\/lib\/geoh5Import\.js"\)\)\.tableFiles\(res\.drillholeTables\)/);
 });
 
 test("two FROM / TO sets on one hole (lithology and assays on different intervals): one table per set, each column with its own set", async () => {
