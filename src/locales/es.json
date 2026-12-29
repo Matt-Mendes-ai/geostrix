@@ -16352,6 +16352,7 @@
   "Run the model again": "Vuelva a correr el modelo",
   "Run the model again for {names}: a solved block can't turn with the grid.": "Vuelva a correr el modelo de {names}: un bloque resuelto no puede girar con la cuadrícula.",
   "Fence series box removed: draw it again.": "Se quitó el recuadro de la serie de secciones: dibújelo de nuevo.",
+  "Evidence overlay elevations to pick again: {n}.": "Cotas de la superposición de evidencias por elegir de nuevo: {n}.",
   "{n} deleted item(s) can't come back: Undo ran out of memory for them.": "{n} elemento(s) eliminado(s) no se pueden recuperar: Deshacer se quedó sin memoria para ellos.",
   "\"{label}\" was not added: its interpretation was deleted.": "\"{label}\" no se agregó: se eliminó su interpretación.",
   "The model is in \"{name}\", where its run started.": "El modelo está en \"{name}\", donde empezó su corrida.",

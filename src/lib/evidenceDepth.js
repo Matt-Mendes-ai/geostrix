@@ -37,7 +37,7 @@ export function placeDepth(cell, cards, grid, level = null, choices = []) {
   const out = { state: "none", z: null, by: null, lo: null, hi: null, backs: read.filter((r) => r.backs).length, cards: [...offers, ...rest], order: read, limit: arrMax([DEPTH_APART_M, ...firm.map((r) => r.block)]) };
   if (!offers.length) { const mid = targetElevation(cell, [], grid, level); return mid ? { ...out, state: "level", z: mid.z } : out; }
   const zs = firm.map((r) => r.at.z); out.lo = arrMin(zs); out.hi = arrMax(zs);
-  const kept = choiceAt(choices, cell, grid), by = kept && offers.find((r) => r.id === kept.card && Math.abs(r.at.z - kept.z) <= out.limit);
+  const kept = choicesAt(choices, cell, grid), by = offers.find((r) => kept.some((c) => r.id === c.card && Math.abs(r.at.z - c.z) <= out.limit));
   if (by) return { ...out, state: "chosen", z: by.at.z, by };
   if (firm.length > 1 && out.hi - out.lo > out.limit) return { ...out, state: "ask" };
   const best = firm[0] || offers[0];
@@ -45,11 +45,12 @@ export function placeDepth(cell, cards, grid, level = null, choices = []) {
 }
 
 const same = (c, cell, grid) => Math.abs(c.x - cell.x) < grid.dx / 2 && Math.abs(c.y - cell.y) < grid.dy / 2;
-export const choiceAt = (choices, cell, grid) => (choices || []).find((c) => same(c, cell, grid)) || null;
+// after a move or with a larger cell two choices can share a cell (#6035): of two cards, neither is the choice for it
+const choicesAt = (choices, cell, grid) => { const at = (choices || []).filter((c) => same(c, cell, grid)); return at.some((c) => c.card !== at[0].card) ? [] : at; };
 // the choices with this card taken at these places (each: { x, y, z: the card's depth there })
 export function chooseDepth(choices, places, card, grid) {
-  const r = (v) => Math.round(v * 100) / 100;
-  return [...(choices || []).filter((c) => !places.some((p) => same(c, p, grid))), ...places.map((p) => ({ x: r(p.x), y: r(p.y), card, z: r(p.z) }))].slice(-MAX_KEPT);
+  const r = (v) => Math.round(v * 100) / 100, k = grid.dx < 1 ? 1e7 : 100, at = (v) => Math.round(v * k) / k; // a cell in degrees: 0.01 is a kilometre
+  return [...(choices || []).filter((c) => !places.some((p) => same(c, p, grid))), ...places.map((q) => ({ x: at(q.x), y: at(q.y), card, z: r(q.z) }))].slice(-MAX_KEPT);
 }
 export const savedChoices = (list) => (Array.isArray(list) ? list.filter((c) => c && [c.x, c.y, c.z].every(Number.isFinite) && typeof c.card === "string").slice(-MAX_KEPT) : []);
 // #6001 — what the planned hole keeps of the place it was aimed at (lib/targetOrigin.js). from: the evidence that gave the elevation ({ modelId, name, element, unit, modelDate }) | null: a depth to be

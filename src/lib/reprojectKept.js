@@ -1,5 +1,5 @@
 // TASKS.csv #5311 — the saved things "Reproject all data" (projectReproject.js) left in the old grid: the named interpretations (#5301), the fence
-// series' box (viewerUiState.fenceArea, #3971) and the evidence overlay's typed box (evidenceOverlay.grid.box, #1450). Pure; loaded with it.
+// series' box (viewerUiState.fenceArea, #3971), the evidence overlay's typed box (evidenceOverlay.grid.box, #1450) and the elevations picked in it (.depths, #6035). Pure; loaded with it.
 //
 // An interpretation's `trend` is an id into structuralTrends, which turns there, and its `stack` holds names and fault ids: neither has coordinates.
 // Its search ellipsoid's azimuth is a grid bearing and turns as the trends do. Its solved block (packBlock) is an axis-aligned grid about an
@@ -74,6 +74,15 @@ export function moveKept(live, T, { az, at = null, turnSettings = true }) {
       if (cell > 0) cell = k ? cell * k : null; // null: the automatic cell
     }
     fields.evidenceOverlay = { ...live.evidenceOverlay, grid: { ...grid, cell, box: out.every((v) => v === null || fin(v)) ? out : [null, null, null, null] } };
+  }
+
+  // TASKS.csv #6035 — the picked elevations are places: left at the old numbers, one was "chosen" in another cell of the new grid. No move changes an elevation, so z stays
+  const picks = live.evidenceOverlay?.depths;
+  if (Array.isArray(picks) && picks.length) {
+    const { depths: _old, ...rest } = fields.evidenceOverlay || live.evidenceOverlay;
+    const depths = picks.flatMap((c) => { const [x, y] = (fin(c?.x) && fin(c?.y) && fin(c?.z) && T(c.x, c.y)) || []; return fin(x) && fin(y) ? [{ ...c, x, y }] : []; });
+    fields.evidenceOverlay = depths.length ? { ...rest, depths } : rest;
+    if (depths.length < picks.length) notes.push(tr("Evidence overlay elevations to pick again: {n}.", { n: picks.length - depths.length }));
   }
   return { fields, counts, notes };
 }
