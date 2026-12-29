@@ -42,7 +42,7 @@ import { fetchCopernicusTerrain } from "../lib/copernicusDem.js"; // TASKS.csv #
 import { savedTerrainSource, TERRAIN_SOURCE_KEY } from "../lib/terrainSource.js"; // TASKS.csv #3882 — Copernicus GLO-30 is the default online source
 import { toLonLat, reprojectXY, crsName, pointTransform, getProj4Def, isMetricProjectedEpsg } from "../lib/reproject.js";
 import { geosoftHeaderEpsg } from "../lib/stationDegrees.js"; // TASKS.csv #2832
-import { surveyDegrees, surveySource } from "../lib/surveyDegrees.js"; // TASKS.csv #5611, #5994
+import { surveyDegrees, surveySource, degreesUnplaced } from "../lib/surveyDegrees.js"; // TASKS.csv #5611, #5994, #6015
 import { degreesText } from "../components/DegreesLine.jsx";
 import { parsePLYBoundary, parseXYZ, guessXyzChannels, onlyValueLeft /* #3208 */ } from "../lib/geosoft.js";
 import { gridPairs, stationPlacer, nearestStationZ } from "../lib/gridFromStations.js"; // TASKS.csv #1326
@@ -187,6 +187,7 @@ function usePointDefaults(rows, opts, on) {
   return got;
 }
 
+const unplacedText = () => `${degreesText("ask")} ${tr("No CRS is set for this project.")}`; // TASKS.csv #6015
 export default function GeophysicsModule({ embedded = false, forcePane = null, onMain3d = null } = {}) {
   const [resultSlot, setResultSlot] = useState(null); // #1199
   // TASKS.csv #1979 — Matt: "can we also have the view in the geophysics module?" The main area shows the 3D View's own viewport
@@ -505,6 +506,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
           if (g) { good = g.rows; reprojectNote += g.note; }
           if (a) { setEpsg(a); toEpsg = a; reprojectNote += tr(" Project CRS set to EPSG:{epsg}.", { epsg: a }); }
         }
+        if (degreesUnplaced(project, srcEpsg, toEpsg)) { setError(unplacedText()); return; } // #6015
         if (mineSrc) { const m = mineRowsToProject(good, project); good = m.rows; reprojectNote = m.note; }
         else if (srcEpsg && toEpsg && Number(srcEpsg) !== Number(toEpsg)) {
           let failed = 0;
@@ -1714,6 +1716,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         if (mineSrc) { const m = mineRowsToProject(mapped, project); mapped = m.rows; mineNote = m.note.trim(); }
         const g = await rowsOntoGrid(project, mapped, srcEpsg, onGrid); if (g) { mapped = g.rows; mineNote = g.note.trim(); } // #5304
         if (srcEpsg && !asked && !g) { asked = true; const adopted = await askAdoptCrs({ isEmpty: projectIsEmpty, currentEpsg: project?.epsg, declaredEpsg: srcEpsg, fileName: f.name, at: placeIn(srcEpsg, mapped), crsSet: project?.crsSet === true, crsUnset: project?.crsSet === false }); if (adopted === undefined) return; /* #5436 taken down */ if (adopted) { setEpsg(adopted); target = adopted; } } // at, crsSet: #2833; crsUnset: #4160
+        if (degreesUnplaced(project, srcEpsg, target)) throw new Error(unplacedText()); // #6015
         if (srcEpsg && target && Number(srcEpsg) !== Number(target)) mapped = mapped.map((r) => { const p = reprojectXY(r.x, r.y, srcEpsg, target); return p ? { ...r, x: p.x, y: p.y } : r; });
         kept += mapped.length;
         collected.push(mapped);
@@ -1854,6 +1857,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     if (adopted) { setEpsg(adopted); reprojectNote += tr(" Project CRS set to EPSG:{epsg}.", { epsg: adopted }); }
     const targetEpsg = adopted || projectTargetEpsg(project); // #4160 — never into the placeholder
     const sourceEpsgNow = statedEpsg;
+    if (degreesUnplaced(project, statedEpsg, targetEpsg)) { setXyzError({ info: false, text: unplacedText() }); return; } // #6015
     if (sourceEpsgNow && targetEpsg && Number(sourceEpsgNow) !== Number(targetEpsg)) {
       const geophysSourceEpsg = sourceEpsgNow;
       let failed = 0;

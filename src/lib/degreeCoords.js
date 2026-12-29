@@ -7,10 +7,11 @@ import { tieInvertible } from "./tieCheck.js";
 
 export const projectedProject = (p) => !!p?.epsg && p.crsSet !== false && !p.localGrid && !isGeographicCrs(p.epsg);
 // -> "ask": nothing says what these degree-like numbers are (a small local grid looks the same); "set": they are read as degrees; null
+// #6015 — unset: a project whose CRS was never chosen is asked too (a point survey: the answer gives it one); the collar import asks for the CRS itself
 // #5994 — on a local mine grid too, where the tie brings them in; "untied": it has none, so degrees cannot be placed
-export function degreesState({ project, rows, mapping, sourceEpsg, metres = false, perRowEpsgCol }) {
+export function degreesState({ project, rows, mapping, sourceEpsg, metres = false, perRowEpsgCol, unset = false }) {
   const grid = onLocalGrid(project);
-  if (metres || !(grid || projectedProject(project)) || !xyLookLikeDegrees(rows, mapping?.x, mapping?.y, { min: 1 })) return null;
+  if (metres || !(grid || projectedProject(project) || (unset && project?.crsSet === false)) || !xyLookLikeDegrees(rows, mapping?.x, mapping?.y, { min: 1 })) return null;
   if (perRowEpsgCol && (rows || []).some((r) => String(r[perRowEpsgCol] ?? "").trim())) return null; // the file's own CRS column says it
   if (sourceEpsg && !isGeographicCrs(sourceEpsg)) return null;
   if (grid && !tieInvertible(project.localGrid.tie)) return "untied";
