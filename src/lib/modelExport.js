@@ -9,7 +9,7 @@
 // y south->north, z top->bottom; model values z fastest from the TOP down, then x, then y; one value per
 // line. Cells outside the model (air above the terrain, cells hidden by nothing) are written as -99999.
 // Gravity .obs is positive over dense rock (UBC's sign; SimPEG flips it on read), as GeoStrix stores it.
-import { t as tr } from "./i18n.js"; // TASKS.csv #5891
+import { inEnglish, t as tr } from "./i18n.js"; // TASKS.csv #5891
 import { isTurned, turnedText } from "./turnedBlocks.js"; // TASKS.csv #5304
 import { mapUnit } from "./metreUnits.js";
 import { axesText, oneUnit } from "./axesUnits.js"; // TASKS.csv #5742
@@ -184,7 +184,7 @@ export async function buildModelExportZip(model, epsg, pause = budgetPause(12, n
   const base = String(model.name || "model").replace(/[^\w\-]+/g, "_").replace(/_+/g, "_").slice(0, 60) || "model";
   const files = [];
   const enc = (s) => new TextEncoder().encode(s);
-  const warnings = [];
+  const warnings = [], noStations = () => tr("No .obs files: stations not kept. Run again.");
   const notes = [];
   if (adaptive) {
     const ext = (k, w) => ({ min: arrMin(cells.map((c) => c[k] - c[w] / 2)), max: arrMax(cells.map((c) => c[k] + c[w] / 2)) }); // #371: no spread over 10^5 cells
@@ -225,7 +225,8 @@ export async function buildModelExportZip(model, epsg, pause = budgetPause(12, n
       files.push({ name: `${base}_predicted.obs`, data: enc(obsText(model.method, d, d.predicted, f)) });
       notes.push(`Data (.obs): the ${d.observed.length} stations the inversion used, with the uncertainty it used (column 5); observed = after the base-level removal recorded below.${model.method === "mag" ? " Header: field inclination, GRID declination, strength; then the anomaly projection (same, 1 = total-field anomaly)." : " Gravity sign: positive over dense rock (UBC's convention)."}`);
     } else warnings.push("No .obs files: the inducing field was not recorded with this model.");
-  } else if (model.source === "simpeg") warnings.push("No .obs files: this model was made before GeoStrix kept its station data (re-run the inversion to get them).");
+  } else if (/^(dc|ip)\b/.test(model.method || "")) notes.push("Data: .obs files are written for gravity and magnetic models only.");
+  else if (model.source === "simpeg") warnings.push(noStations()); // #6004: older than #328, or damaged and left out on opening (storedCounts.js)
   // #411 — the same model as OMF v1 (one file Leapfrog / Datamine / Vulcan / Micromine open directly)
   const { writeOMF, volumeElementSteps } = await import("./omfWriter.js");
   const ve = adaptive ? { error: "adaptive mesh" } : await pacedSteps(volumeElementSteps(model), pause);
@@ -242,6 +243,6 @@ export async function buildModelExportZip(model, epsg, pause = budgetPause(12, n
     notes.push(`Depth slices: one float32 GeoTIFF per model level (${slices.files.length}), named by the level's centre elevation (m; "m" prefix = below 0); pixel ${slices.pixel[0]} x ${slices.pixel[1]} ${mapUnit()}, same values as the .mod file${left ? ", but the extrapolated blocks are no-data" : ""}.${slices.noData === UBC_NODATA ? "" : ` The model holds ${UBC_NODATA}, so no value in the slices is ${slices.noData}.`}${slices.overhang[0] > 0 || slices.overhang[1] > 0 ? ` The model's last column / row is narrower than the others, so the slices' last pixels reach ${slices.overhang[0]} m past its east edge and ${slices.overhang[1]} m past its north edge.` : ""}`);
   }
   const names = files.map((x) => x.name);
-  files.push({ name: "provenance.txt", data: enc(provenanceText(model, t, [...names, "provenance.txt"], epsg, [...notes, ...warnings.map((w) => `Note: ${w}`)])) });
+  files.push({ name: "provenance.txt", data: enc(provenanceText(model, t, [...names, "provenance.txt"], epsg, [...notes, ...warnings.map((w) => `Note: ${w === noStations() ? inEnglish(noStations) : w}`)])) });
   return { zip: buildZip(files), files: files.map((x) => x.name), warnings, base };
 }

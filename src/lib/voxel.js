@@ -139,7 +139,7 @@ export function parseUBCModel(text, mesh) {
 }
 
 function mismatchMessage(gotCount, expected, mesh, fileSize) {
-  let msg = tr("Model file has {gotCount} value(s) but the mesh expects {expected} ({nx}×{ny}×{nz}) — this model doesn't match the selected mesh.", { gotCount: gotCount.toLocaleString(), expected: expected.toLocaleString(), nx: mesh.nx, ny: mesh.ny, nz: mesh.nz });
+  let msg = tr("The model file has {gotCount} values; the mesh needs {expected} ({nx}×{ny}×{nz}).", { gotCount: gotCount.toLocaleString(), expected: expected.toLocaleString(), nx: mesh.nx, ny: mesh.ny, nz: mesh.nz });
   // User report (real 622MB UBC model file, on a OneDrive-synced folder): parseUBCModel came back with
   // 0 values even though the file's own listed size was correct (600MB+). A file this large that reads
   // as completely empty content, despite having a real non-zero size on disk, is a strong signal the
