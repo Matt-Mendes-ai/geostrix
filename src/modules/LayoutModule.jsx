@@ -2908,7 +2908,7 @@ function LayoutElement({ el, selected, multiSelected, onDown, print = false, onR
     if (el.figure && el.sheetData && el.figFit) { // TASKS.csv #5705 — a sheet's own section, drawn here (vector in the PDF)
       return (
         <div style={{ ...wrap, width: el.w, height: el.h }} onMouseDown={onDown} data-el-id={el.id} {...kb}>
-          <SectionFigure el={el} onMoveLabel={print || !onFigureLabels ? null : (key, off) => onFigureLabels(el.id, key, off)} />
+          <SectionFigure el={el} sectionSource={ctx?.sectionSource} onMoveLabel={print || !onFigureLabels ? null : (key, off) => onFigureLabels(el.id, key, off)} />
           {handles}
         </div>
       );

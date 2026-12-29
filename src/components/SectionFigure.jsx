@@ -3,12 +3,14 @@
 import React, { useMemo } from "react";
 import SectionReport from "./SectionReport.jsx";
 import { flipSectionSheet } from "../lib/sectionSheetData.js";
+import { sectionEndNames } from "../lib/planSections.js";
 
-export default function SectionFigure({ el, onMoveLabel = null }) {
+// sectionSource: the project's section lines with their letters (planSectionSource)
+export default function SectionFigure({ el, onMoveLabel = null, sectionSource = null }) {
   const opts = el.figureOpts || {};
   const shown = useMemo(() => (opts.flip ? flipSectionSheet(el.sheetData) : el.sheetData), [el.sheetData, opts.flip]);
   return (
     <SectionReport data={shown} svgRef={null} contacts={shown.contacts} textFont={shown.textFont || "'Exo 2', sans-serif"} labels={{ offsets: opts.offsets || {} }} onMoveLabel={onMoveLabel}
-      sheet={{ w: el.figW, h: el.figH, fit: el.figFit, colour: opts.colour, marks: shown.marks, rocks: shown.rocks, results: shown.results, table: el.figTable, names: opts.names || shown.names /* #5858 */ }} />
+      sheet={{ w: el.figW, h: el.figH, fit: el.figFit, colour: opts.colour, marks: shown.marks, rocks: shown.rocks, results: shown.results, table: el.figTable, ends: el.letters === "project" ? { names: sectionEndNames(sectionSource, shown.section, el.sectionTabId) } : null /* #6046 */, names: opts.names || shown.names /* #5858 */ }} />
   );
 }
