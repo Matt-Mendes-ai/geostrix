@@ -24,6 +24,8 @@ import AssayStaleBadge from "./AssayStaleBadge.jsx"; // TASKS.csv #3686
 import HeightsRecord from "./GradeEstimationHeightsRecord.jsx"; // TASKS.csv #5543
 import CheckRecord from "./GradeEstimationCheckRecord.jsx"; // TASKS.csv #5987
 import { holeOutLine } from "../lib/crossValRows.js";
+import { useOneHole } from "./useOneHole.js"; // TASKS.csv #6055
+import { oneHoleLine, ONE_HOLE_DROP } from "../lib/oneHole.js";
 import { toExportCsv } from "../lib/tabular.js";
 import { stampLines, withStamp, NOT_A_RESOURCE } from "../lib/provenance.js";
 import { valueUnit, valueColumnName } from "../lib/blockModelExport.js";
@@ -63,7 +65,7 @@ const axisOf = (max) => { const t = axisTicks(0, max), step = t[1] || max, last 
 const scaleOf = (max, tonnes) => (max >= 1e6 ? [1e6, tonnes ? "Mt" : "Mm³"] : tonnes && max >= 1e3 ? [1e3, "kt"] : [1, tonnes ? "t" : "m³"]);
 
 // setModels (#3014 part b): the set's other members when the model is an Estimation result not yet added (else they are found in the project)
-export default function GradeTonnageModal({ model, epsg, onClose, setModels = null }) {
+export default function GradeTonnageModal({ model, epsg, onClose, setModels = null, oneHole = null }) { // oneHole: #6055
   const unit = valueUnit(model), metal = metalOf(unit);
   const element = model.params?.element || null, mcols = metalColumns(metal, element); // #1577
   const unitL = element && unit ? gradeUnitLabel(element, unit) : unit; // TASKS.csv #2218 — the label (g/t for gold in ppm); unit stays for the sums and the CSV — kg and troy oz for a precious metal, t otherwise
@@ -223,6 +225,13 @@ export default function GradeTonnageModal({ model, epsg, onClose, setModels = nu
   const memberMetalLabel = (c, el) => (c.args ? tr(c.label, c.args) : c.key === "metal_kg" ? tr("{el} (kg)", { el }) : c.key === "metal_oz" ? tr("{el} (troy oz)", { el }) : tr(c.label));
   const shown = rows.find((r) => r.blocks > 0) || null, lowSupport = shown?.interpolatedShare != null && shown.interpolatedShare < 0.5;
   const merged = model.cells.some((c) => Number.isFinite(c.coverage));
+  // TASKS.csv #6055 — the hole with most metal at each cut-off, and the metal without it, over what the table counts
+  const oneRecord = model.params?.oneHoleCheck || null, oneCol = mcols[mcols.length - 1], mixed = ownOf && (own.from.none > 0 || own.from.min !== own.from.max);
+  const oneName = tr("One-hole check"), oneLeft = (el) => (oneCol.args ? tr(oneCol.label, { el }) : /^metal_(kg|oz)$/.test(oneCol.key) ? memberMetalLabel(oneCol, el) : el); // "Without it (troy oz)"
+  const one = useOneHole({ live: oneHole, record: oneRecord, cells: cellsOnce, element, unit: unitL, ready: tonnesOn && !!metal && (!!oneHole || !!oneRecord),
+    basis: [solid ? `inside "${solid.name}" by ${insideMode}` : "the whole model", interpOnly ? "interpolated blocks only" : "every block", limitText && `limits ${limitText}`, byModel ? `density from "${densityModel.name}"${rho ? `, else ${rho}` : ""}` : byCode ? `density by ${densityLayer}: ${Object.entries(codeDensity).filter(([, v]) => Number(v) > 0).map(([c, v]) => `${c} ${Number(v)}`).join(", ")}${rho ? `, else ${rho}` : ""}` : mixed ? "the blocks' own densities" : "one density"].filter(Boolean).join("; "),
+    view: { cells: cellsUsed, cutoffs, interpolatedOnly: interpOnly, densityOf: blockOf, whole: rows.map((r) => r.metal),
+      metal: (cells) => { const a = solid ? blocksInsideSolid(cells, solid.vertices, solid.indices, { mode: insideMode }).cells : cells; return gradeTonnageTable(join ? applyLimits(a, join, limitList).cells : a, { cutoffs, density: rho, unit, interpolatedOnly: interpOnly, densityOf: blockOf }).map((r) => r.metal); } } }), oneShown = one.on && tonnesOn && !!oneCol;
 
   // the curve: tonnes (or volume without a density) and mean grade against the cutoff
   // TASKS.csv #5779 — drawn at the width it has, so its letters keep their size; the names are in the key over it, where no line goes (#5764)
@@ -252,7 +261,8 @@ export default function GradeTonnageModal({ model, epsg, onClose, setModels = nu
     const out0 = gradeTonnageRows(rows, { vname, density: tonnesOn ? (rho || (byModel ? "from the density model" : byCode ? "by code" : "kept with the blocks")) : null /* #3012: the tonnes column with a density model; #2637: or by code */, metal, columns: mcols, pctOf: cutoffPct(1, element, unit) != null ? (v) => cutoffPct(v, element, unit) : null }); // #1017 — rows in lib, tested; columns: #1577
     const extra = means ? memberMeanColumns(means, members.map((m) => ({ col: m.col, element: m.element }))) : null; // #3014 part b — the set's other elements beside the grade
     const extraM = memberMetalOn ? memberMetalColumns(means, metalMembers, { perBlock, rho }) : null; // #3274 — the members' contained metal
-    const out = extra ? out0.map((r, i) => ({ ...r, ...extra[i], ...(extraM ? extraM[i] : {}) })) : out0;
+    const out1 = extra ? out0.map((r, i) => ({ ...r, ...extra[i], ...(extraM ? extraM[i] : {}) })) : out0;
+    const out = one.record ? out1.map((r, i) => { const q = one.rowAt(rows[i].cutoff); return { ...r, most_metal_hole: q?.hole ?? "", most_metal_hole_pct: q?.sharePct ?? "", [`${oneCol.key}_without_it`]: q?.changePct == null ? "" : Number((rows[i].metal * oneCol.factor * (1 + q.changePct / 100)).toPrecision(6)), without_it_change_pct: q?.changePct ?? "" }; }) : out1; // #6055
     const stamp = stampLines({ tool: "Grade-tonnage table", version: APP_VERSION, epsg, params: [
       ...(pooled ? [poolBasisLine(pooled)] : []), // #3598
       ...(topCut ? [topCutLine(model.params, unitL)] : []), // #3783
@@ -273,6 +283,7 @@ export default function GradeTonnageModal({ model, epsg, onClose, setModels = nu
       ...(beyondKnown ? [`beyond_samples_metal_pct: share of the metal in blocks wholly above or below every sample informing them | unsampled metres: ${model.params?.unsampledMetres || "not known (left out)"}`] : []), // #2417
       ...(model.params?.closedAtSearch ? ["The grade shell these blocks come from is partly closed at its search or reach limit: the volume depends on it"] : []), // #5540
       ...(model.params?.holeOutCheck ? [holeOutLine(model.params.holeOutCheck)] : []), // #5987
+      ...(one.record ? [oneHoleLine(one.record)] : []), // #6055
       EXPLORATION_TARGET_CAUTION,
     ] });
     const benchOut = byBench && benchRows.length ? gradeTonnageRows(benchRows.map((r) => ({ ...r, cutoff: benchCut })), { vname, density: tonnesOn ? (rho || "per block") : null, metal, columns: mcols }) : null; // #1957; the table's own rows and columns: #4629
@@ -324,6 +335,7 @@ export default function GradeTonnageModal({ model, epsg, onClose, setModels = nu
           {byBench && <Field label={tr("Datum (m)")}><NumberInput allowEmpty value={benchDatum} onChange={(v) => setBenchDatum(v == null ? "" : String(v))} placeholder="0" style={{ ...inp, width: 80 }} aria-label={tr("Bench datum")} /></Field>}
           {byBench && cutoffs.length > 1 && <Field label={tr("at cut-off")}><select value={benchCut ?? ""} onChange={(e) => setBenchCutoff(e.target.value)} style={inp} aria-label={tr("Bench table cut-off")}>{cutoffs.map((c) => <option key={c} value={c}>{sig(c)}</option>)}</select></Field>}
           {hasSupport && <label style={tick}><input type="checkbox" checked={interpOnly} onChange={(e) => setInterpOnly(e.target.checked)} />{tr("Only interpolated blocks")}</label>}
+          {metal && (oneHole || oneRecord || model.params?.tool === "Grade estimation") && <label style={tick} title={!oneHole && !oneRecord ? tr("Runs from an Estimation result.") : !tonnesOn ? tr("Enter a density to get tonnes: no default is assumed.") : undefined}><input data-one-hole="" type="checkbox" checked={one.on} disabled={!tonnesOn || (!oneHole && !oneRecord)} onChange={(e) => one.setOn(e.target.checked)} />{oneName}{one.progress != null && ` ${Math.round(100 * one.progress)} %`}</label>}{/* #6055 */}
         </div>
         {(cutRead.rejected.length > 0 || sgLayer) && <div style={{ display: "flex", gap: "4px 12px", flexWrap: "wrap", alignItems: "center", fontSize: "var(--font-size-sm)" }}>
           {cutRead.rejected.length > 0 && <span role="status" data-cutoffs-read="" style={{ color: "var(--color-warn-text)" }}>{tr("Ignored: {v}", { v: cutRead.rejected.join(", ") })}</span>}{/* #4225 */}
@@ -342,7 +354,7 @@ export default function GradeTonnageModal({ model, epsg, onClose, setModels = nu
           {/* TASKS.csv #3014 part b — limits from the set: each other element's ceiling or floor */}
           {members.length > 0 && (
             <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 14px", alignItems: "center", marginBottom: 8, fontSize: "var(--font-size-sm)" }}>
-              <span title={tr("Elements estimated with this one on the same blocks. A block counts only if it meets every limit typed; a block missing a limited element is left out.")}>{tr("Limits from the set:")}</span>
+              <span title={tr("A block counts only if it meets every limit typed; a block missing a limited element is left out.")}>{tr("Limits from the set:")}</span>
               {members.map((m, i) => (
                 <label key={m.element} style={{ display: "flex", alignItems: "center", gap: 4 }}>{m.element}
                   <select value={limitList[i].op} onChange={(e) => setLimits((p) => ({ ...p, [m.element]: { ...limitList[i], op: e.target.value } }))} style={inp} aria-label={tr("Limit on {el}", { el: m.element })}><option value="max">≤</option><option value="min">≥</option></select>
@@ -376,9 +388,10 @@ export default function GradeTonnageModal({ model, epsg, onClose, setModels = nu
               <th style={th0}>{unitL ? tr("Cut-off ({unit})", { unit: unitL }) : tr("Cut-off")}</th>{tonnesOn && <th style={th}>{tr("Tonnes")}</th>}<th style={th}>{unitL ? tr("Mean grade ({unit})", { unit: unitL }) : tr("Mean grade")}</th>
               {tonnesOn && mcols.map((c) => <th key={c.key} style={th}>{element ? memberMetalLabel(c, element) : tr(c.label, c.args)}</th>)/* #3286 (4) */}<th style={th}>{tr("Blocks")}</th><th style={th}>{tr("Volume (m³)")}</th>
               {hasSupport && <th style={th} title={tr("Volume share in blocks between holes, surrounded by their samples")}>{tr("Interpolated")}</th>}
-              {beyondKnown && <th style={th} title={tr("Share of the metal in blocks wholly above or below every sample informing them: grade carried up or down the holes past their samples")}>{tr("Beyond the samples")}</th>}
-              {compQ && <th style={th} title={tr("Share of informing composites (by length) at or above this cut-off, against the share of blocks: more blocks than composites means the estimate spread the grade.")}>{tr("Composites / blocks")}</th>}{/* #3784 */}
-              {logKnown && <th style={th} title={tr("About the share of the metal from the readings of the log that filled the unsampled metres: neither a sample nor a typed barren value")}>{tr("From the log")}</th>}{/* #2721 */}
+              {beyondKnown && <th style={th} title={tr("Share of the metal in blocks wholly above or below every sample informing them")}>{tr("Beyond the samples")}</th>}
+              {compQ && <th style={th} title={tr("Share of composites (by length) and of blocks at or above this cut-off. More blocks: the grade was spread.")}>{tr("Composites / blocks")}</th>}{/* #3784 */}
+              {oneShown && [tr("Hole with most metal"), oneLeft(tr("Without it"))].map((h) => <th key={h} style={th} title={tr("Its samples give the most metal at this cut-off. Without it: estimated again, brown when {p} % lower or more. Only listed holes were tested.", { p: ONE_HOLE_DROP })}>{h}</th>)}{/* #6055 */}
+              {logKnown && <th style={th} title={tr("About the share of the metal from the readings of the log that filled the unsampled metres")}>{tr("From the log")}</th>}{/* #2721 */}
               {members.map((m) => <th key={m.element} style={th} title={tr("{el}'s mean over the blocks counted at this cut-off, weighted as the mean grade is", { el: m.element })}>{m.unit ? tr("Mean {el} ({unit})", { el: m.element, unit: gradeUnitLabel(m.element, m.unit) }) : tr("Mean {el}", { el: m.element })}</th>)}{/* #3014 part b */}
               {memberMetalOn && members.map((m, i) => memberMcols[i].map((c) => <th key={`${m.element}_${c.key}`} style={th} title={tr("{el} contained in the counted blocks that have a value of it: its mean times their tonnes. No price, recovery or equivalent grade.", { el: m.element })}>{memberMetalLabel(c, m.element)}</th>))}{/* #3274 */}
             {noDensCol && <th style={th} title={tr("Blocks at this cut-off with no density: left out of the row (its blocks, volume, grade and tonnes)")}>{tr("No density")}</th>}{/* #3270 */}
@@ -390,6 +403,7 @@ export default function GradeTonnageModal({ model, epsg, onClose, setModels = nu
                 {/* TASKS.csv #4614 — the support cells beside their headers (#4214 moved the headers here, the cells into the bench rows) */}{hasSupport && <td style={td}>{r.interpolatedShare == null ? "—" : `${Math.round(r.interpolatedShare * 100)} %`}</td>}
                 {beyondKnown && <td style={td}>{r.beyondShare == null ? "—" : `${Math.round(r.beyondShare * 100)} %`}</td>}
                 {compQ && (() => { const c = shareAtOrAbove(compQ, r.cutoff), b = cellsUsed.length ? r.blocks / cellsUsed.length : null; return <td style={{ ...td, ...(c != null && b != null && b >= 1.5 * c && b - c >= 0.05 ? { color: "var(--color-warn-text)" } : {}) }}>{c == null ? "—" : `${Math.round(c * 100)} %`} / {b == null ? "—" : `${Math.round(b * 100)} %`}</td>; })()}{/* #3784 */}
+                {oneShown && (() => { const q = one.rowAt(r.cutoff), d = q?.changePct == null ? null : Math.round(q.changePct), none = one.waiting ? "…" : "—"; return <><td style={td}>{q?.hole == null ? none : <><bdi>{q.hole}</bdi>, {Math.round(q.sharePct)} %</>}</td><td style={{ ...td, ...(q?.changePct <= -ONE_HOLE_DROP ? { color: "var(--color-warn-text)" } : {}) }}>{d == null ? none : <>{sig(r.metal * oneCol.factor * (1 + q.changePct / 100))} <bdi dir="ltr">({d < 0 ? "−" : d > 0 ? "+" : ""}{Math.abs(d)} %)</bdi></>}</td></>; })()}{/* #6055 */}
                 {logKnown && <td style={td}>{r.logShare == null ? "—" : `${Math.round(r.logShare * 100)} %`}</td>}{/* #2721 */}
                 {means && means.find((x) => x.cutoff === r.cutoff)?.means.map((x, m) => <td key={members[m].element} style={td} title={x.covered != null && x.covered < 0.9995 ? tr("{el} has a value in {p} % of this volume", { el: members[m].element, p: Math.round(x.covered * 100) }) : undefined}>{sig(x.mean)}{x.covered != null && x.covered < 0.9995 ? "*" : ""}</td>)}{/* #3014 part b */}
                 {memberMetalOn && members.map((m, i) => { const x = means.find((q) => q.cutoff === r.cutoff)?.means[i]; const vals = memberMetal(x, { perBlock, rho, unit: m.unit, element: m.element }); return memberMcols[i].map((c, j) => <td key={`${m.element}_${c.key}`} style={td} title={exactTitle(vals[j]?.value)}>{vals[j]?.value == null ? "—" : sig(vals[j].value) /* #3284 */}</td>); })}{/* #3274 */}
@@ -397,6 +411,7 @@ export default function GradeTonnageModal({ model, epsg, onClose, setModels = nu
               </tr>))}</tbody>
           </table>
         </div>
+        {one.error && <div role="alert" style={{ ...line, color: "var(--color-danger-icon-strong)" }}>{oneName}: {one.error.message}</div>}
         {(anyVolumeOnly || partMeans || merged || needDens) && <div style={line}>{[anyVolumeOnly && tr("No density: weighted by volume, no tonnes."), partMeans && tr("* mean over the blocks with a value."), merged && tr("Partial blocks: filled share only."), needDens && tr("Blocks with none need a Density.")].filter(Boolean).join(" ")}</div>}{/* #3270; #4629; #5779: whole sentences in "In full" */}
         {solid && inside && <div style={line}>{insideMode === "share" ? tr("Inside \"{name}\": {a} wholly, {b} by their share, {c} outside.", { name: solid.name, a: inside.inside, b: inside.partial, c: inside.outside }) : tr("Inside \"{name}\": {a} by centre, {c} outside.", { name: solid.name, a: inside.inside, c: inside.outside })}{closureNote(solid)}</div>}
         <HeightsRecord params={model.params} />{/* #5543 */}

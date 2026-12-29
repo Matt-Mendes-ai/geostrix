@@ -1011,7 +1011,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
         const withBlocks = members.filter((m) => m.cells.length);
         if (withBlocks.length) { const set = setRecord(newSetId(), symbol, withBlocks.map((m) => m.element)); params.set = set; for (const m of withBlocks) { m.params.set = set; if (!m.params.holeIds) m.params.holeIds = params.holeIds; /* #3595 */ } }
         // TASKS.csv #4963 — the hole-out check runs on this run's composites and settings (its fitted variogram, not a refit)
-        const cvRun = { points: estPts, opts: { ...baseOpts, ...(method === "ok" ? { variogram: est.variogram || { model: vgModel }, ...(est.drift ? { drift } : {}) /* #4964 */ } : {}), ...(highGrade ? { highGrade: { ...highGrade, radiusM: highGradeRadiusM } } : {}), ...(logInfo ? { log10: true } : {}) /* #5382 */ }, back: logInfo ? unlogValue : null };
+        const cvRun = { points: estPts, opts: { ...baseOpts, ...(method === "ok" ? { variogram: est.variogram || { model: vgModel }, ...(est.drift ? { drift } : {}) /* #4964 */ } : {}), ...(highGrade ? { highGrade: { ...highGrade, radiusM: highGradeRadiusM } } : {}), ...(logInfo ? { log10: true } : {}) /* #5382 */ }, back: logInfo ? unlogValue : null, grid: est.grid, trim: (cells, signal) => trimLikeSliced(cells, { inShell, inArea, groundAt: cutGround }, { signal }).then((t) => t.cells) /* #6055 */ };
         setResult({ ...est, params, members, volumes /* #5613 */, solidWithheld: shellInfo?.withheldText || null /* #5720 */, nnCells: nnCheck /* #3060 */, checkPoints: points, cvRun, compositingSkipped, coverageLeftOut: coverageStats.leftOut > 0 ? { leftOut: coverageStats.leftOut, readings: coverageStats.readings, minCoverage } : null /* #3269 */, samplePointCount: points.length, outsideShell: shellInfo?.samplesOutside || 0 /* #5680 */, noCodeComposites: domainKey ? points.filter((p) => p.domain == null).length : 0 /* #2541 */, droppedCount: dropped, clampedCount: clamped, beyondTraceCount: beyondTrace, rawStats, intervalCount: intervals.length });
         setResultSig(runSig.current);
         setModelName(""); setCheckOf(null); setHoleOutOpen(false); // #5779: a name is for the result it was given to
@@ -1031,12 +1031,15 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
   const [gtOpen, setGtOpen] = useState(false); // TASKS.csv #1577
   // TASKS.csv #5987 — the hole-out check's figures stay with the block model made from the run it checked: with it when added, or put on it when the check comes after
   const [check, setCheck] = useState(null), [addedAs, setAddedAs] = useState(null); // { run, record }; { run, id }
-  const withCheck = (params) => (check?.record && check.run === result?.cvRun ? { ...params, holeOutCheck: check.record } : params);
+  const [oneHole, setOneHole] = useState(null); // { run, record }: TASKS.csv #6055 — Grade-tonnage's one-hole check, kept the same way
+  const checksOf = (run) => ({ ...(check?.record && check.run === run ? { holeOutCheck: check.record } : {}), ...(oneHole && oneHole.run === run ? { oneHoleCheck: oneHole.record } : {}) });
+  const withCheck = (params) => ({ ...params, ...checksOf(result?.cvRun) });
   useEffect(() => {
-    if (!check?.record || addedAs?.run !== check.run || isSameProject?.(resultProject.current) === false) return;
+    if (!addedAs || isSameProject?.(resultProject.current) === false) return;
+    const put = checksOf(addedAs.run);
     const m = voxelModels.find((x) => x.id === addedAs.id);
-    if (m && m.params?.holeOutCheck !== check.record) updateVoxelModel?.(m.id, { params: { ...m.params, holeOutCheck: check.record } });
-  }, [check, addedAs, voxelModels]);
+    if (m && Object.keys(put).some((k) => m.params?.[k] !== put[k])) updateVoxelModel?.(m.id, { params: { ...m.params, ...put } });
+  }, [check, oneHole, addedAs, voxelModels]);
   const [addedSupport, setAddedSupport] = useState(false); // TASKS.csv #92
   // TASKS.csv #92 — same cells, `value` swapped for the 0–1 Data Support Index. Named explicitly so it
   // can never be mistaken for a grade model or for a statistical confidence surface once it is sitting
@@ -1441,7 +1444,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
     {/* TASKS.csv #265 — why the button is greyed: the refusal in run() is unreachable, the same !bounds disables it */}
     {collars.length > 0 && !bounds && <div style={warnBox}>{tr("The grid has no depth: import hole lengths or surveys first.", { collars: collars.length })}</div>}
     {/* TASKS.csv #292 — said BEFORE the work: with no radius every block is estimated from the whole dataset */}
-    {searchRadius === 0 && totalBlocksPreview > 25000 && <div style={warnBox}>{tr("Set a search radius (default 50 m): without one, all {totalBlocksPreview} blocks use every sample, which can take minutes.", { totalBlocksPreview: totalBlocksPreview.toLocaleString() })}</div>}
+    {searchRadius === 0 && totalBlocksPreview > 25000 && <div style={warnBox}>{tr("Set a search radius (default 50 m): without one, all {totalBlocksPreview} blocks use every sample, slowly.", { totalBlocksPreview: totalBlocksPreview.toLocaleString() })}</div>}
     {useComposites && <CompositeLengthNote assays={srcAssays} symbol={symbol} length={compositeLength} onUse={setCompositeLength} />}{/* #2549 */}
     {flatByDefault && !heightsFrom && Number(flatReach) > 0 && Number(cellHeight) > 0 && offer(tr("Flat-lying: {r} × {h} m search, {c} × {c} × {ch} m cells.", { r: searchRadius, h: flatReach, c: cellSize, ch: cellHeight }), tr("Use cubic"), startCubic, "cubic", line, { "data-flat-default": "" })}{/* #5523 */}
     {flatProposal && !proposalApplied && !heightsFrom && offer(tr("Flat-lying holes: {v}% of {n} within 5° of vertical, {d} m of depth across {w} m. Suggested search: {r} m across, {h} m up and down, {c} × {c} × {ch} m cells.", { v: Math.round(flatProposal.vertical * 100), n: flatProposal.holes, d: Math.round(flatProposal.depthM), w: Math.round(flatProposal.widthM).toLocaleString(), /* #3011 */ r: flatProposal.radius, h: flatProposal.reachV, c: flatProposal.cell, ch: flatProposal.cellHeight }), tr("Use it"), () => { cellTouched.current = true; cellTyped.current = true; startFlat(); }, "flat")}{/* TASKS.csv #2418 — offered, from these holes; applied by itself only when clear (#5523) */}
@@ -1478,7 +1481,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
       </div>}
       {capView?.arr?.values.length > 1 && <div style={{ flex: "1 1 480px", minWidth: 0 }}>
         <MetalAtRiskTable plain={{ el: symbol, extra: <>{capView.percentiles}{capView.buttons}</> }} values={capView.arr.values} weights={capView.arr.lengths} overlaps={capView.overlaps} unitLabel={shownUnit} onSetCap={(v) => setCap(Number(v.toPrecision(4)))} />
-        {capAuto && p99Heavy && Math.abs(capValue - Number(lengthWeightedPercentile(srcAssays, symbol, unit, elementUnits, 99)?.toPrecision(4))) < 1e-9 && <div role="note" style={{ ...warnLine, marginTop: 6 }}>{tr("Choose a cap near the break in this table (it decides the contained metal), and report the capped and uncapped models side by side.")}</div>}{/* TASKS.csv #3783 */}
+        {capAuto && p99Heavy && Math.abs(capValue - Number(lengthWeightedPercentile(srcAssays, symbol, unit, elementUnits, 99)?.toPrecision(4))) < 1e-9 && <div role="note" style={{ ...warnLine, marginTop: 6 }}>{tr("Choose a cap near the break in this table, and report the capped and uncapped models side by side.")}</div>}{/* TASKS.csv #3783 */}
       </div>}
     </div>
   );
@@ -1599,7 +1602,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
           <Figures tight tiles={tiles} />
           <div style={{ display: "flex", gap: 6 }}>
             {!one && result.cvRun && <button type="button" className="gs-btn" aria-pressed={holeOut} disabled={stale} onClick={() => setHoleOutOpen((o) => !o)} style={{ flex: 1, justifyContent: "center" }} title={holeOut ? undefined : tr("Estimates each hole from the others with this run's settings, to compare variograms, methods and the plain average")}>{holeOut ? tr("Swath plot") : tr("Hole-out check")}</button>}
-            <button type="button" className="gs-btn" disabled={stale} onClick={() => setGtOpen(true)} style={{ flex: 1, justifyContent: "center" }} title={tr("Tonnage and mean grade above a series of cut-offs, for this result (an exploration target, not a Mineral Resource)")}>{tr("Grade-tonnage…")}</button>{/* #1577 */}
+            <button type="button" className="gs-btn" disabled={stale} onClick={() => setGtOpen(true)} style={{ flex: 1, justifyContent: "center" }} title={tr("Tonnage and mean grade above a series of cut-offs (an exploration target, not a Mineral Resource)")}>{tr("Grade-tonnage…")}</button>{/* #1577 */}
           </div>
           {!one && result.volumes?.cutoff != null && <div style={line}>{vLines[0].text}</div>}{/* #5613 */}
           {added && result.params?.set && <div role="status" style={line}>{tr("{el} is shown; the set's other elements are added hidden: they share the blocks, so show one at a time.", { el: p0 })}</div>}{/* #3286 (5) */}
@@ -1640,7 +1643,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
   }];
   return <>
     <StepDialog title={tr("Grade estimation")} width="min(1120px, 95vw)" onClose={onClose} steps={steps} at={0} onAt={() => {}} inlineHint cancelLabel={tr("Close")} help={helpCard} />
-    {gtOpen && result && <GradeTonnageModal model={{ name: resultName(), source: `estimate-${result.params?.method || method}`, cells: result.cells, params: withCheck(result.params) }} setModels={result.params?.set ? (result.members || []).filter((m) => m.cells.length).map((m) => ({ name: `${m.element} estimate`, cells: m.cells, params: m.params })) : null /* #3014 part b — the set before it is added */} epsg={stampEpsg(project)} onClose={() => setGtOpen(false)} />}{/* #1577 */}
+    {gtOpen && result && <GradeTonnageModal model={{ name: resultName(), source: `estimate-${result.params?.method || method}`, cells: result.cells, params: withCheck(result.params) }} oneHole={result.cvRun && !result.cvRun.back ? { run: result.cvRun, onRecord: (run, record) => setOneHole({ run, record }) } : null /* #6055; not a log10 run: its blocks are geometric means */} setModels={result.params?.set ? (result.members || []).filter((m) => m.cells.length).map((m) => ({ name: `${m.element} estimate`, cells: m.cells, params: m.params })) : null /* #3014 part b — the set before it is added */} epsg={stampEpsg(project)} onClose={() => setGtOpen(false)} />}{/* #1577 */}
     {namePrompt}
   </>;
 }

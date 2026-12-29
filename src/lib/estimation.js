@@ -229,7 +229,8 @@ export function estimateBlockModel(samplePoints, opts) {
   // (opts.noReach: the whole box, for the tests that hold the two equal)
   const reachInfo = opts.noReach ? null : reachOfComposites(samplePoints, bounds, cellSize, searchRadius, opts.trend, opts.heights); // #2694; heights: #5543
   const { dx, dy, dz, nx, ny, nz, totalBlocks } = gridDims(bounds, cellSize, opts.maxBlocks, reachInfo); // maxBlocks: #626
-  const mask = reachInfo?.mask || null;
+  // TASKS.csv #6055 — opts.only: just these blocks (their numbers, ix + nx * (iy + ny * iz)), each estimated as in the whole run
+  const reachMask = reachInfo?.mask || null, mask = opts.only ? onlyMask(opts.only, reachMask, nx * ny * nz) : reachMask;
   if (!samplePoints.length) return { cells: [], blocksEstimated: 0, blocksSkipped: totalBlocks, singleHoleCells: 0 };
   const doneAfter = opts.onProgress ? reachProgress(mask, nx, ny, nz) : null; // #3938 — the blocks within reach done, not the slices
   // TASKS.csv #3163 (split from #3014) — a set's members on the same sample points as this run: opts.members = { values: [per member, a value per
@@ -241,7 +242,8 @@ export function estimateBlockModel(samplePoints, opts) {
   if (mem) samplePoints = samplePoints.map((p, i) => ({ ...p, _mi: i }));
   // TASKS.csv #3784 — opts.carry: each sample's share of the metal the estimate puts in the blocks (lib/metalCarriers.js), in samplePoints' order;
   // opts.carryInside ({ positions, indices }): only the blocks inside that solid are credited (the dialog keeps those)
-  const carry = opts.carry ? new Float64Array(samplePoints.length) : null;
+  // TASKS.csv #6055 — opts.byHole: instead, block by block, each hole's part of that metal: byHole { holes, start, hole, part }, in the blocks' order
+  const carry = opts.carry || opts.byHole ? new Float64Array(samplePoints.length) : null, holeParts = opts.byHole ? { holes: [], at: new Map(), start: [0], hole: [], part: [] } : null;
   if (carry) samplePoints = samplePoints.map((p, i) => ({ ...p, _ck: i }));
   const carryQ = carry && opts.carryInside?.positions?.length ? buildMeshQuery(opts.carryInside.positions, opts.carryInside.indices) : null;
   const carryState = { open: true };
@@ -259,7 +261,7 @@ export function estimateBlockModel(samplePoints, opts) {
   // search and adds per-cell work, so it must never be paid for by a caller that didn't ask. `bracketTol`
   // is half a cell, so bracketing has to be real at the scale the block model is drawn at.
   const tw = tw0 || withTrend(samplePoints, opts); // #650
-  const est0 = makeCellEstimator(tw.pts, { ...estOpts, carry, carryState /* #3784 */, support: !!opts.support, bracketTol: Math.min(dx, dy, dz) / 2, zRange: true, usedPoints: !!opts.unsampledPoints?.length || !!mem?.unsampled?.some((u) => u?.length), logShare: !!opts.logShare, ...(mem ? { memberValues: mem.values } : {}) }); // zRange: #2417; usedPoints: #2596, #2721; memberValues: #3163
+  const est0 = makeCellEstimator(tw.pts, { ...estOpts, carry, carryState /* #3784 */, support: !!opts.support, bracketTol: Math.min(dx, dy, dz) / 2, zRange: true, usedPoints: !!opts.unsampledPoints?.length || !!mem?.unsampled?.some((u) => u?.length), logShare: !!opts.logShare, creditedPoints: !!holeParts, ...(mem ? { memberValues: mem.values } : {}) }); // zRange: #2417; usedPoints: #2596, #2721; memberValues: #3163
   const est = opts.heights ? (x, y, z) => { const c = tw.q(x, y, z); return c ? est0(...c, x, y, z) : null; } /* #5543 */ : tw.q ? (x, y, z) => est0(...tw.q(x, y, z), x, y, z) : est0; // the real position too: #4964
   const wantSupport = !!opts.support;
   // TASKS.csv #2417 / #2542 — a block whose whole height lies above (1) or below (2) every sample informing it: the estimate carried
@@ -291,7 +293,7 @@ export function estimateBlockModel(samplePoints, opts) {
   const asColumns = !!opts.columns;
   const cells = asColumns ? null : [];
   let n = 0;
-  const cap = asColumns ? (mask ? reachInfo.reach : totalBlocks) : 0; // #1416 — sized to the reachable blocks
+  const cap = asColumns ? (opts.only ? opts.only.length : mask ? reachInfo.reach : totalBlocks) : 0; // #1416 — sized to the reachable blocks
   const col = asColumns ? {
     x: new Float64Array(cap), y: new Float64Array(cap), z: new Float64Array(cap), value: new Float64Array(cap),
     nSamples: new Uint16Array(cap), nHoles: new Uint16Array(cap), holeShare: new Float64Array(cap).fill(NaN), // holeShare: #1617 (Float64: the cells built from columns equal the object cells)
@@ -351,6 +353,7 @@ export function estimateBlockModel(samplePoints, opts) {
         if (nu) nearUnsampledBlocks++;
         if (r.conflict) conflictBlocks++; // #4704
         const fl = logShareOf(r); // #2721
+        if (holeParts) creditHoles(holeParts, r.credited, carry); // #6055
         if (asColumns) {
           col.beyond[n] = by;
           if (col.nearUnsampled) col.nearUnsampled[n] = nu; // #2596
@@ -388,7 +391,7 @@ export function estimateBlockModel(samplePoints, opts) {
   const holeHit = new Map();
   for (const [k, hs] of pierced) for (const h of hs) holeHit.set(h, (holeHit.get(h) || false) || piercedDone.has(k));
   const piercedBlocks = { blocks: pierced.size, estimated: piercedDone.size, holes: holeHit.size, holesEmpty: [...holeHit].filter(([, v]) => !v).map(([h]) => h) };
-  return { ...(asColumns ? { columns } : { cells }), ...(carry ? { carry } : {}) /* #3784 */, ...(dr ? { drift: dr.info } : {}) /* #4964 */, ...(unsIdx ? { nearUnsampledBlocks } : {}) /* #2596 */, piercedBlocks /* #3255 */, ...(conflictBlocks ? { conflictBlocks } : {}) /* #4704 */, blocksEstimated: asColumns ? n : cells.length, blocksSkipped, noCodeBlocks, domainTieBlocks, singleHoleCells, dominatedCells, grid: { nx, ny, nz }, blocksInReach: mask ? reachInfo.reach : totalBlocks, supportCounts: wantSupport ? supportCounts : null, beyondCounts /* #2417 */, mlsCounts: method === "mls1" ? mlsCounts : null, ...(method === "ok" ? { okCounts, variogram } : {}) };
+  return { ...(asColumns ? { columns } : { cells }), ...(holeParts ? { byHole: { holes: holeParts.holes, start: Uint32Array.from(holeParts.start), hole: Uint32Array.from(holeParts.hole), part: Float64Array.from(holeParts.part) } } /* #6055 */ : carry ? { carry } : {}) /* #3784 */, ...(dr ? { drift: dr.info } : {}) /* #4964 */, ...(unsIdx ? { nearUnsampledBlocks } : {}) /* #2596 */, piercedBlocks /* #3255 */, ...(conflictBlocks ? { conflictBlocks } : {}) /* #4704 */, blocksEstimated: asColumns ? n : cells.length, blocksSkipped, noCodeBlocks, domainTieBlocks, singleHoleCells, dominatedCells, grid: { nx, ny, nz }, blocksInReach: reachMask ? reachInfo.reach : totalBlocks, supportCounts: wantSupport ? supportCounts : null, beyondCounts /* #2417 */, mlsCounts: method === "mls1" ? mlsCounts : null, ...(method === "ok" ? { okCounts, variogram } : {}) };
 }
 
 // TASKS.csv #142 — the grid sizing + per-cell NN/IDW math shared by estimateBlockModel (sparse cell
@@ -701,6 +704,28 @@ function makeNeighbourGatherer(samplePoints, opts = {}) {
 // opts: { method, searchRadius, minSamples, maxSamples, minHoles, lengthWeight, restrictToDomain }
 const DOMAIN_TIE = Object.freeze({ skip: "domainTie" }); // #6053 — no estimate: samples of two codes stay equally near
 const NO_CODE = Object.freeze({ skip: "noCode" }); // #2541 — no estimate: the block's nearest composite has no domain code
+// TASKS.csv #6055 — the blocks asked for, among those a composite can reach
+function onlyMask(only, reach, total) {
+  const m = new Uint8Array(total);
+  for (const k of only) if (k >= 0 && k < total && (!reach || reach[k])) m[k] = 1;
+  return m;
+}
+// one block's credits (carryInto, below) as each hole's part of them; carry is left at 0 for the next block
+function creditHoles(b, points, carry) {
+  const from = b.hole.length;
+  let t = 0;
+  for (const { p } of points) {
+    const v = carry[p._ck];
+    if (!(v > 0)) continue;
+    carry[p._ck] = 0; t += v;
+    let h = b.at.get(p.hole_id); if (h === undefined) { h = b.holes.length; b.at.set(p.hole_id, h); b.holes.push(p.hole_id); }
+    let k = from; while (k < b.hole.length && b.hole[k] !== h) k++;
+    if (k === b.hole.length) { b.hole.push(h); b.part.push(0); }
+    b.part[k] += v;
+  }
+  for (let k = from; k < b.part.length; k++) b.part[k] /= t;
+  b.start.push(b.hole.length);
+}
 // TASKS.csv #3784 — a block's value credited to the samples that made it: each one's weight (the method's: NN and an exact hit are one sample; kriging
 // its positive weights; MLS the IDW2 weights its fallback uses) times its grade, scaled to the block's value
 function carryInto(carry, used, value, method, power, okRes, hit, raw = false) {
@@ -904,6 +929,7 @@ function makeCellEstimator(samplePoints, opts = {}) {
     // TASKS.csv #2417 — the elevation range of the samples used (real elevations: wz under a trend), for the block's "above or
     // below every sample that informs it" flag
     if (opts.zRange) { let lo = Infinity, hi = -Infinity; for (const u of used) { const z = u.p.wz ?? u.p.z; if (z < lo) lo = z; if (z > hi) hi = z; } out.zLo = lo; out.zHi = hi; }
+    if (opts.creditedPoints) out.credited = hit ? hit.on : used; // #6055
     if (opts.usedPoints) out.used = used; // #2596 — the samples informing the block (their real positions), for the nearest-unsampled flag
     // TASKS.csv #676 — passing "min distinct holes" says nothing about how much the second hole counts: 1 m from hole A
     // with hole B 60 m away, B's eight samples carried 0.09 % of the IDW weight. The dominant hole's share of the
