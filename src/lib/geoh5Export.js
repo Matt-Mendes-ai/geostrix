@@ -62,6 +62,7 @@ function curveOf(name, lines) {
 // depths, whatever its layer: the layer decided, so a mineralization or mag. susc. log with from / to was dropped, and so was the smaller part of a custom layer
 // that has both kinds. lib/geoh5.js reads these back (its drillhole reader pairs the FROM / TO sets).
 const INTERVAL_KEYS = ["litho", "alt", "vein", "breccia", "weath", "formation", "structzone", "geotech", "recovery", "sg", "litho_gc", "alt_gc"];
+export const DEEPEST = "deepest_data_m"; // TASKS.csv #6030
 const SAMPLE_COLS = ["sample_type", "parent_id"]; // TASKS.csv #6028 — beside the sample id: which row is a duplicate or a standard, and of which sample
 const POINT_KEYS = ["mnlgy", "magsusc", "structure"];
 const SKIP_FIELDS = new Set(["hole_id", "from", "to", "depth", "value", "values", "codes", "all_codes", "color", "colour", "tip", "id", "x", "y", "z"]);
@@ -132,16 +133,17 @@ export function drillholeElements(store) {
     // density wrote its assay depths in the density's FROM / TO pair while the others wrote them in 'FROM (1)' / 'TO (1)'
     const sets = sources.map((s, si) => ({ s, si, rows: (s.by.get(id) || []).filter((r) => fin(r.from) && fin(r.to)) })).filter((x) => x.rows.length);
     const pts = points.map((p) => ({ p, rows: p.by.get(id) || [] })).filter((x) => x.rows.length);
-    // the end of the hole: its length, else the deepest station, interval or reading
+    // the deepest station, interval or reading. TASKS.csv #6030 — the end of the hole is its recorded length, and with none recorded it is not given: the deepest data was written in its place
+    // where it passed it. The path still goes down to the data, and the deepest data has its own column (below)
     let deepest = 0;
     for (const s of st) deepest = Math.max(deepest, s.depth);
     for (const { rows } of sets) for (const r of rows) deepest = Math.max(deepest, r.to, r.from);
     for (const { rows } of pts) for (const { md } of rows) deepest = Math.max(deepest, md);
-    const eoh = fin(c.length) && c.length > 0 ? Math.max(c.length, deepest) : deepest > 0 ? deepest : null;
+    const recorded = fin(c.length) && c.length > 0 ? c.length : undefined, reach = Math.max(recorded || 0, deepest) || null;
     // TASKS.csv #4668 — deeper than the hole's recorded length: written (on the last attitude carried on), and flagged for the program that reads it
-    const pastEoh = (md) => fin(c.length) && c.length > 0 && md > c.length + 0.01;
-    let trace = desurveyHole({ ...c, length: eoh ?? c.length }, st, method);
-    if (trace.length < 2) trace = [{ md: 0, x: c.x, y: c.y, z: c.z }, { md: eoh || 1, x: c.x, y: c.y, z: c.z - (eoh || 1) }];
+    const pastEoh = (md) => recorded != null && md > recorded + 0.01;
+    let trace = desurveyHole({ ...c, length: reach ?? c.length }, st, method);
+    if (trace.length < 2) trace = [{ md: 0, x: c.x, y: c.y, z: c.z }, { md: reach || 1, x: c.x, y: c.y, z: c.z - (reach || 1) }];
     const vertices = [], depth = [], cells = [];
     const vertex = (md) => { const p = pointOnTrace(trace, md) || c; vertices.push(p.x, p.y, p.z); depth.push(md); return depth.length - 1; };
     // the point readings first (their own vertices), then each interval set's ends
@@ -175,8 +177,10 @@ export function drillholeElements(store) {
     for (const [n, arr] of cellCols) data.push({ name: n, values: full(arr, nC), association: "cell", ...(units.get(n) ? { units: units.get(n) } : /^(FROM|TO)\b/.test(n) ? { units: "m" } : {}) });
     // stations as geoh5 has them (dip negative down); a hole with none: its collar's attitude, when it has one
     const surveys = st.length ? st.map((s) => [s.depth, s.azimuth, -s.dip]) : fin(c.azimuth) && fin(c.dip) ? [[0, c.azimuth, -c.dip]] : [];
-    elements.push({ kind: "drillhole", name: id, collar: [c.x, c.y, c.z], endOfHole: eoh ?? undefined, surveys, trace: trace.map((p) => [p.x, p.y, p.z]), vertices, cells, data, readings, intervalSources: sources.map((s) => s.name) /* #3712: null = the assays */ });
+    elements.push({ kind: "drillhole", name: id, collar: [c.x, c.y, c.z], endOfHole: recorded, deepest: deepest || undefined, pastEnd: deepest > 0 && (recorded == null || pastEoh(deepest)), surveys, trace: trace.map((p) => [p.x, p.y, p.z]), vertices, cells, data, readings, intervalSources: sources.map((s) => s.name) /* #3712: null = the assays */ });
   }
+  // #6030 — said for every hole with data, once a hole's data pass its recorded length or have none beside them
+  if (elements.some((e) => e.pastEnd)) for (const e of elements) if (e.deepest) e.data.push({ name: DEEPEST, values: [e.deepest], association: "object", units: "m" });
   // TASKS.csv #5682 — an identifier or a code is text in every hole ('0001' came back as 1, and one hole's numbers were a number column beside the others' text)
   const text = new Set([...SAMPLE_COLS, ...sources, ...points].filter((s) => s.coded).map((s) => s.name));
   for (const el of elements) for (const d of el.data) if (isIdentifierHeader(d.name) || needsText(d.values)) text.add(d.name);

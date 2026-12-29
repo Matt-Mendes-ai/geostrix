@@ -35,9 +35,11 @@ export function drillholeTables(holes, base = "geoh5", own = false) {
   // #5739 — a file GeoStrix wrote states its dip convention, as our tables do
   const markHead = own ? [DIP_MARK_COL] : [], mark = own ? [DIP_MARK] : [];
   const depthOf = (h) => [h.endOfHole, ...(h.surveys || []).map((s) => s[0]), ...(h.intervals?.to || []), ...(h.points?.depth || [])].filter(Number.isFinite).reduce((m, v) => (v > m ? v : m), -Infinity); // End of hole, else the deepest station, interval or reading
+  // TASKS.csv #6030 — a file GeoStrix wrote says a hole's recorded length, or that there is none
+  const lengthOf = (h) => { const v = own ? h.endOfHole : depthOf(h); return Number.isFinite(v) ? v : ""; };
   out.push({ name: `${b}_collars.csv`, text: csv(["hole_id", "x", "y", "z", "azimuth", "dip", "depth", ...markHead], holes.map((h) => {
     const s0 = h.surveys?.[0];
-    return [h.name, h.collar[0], h.collar[1], h.collar[2], Number.isFinite(h.azimuth) ? h.azimuth : s0?.[1], Number.isFinite(h.dip) ? h.dip : s0?.[2], Number.isFinite(depthOf(h)) ? depthOf(h) : "", ...mark];
+    return [h.name, h.collar[0], h.collar[1], h.collar[2], Number.isFinite(h.azimuth) ? h.azimuth : s0?.[1], Number.isFinite(h.dip) ? h.dip : s0?.[2], lengthOf(h), ...mark];
   })) });
   const st = holes.flatMap((h) => (h.surveys || []).map((s) => [h.name, s[0], s[1], s[2], ...mark]));
   if (st.length) out.push({ name: `${b}_surveys.csv`, text: csv(["hole_id", "depth", "azimuth", "dip", ...markHead], st) });
@@ -55,12 +57,13 @@ export function drillholeTables(holes, base = "geoh5", own = false) {
   }
   const multi = holes.some((h) => (h.intervalSets || []).length > 1);
   sets.forEach((g, gi) => {
+    const flag = (k) => own && k === "past_eoh"; // #6030 — our own mark, worked out from the recorded length: not a log of the project
     const isNum = (k) => g.parts.some(({ s }) => s.columns[k] instanceof Float64Array), num = g.names.filter(isNum);
     // #6027 — a limit is written in its element's own column, "<0.5", where the import reads it
     const limitOf = (k) => own && k.endsWith(LIMIT) && isNum(k.slice(0, -LIMIT.length)), value = (s, k, i) => (own && s.columns[k + LIMIT]?.[i]) || s.columns[k]?.[i];
     // TASKS.csv #5682 — a sample number stays in the table of its results, whether the file holds it as text or as a number
     // #6028 — and its type and parent sample
-    const ids = num.length ? g.names.filter((k) => !isNum(k) && (isIdentifierHeader(k) || /^(sample_type|parent_id)$/i.test(k))) : [], codes = g.names.filter((k) => !isNum(k) && !ids.includes(k) && !limitOf(k)), cols = [...ids, ...num];
+    const ids = num.length ? g.names.filter((k) => !isNum(k) && (isIdentifierHeader(k) || /^(sample_type|parent_id)$/i.test(k))) : [], codes = g.names.filter((k) => !isNum(k) && !ids.includes(k) && !limitOf(k) && !flag(k)), cols = [...ids, ...num];
     // TASKS.csv #5688 — an element whose unit is only in the file's unit field: said in the header, where the assay import reads it
     const head = (k) => { const u = isElementColumn(k) && !headerUnit(k) && g.parts.map(({ s }) => s.units?.[k]).find(Boolean); return u && headerUnit(`${k}_${u}`) ? `${k}_${u}` : k; };
     // TASKS.csv #3480 — a numeric table whose columns read as elements (Cu_ppm, Au) is named *_assays: the import's own check (a name with "assay" beside from / to) then
@@ -70,7 +73,7 @@ export function drillholeTables(holes, base = "geoh5", own = false) {
     if (num.length) out.push({ name: `${b}_${tag}.csv`, text: csv(["hole_id", "from", "to", ...cols.map(head)], g.parts.flatMap(({ h, s }) => s.from.map((f, i) => [h.name, f, s.to[i], ...cols.map((k) => value(s, k, i))]))) });
     for (const k of codes) out.push({ name: multi ? `${b}_intervals_${gi + 1}_${safeName(k)}.csv` : `${b}_${safeName(k)}.csv` /* multi: a code column of two sets would share a name */, text: csv(["hole_id", "from", "to", k], g.parts.flatMap(({ h, s }) => s.from.map((f, i) => [h.name, f, s.to[i], s.columns[k]?.[i]]).filter((r) => r[3] !== "" && r[3] != null))) });
   });
-  const ptN = [...kinds("points", true), ...kinds("points", false)];
+  const ptN = [...kinds("points", true), ...kinds("points", false)].filter((k) => !(own && k === "reading_past_eoh")); // #6030
   const rows = holes.flatMap((h) => (h.points ? h.points.depth.map((d, i) => ({ head: [h.name, d], at: (k) => h.points.columns[k]?.[i] })) : []));
   // TASKS.csv #6025 — in a file GeoStrix wrote each reading is of one log: a table per log, as the import takes one log a table (structures and mag. susc. in one table came back as one of them)
   const logs = own ? readingLogs(rows, holes) : new Map();

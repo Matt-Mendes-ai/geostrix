@@ -37,7 +37,7 @@ test("#4668 geoh5: intervals and readings past the hole's length are flagged, th
   assert.deepEqual(col("past_eoh").values, [undefined, undefined, "yes"]);
   assert.equal(col("past_eoh").association, "cell");
   assert.deepEqual(col("reading_past_eoh").values.slice(0, 2), ["yes", undefined]);
-  assert.equal(el.endOfHole, 160);
+  assert.deepEqual([el.endOfHole, el.deepest], [100, 160], "the recorded length stays, the deepest data is beside it (#6030)");
   const clean = make(c, [{ hole_id: "V", from: 10, to: 20, value: "A" }]);
   assert.ok(!clean.data.some((d) => /past_eoh/.test(d.name)));
   const noLength = make({ ...c, length: undefined }, [{ hole_id: "V", from: 150, to: 160, value: "A" }]);

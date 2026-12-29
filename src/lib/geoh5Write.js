@@ -29,7 +29,7 @@
 //   { kind: "blockmodel", name, origin: [x, y, z], u: [widths], v: [widths], z: [widths], data: [{ name, values, units? }] }
 //                                                                                                                values in geoh5's order, k + i·nZ + j·nU·nZ (z upwards)
 //   { kind: "drillhole", name, collar: [x, y, z], trace: [[x, y, z], ...] (>= 2), surveys?: [[depth, azimuth, dip]] (dip negative down, as geoh5 has it),
-//     endOfHole?, vertices?: [x, y, z, ...] (points along the path, each with its DEPTH among the data), cells?: [a, b, ...] (intervals), data? (vertex / cell) }
+//     endOfHole? (the recorded length; none: left out), vertices?: [x, y, z, ...] (points along the path, each with its DEPTH among the data), cells?: [a, b, ...] (intervals), data? (vertex / cell) }
 //   Drillholes go into one Drillholes group under the workspace.
 export const GEOH5_WRITE_TYPES = {
   points: { id: "{202C5DB1-A56D-4004-9CAD-BAAFD8899406}", name: "Points" },
@@ -177,8 +177,8 @@ export async function writeGeoh5(elements, { distanceUnit = "meter", contributor
         } else f.get(`GEOSCIENCE/Groups/${rootId}/Objects`).create_hard_link(`/GEOSCIENCE/Objects/${id}`, id);
         let nData = 0;
         for (const d of el.data || []) {
-          const assoc = kind === "blockmodel" ? "Cell" : d.association === "cell" ? "Cell" : "Vertex";
-          const n = assoc === "Cell" ? nCells : verts.length;
+          const assoc = kind === "blockmodel" ? "Cell" : d.association === "cell" ? "Cell" : d.association === "object" ? "Object" /* one value for the object, #6030 */ : "Vertex";
+          const n = assoc === "Cell" ? nCells : assoc === "Object" ? 1 : verts.length;
           const vals = Array.from(d.values || []);
           if (vals.length !== n || !n) { skipped.push({ name: `${name} / ${d.name}`, reason: `${vals.length} values for ${n} ${assoc === "Cell" ? "cells" : "vertices"}` }); continue; }
           const { prim, data, dtype } = dataArray(vals, d.text);
