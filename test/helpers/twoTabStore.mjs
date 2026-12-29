@@ -49,9 +49,13 @@ export async function mount(B) {
   const v = { s: null };
   // v.put((s) => element): a component under the same store, re-rendered with it
   const View = () => { const s = B.useStore(), [extra, setExtra] = React.useState(null); v.s = s; v.put = (make) => setExtra(() => make); return extra ? extra(s) : null; };
-  const r = TestRenderer.create(React.createElement(B.StoreProvider, null, React.createElement(View)), { unstable_isConcurrent: true });
-  const unmount = async () => { mounted.delete(unmount); r.unmount(); await wait(20); };
-  mounted.add(unmount);
+  // up: from the commit that puts the tree there until its effects are cleaned up. React does that in a later task than the removal, all effects in one go, and a
+  // panel hears its events until then: an unmount is over when it is done, not after so many ms (20 were too few on GitHub's Windows runner)
+  let up = false;
+  const Life = () => { React.useLayoutEffect(() => { up = true; }, []); React.useEffect(() => () => { up = false; }, []); return null; };
+  const r = TestRenderer.create(React.createElement(B.StoreProvider, null, React.createElement(View), React.createElement(Life)), { unstable_isConcurrent: true });
+  const unmount = async () => { mounted.delete(unmount); r.unmount(); await until(() => !up, "the effects' clean-up"); };
+  mounted.add(unmount); v.unmount = unmount;
   Object.defineProperty(v, "root", { get: () => r.root });
   await until(() => v.s, "the store");
   await wait(120); // the parts loaded just after startup
