@@ -315,6 +315,7 @@ export function estimateBlockModel(samplePoints, opts) {
   }
   const piercedDone = new Set();
   let blocksSkipped = 0;
+  let domainTieBlocks = 0; // #6053
   let noCodeBlocks = 0; // TASKS.csv #2541 — left out because the nearest composite has no domain code
   let singleHoleCells = 0; // TASKS.csv #258 — surfaced in the run summary
   let dominatedCells = 0; // TASKS.csv #676 — 2+ holes, but one carries >= 95 % of the weight
@@ -332,7 +333,7 @@ export function estimateBlockModel(samplePoints, opts) {
         const cx = bounds.xmin + (ix + 0.5) * dx;
         if (carryQ) carryState.open = isPointInsideMesh(carryQ, { x: cx, y: cy, z: cz }); // #3784
         const r = est(cx, cy, cz);
-        if (!r || r.skip) { blocksSkipped++; if (r?.skip === "noCode") noCodeBlocks++; if (wantSupport) supportCounts.unsupported++; continue; } // no estimate IS the unsupported class; skip: #2541
+        if (!r || r.skip) { blocksSkipped++; if (r?.skip === "noCode") noCodeBlocks++; else if (r?.skip) domainTieBlocks++; if (wantSupport) supportCounts.unsupported++; continue; } // no estimate IS the unsupported class; skip: #2541
         if (r.nHoles === 1) singleHoleCells++;
         else if (method !== "nn" && r.domShare >= DOMINANT_SHARE) dominatedCells++; // #676; #1423 — not for NN, one sample always carries it all
         if (r.mlsMode) mlsCounts[r.mlsMode]++; // #516
@@ -386,7 +387,7 @@ export function estimateBlockModel(samplePoints, opts) {
   const holeHit = new Map();
   for (const [k, hs] of pierced) for (const h of hs) holeHit.set(h, (holeHit.get(h) || false) || piercedDone.has(k));
   const piercedBlocks = { blocks: pierced.size, estimated: piercedDone.size, holes: holeHit.size, holesEmpty: [...holeHit].filter(([, v]) => !v).map(([h]) => h) };
-  return { ...(asColumns ? { columns } : { cells }), ...(carry ? { carry } : {}) /* #3784 */, ...(dr ? { drift: dr.info } : {}) /* #4964 */, ...(unsIdx ? { nearUnsampledBlocks } : {}) /* #2596 */, piercedBlocks /* #3255 */, ...(conflictBlocks ? { conflictBlocks } : {}) /* #4704 */, blocksEstimated: asColumns ? n : cells.length, blocksSkipped, noCodeBlocks, singleHoleCells, dominatedCells, grid: { nx, ny, nz }, blocksInReach: mask ? reachInfo.reach : totalBlocks, supportCounts: wantSupport ? supportCounts : null, beyondCounts /* #2417 */, mlsCounts: method === "mls1" ? mlsCounts : null, ...(method === "ok" ? { okCounts, variogram } : {}) };
+  return { ...(asColumns ? { columns } : { cells }), ...(carry ? { carry } : {}) /* #3784 */, ...(dr ? { drift: dr.info } : {}) /* #4964 */, ...(unsIdx ? { nearUnsampledBlocks } : {}) /* #2596 */, piercedBlocks /* #3255 */, ...(conflictBlocks ? { conflictBlocks } : {}) /* #4704 */, blocksEstimated: asColumns ? n : cells.length, blocksSkipped, noCodeBlocks, domainTieBlocks, singleHoleCells, dominatedCells, grid: { nx, ny, nz }, blocksInReach: mask ? reachInfo.reach : totalBlocks, supportCounts: wantSupport ? supportCounts : null, beyondCounts /* #2417 */, mlsCounts: method === "mls1" ? mlsCounts : null, ...(method === "ok" ? { okCounts, variogram } : {}) };
 }
 
 // TASKS.csv #142 — the grid sizing + per-cell NN/IDW math shared by estimateBlockModel (sparse cell
@@ -545,6 +546,29 @@ export function selectUsed(candidates, maxSamples, minHoles = 1, maxPerHole = 0)
 // the one actually reported, which is precisely the sort of quiet disagreement #257/#258 were about.
 //
 // Returns (cx, cy, cz) => Array<{ d2, value, hole_id, len, domain }> sorted ascending by d2.
+const TIE_M = 1e-6; // #6053 — two distances closer than this are one distance: rounding, not geology
+const tieD2 = (d2) => { const d = Math.sqrt(d2) + TIE_M; return d * d; };
+const byText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+const byPlace = ({ p: a }, { p: b }) => (a.wx ?? a.x) - (b.wx ?? b.x) || (a.wy ?? a.y) - (b.wy ?? b.y) || (a.wz ?? a.z) - (b.wz ?? b.z) || byText(String(a.hole_id), String(b.hole_id)) || a.value - b.value || byText(String(a.domain), String(b.domain));
+// TASKS.csv #6053 — a block's domain: its nearest sample's. Where samples of several codes are equally near, those codes are compared by their second
+// nearest sample, then their third, up to maxSamples. dists: sorted; seen: every sample nearer than this is in the list
+// -> { domain }, DOMAIN_TIE, or null (the samples seen do not settle it)
+function blockDomain(dists, maxSamples, seen = Infinity) {
+  const lim = tieD2(dists[0].d2), first = dists[0].domain ?? null;
+  let k = 1; while (k < dists.length && dists[k].d2 <= lim && (dists[k].domain ?? null) === first) k++;
+  if (k === dists.length || dists[k].d2 > lim) return lim <= seen * seen ? { domain: first } : null;
+  const by = new Map();
+  for (const d of dists) { const c = d.domain ?? null; if (d.d2 <= lim && !by.has(c)) by.set(c, []); by.get(c)?.push(Math.sqrt(d.d2)); }
+  let left = [...by];
+  for (let r = 0; r < maxSamples; r++) {
+    let min = Infinity; for (const [, a] of left) if (a[r] < min) min = a[r];
+    if (min + TIE_M > seen) return null;
+    if (min === Infinity) break;
+    left = left.filter(([, a]) => a[r] <= min + TIE_M);
+    if (left.length === 1) return { domain: left[0][0] };
+  }
+  return DOMAIN_TIE;
+}
 function makeNeighbourGatherer(samplePoints, opts = {}) {
   const { searchRadius = null, minSamples = 1, maxSamples = 16, minHoles = 1, maxPerHole = 0, lengthWeight = true, restrictToDomain = false } = opts;
   const r2 = searchRadius != null ? searchRadius * searchRadius : null;
@@ -660,6 +684,12 @@ function makeNeighbourGatherer(samplePoints, opts = {}) {
       dists.push({ d2: D2[i], value: p.value, hole_id: p.hole_id, len: lenOf(p), domain: p.domain ?? null, p });
     }
     dists.sort((a, b) => a.d2 - b.d2);
+    // TASKS.csv #6053 — samples equally near stand in the order of their places, not of the rows, so no limit and no method picks by row order
+    for (let i = 0, j; i < dists.length - 1; i = j) {
+      const lim = tieD2(dists[i].d2); j = i + 1;
+      while (j < dists.length && dists[j].d2 <= lim) j++;
+      if (j - i > 1) { const run = dists.slice(i, j).sort(byPlace); for (let k = i; k < j; k++) dists[k] = run[k - i]; }
+    }
     return dists;
   };
 }
@@ -668,6 +698,7 @@ function makeNeighbourGatherer(samplePoints, opts = {}) {
 // not enough distinct holes in range, i.e. "not estimated" — never a zero/extrapolated value).
 //
 // opts: { method, searchRadius, minSamples, maxSamples, minHoles, lengthWeight, restrictToDomain }
+const DOMAIN_TIE = Object.freeze({ skip: "domainTie" }); // #6053 — no estimate: samples of two codes stay equally near
 const NO_CODE = Object.freeze({ skip: "noCode" }); // #2541 — no estimate: the block's nearest composite has no domain code
 // TASKS.csv #3784 — a block's value credited to the samples that made it: each one's weight (the method's: NN and an exact hit are one sample; kriging
 // its positive weights; MLS the IDW2 weights its fallback uses) times its grade, scaled to the block's value
@@ -721,7 +752,9 @@ function sampleChooser(samplePoints, opts) {
     if (restrictToDomain) {
       // TASKS.csv #2541 (review #2486, WA lithium) — a block whose nearest composite has no code was deleted in silence (one 500 m block fell from
       // 30.5 Mt to 11.0 Mt). It is now counted (skip: "noCode"), or, with noCodeAsDomain, estimated from the composites with no code as a domain
-      const cellDomain = dists[0].domain;
+      const own = blockDomain(dists, maxSamples); // #6053
+      if (own.skip) return own;
+      const cellDomain = own.domain;
       if (cellDomain == null && !noCodeAsDomain) return NO_CODE;
       cellDom = cellDomain == null ? null : cellDomain;
       candidates = cellDomain == null ? dists.filter((d) => d.domain == null) : dists.filter((d) => d.domain === cellDomain);
@@ -861,7 +894,7 @@ function makeCellEstimator(samplePoints, opts = {}) {
     if (opts.carry && opts.carryState?.open) carryInto(opts.carry, used, value, method, power, okRes, hit, !!opts.driftAt /* #4964: shares by the grades, not the residuals */); // #3784
     if (MV) out.mv = memberValuesAt(MV, used, method, power, mlsMode, cx, cy, cz, hit); // #3163
     if (hit?.conflict) out.conflict = true; // #4704
-    if (restrictToDomain) out.domain = dists[0].domain ?? null; // TASKS.csv #3014 — the domain the block took (its nearest composite's), kept on the block
+    if (restrictToDomain) out.domain = cellDom; // TASKS.csv #3014 — the domain the block took (its nearest composite's), kept on the block
     // TASKS.csv #2417 — the elevation range of the samples used (real elevations: wz under a trend), for the block's "above or
     // below every sample that informs it" flag
     if (opts.zRange) { let lo = Infinity, hi = -Infinity; for (const u of used) { const z = u.p.wz ?? u.p.z; if (z < lo) lo = z; if (z > hi) hi = z; } out.zLo = lo; out.zHi = hi; }
@@ -1592,8 +1625,16 @@ function settled(D2, P, n, safeD2, maxSamples, minSamples, minHoles, restrictToD
   };
   if (capped && !restrictToDomain) return cappedSettled(null);
   if (restrictToDomain) {
-    let dom = null;
-    for (let i = 0; i < n; i++) if (D2[i] === all.nearest) { dom = P[i].domain ?? null; break; }
+    const lim = tieD2(all.nearest);
+    let dom, tie = false;
+    for (let i = 0; i < n; i++) if (D2[i] <= lim) { const c = P[i].domain ?? null; if (dom === undefined) dom = c; else if (c !== dom) tie = true; }
+    if (lim > safeD2) return 0; // one as near may lie in the next ring: #6053
+    if (tie) {
+      const own = blockDomain(Array.from({ length: n }, (_, i) => ({ d2: D2[i], domain: P[i].domain })).sort((a, b) => a.d2 - b.d2), maxSamples, Math.sqrt(safeD2));
+      if (!own) return 0;
+      if (own.skip) return SETTLED_KEEP_ALL;
+      dom = own.domain;
+    }
     if (dom == null) return SETTLED_KEEP_ALL; // this cell gets rejected outright; more candidates can't change that
     if (capped) return cappedSettled((p) => (p.domain ?? null) === dom);
     const inDom = kthAndNearest((p) => (p.domain ?? null) === dom);
