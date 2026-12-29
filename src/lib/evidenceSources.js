@@ -593,13 +593,13 @@ export function targetElevation(cell, cardPoints, grid, level = null, bin = GRAD
   for (const card of cardPoints || []) {
     const pts = Array.isArray(card) ? card : card?.pts, r = Array.isArray(card) ? r0 : Math.max(r0, card?.reach || 0);
     const under = [];
-    let sw = 0, sz = 0, n = 0;
+    let sw = 0, sz = 0, n = 0, slo = 0, shi = 0, eq = 0;
     for (const p of pts || []) {
       if (!Number.isFinite(p.z) || !inLevel(p.z, level)) continue;
       const d = Math.hypot(p.x - cell.x, p.y - cell.y);
       if (d > r) continue;
       if (d <= near && Number.isFinite(p.value)) under.push({ p, d });
-      const w = 1 / Math.max(1, d) ** 2; sw += w; sz += w * p.z; n++;
+      const w = 1 / Math.max(1, d) ** 2; sw += w; sz += w * p.z; n++; slo += w * (p.same?.lo ?? p.z); shi += w * (p.same?.hi ?? p.z); eq += p.same?.n || 0;
     }
     if (under.length) {
       const m = membership(under.map((u) => u.p.value), card), way = (card.shape === "decreasing") !== (card.low > card.high) ? -1 : 1; // ends typed the other way round reverse the ramp
@@ -608,7 +608,7 @@ export function targetElevation(cell, cardPoints, grid, level = null, bin = GRAD
       const same = equalSpan(under.filter((u) => Math.abs(u.p.value - best.p.value) <= 1e-9 * Math.abs(best.p.value)).map((u) => u.p.same || { n: 1, lo: u.p.z, hi: u.p.z })); // #6006
       return { z: best.p.z, from: "point", within: Math.min(near, r), dist: best.d, ...(same ? { same } : {}) };
     }
-    if (n) return { z: sz / sw, from: "mean", within: r, n };
+    if (n) return { z: sz / sw, from: "mean", within: r, n, ...(eq ? { same: { n: eq, lo: slo / sw, hi: shi / sw } } : {}) }; // same: the lowest and the highest this mean could be, by which of their equal samples stands for each point (#6006)
   }
   if (columns?.length && grid) {
     const k = Math.round((grid.yTop - cell.y) / grid.dy) * grid.nx + Math.round((cell.x - grid.x0) / grid.dx);

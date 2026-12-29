@@ -18859,5 +18859,5 @@
   "not low": "pas bas",
   "Choose a depth first": "Choisissez d'abord une profondeur",
   "{card} for all places": "{card} pour tous les lieux",
-  "{n} samples have this value, RL {a} to {b} m": "{n} échantillons ont cette valeur, RL {a} à {b} m"
+  "{n} samples with equal values: could be RL {a} to {b} m": "{n} échantillons de valeurs égales : pourrait être RL {a} à {b} m"
 }

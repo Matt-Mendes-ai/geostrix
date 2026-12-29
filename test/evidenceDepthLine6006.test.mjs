@@ -45,7 +45,7 @@ test("one card of three is marked; no depth, the Level's middle and a weak depth
   let r = await draw(placeDepth(cell, [soils, chg(2), { ...gold(), values: g9(NaN) }], grid), false);
   assert.equal(text(main(r)), "No depth"); assert.ok(r.findAll((n) => n.type === "span" && n.props["data-few"]).length); assert.match(main(r).props.title, /type the target elevation/);
   r = await draw(placeDepth(cell, [soils, chg(2)], grid, { zMin: 80, zMax: 120 }), false); assert.equal(text(main(r)), "RL 100 m · Level"); assert.equal(r.findAll((n) => n.props["data-few"]).length, 0, "of two cards one is not few");
-  r = await draw(placeDepth(cell, [gold({ n: 4, lo: 20, hi: 107 })], grid), false); assert.equal(text(main(r)), "RL 107 mweak"); assert.match(main(r).props.title, /4 samples have this value, RL 20 to 107 m$/);
+  r = await draw(placeDepth(cell, [gold({ n: 4, lo: 20, hi: 107 })], grid), false); assert.equal(text(main(r)), "RL 107 mweak"); assert.match(main(r).props.title, /4 samples with equal values: could be RL 20 to 107 m$/);
 });
 
 test("Plan waits: grey, reached by the keyboard, and a click opens the list instead", async () => {

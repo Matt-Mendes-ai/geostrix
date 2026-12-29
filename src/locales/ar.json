@@ -18859,5 +18859,5 @@
   "not low": "ليس منخفضًا",
   "Choose a depth first": "اختر عمقًا أولًا",
   "{card} for all places": "{card} لكل المواقع",
-  "{n} samples have this value, RL {a} to {b} m": "{n} عينة لها هذه القيمة، المنسوب {a} إلى {b} م"
+  "{n} samples with equal values: could be RL {a} to {b} m": "{n} عينة متساوية القيم: قد يكون المنسوب بين {a} و{b} م"
 }

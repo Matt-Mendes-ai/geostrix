@@ -17,7 +17,7 @@ function Told({ as: Tag, d, r, about, inLevel, fmt, ...rest }) {
     at?.from === "point" ? (inLevel ? tr("RL {z} m: its most favourable value within {r} m and the Level ({d} m away in plan)", near) : tr("RL {z} m: its most favourable value within {r} m ({d} m away in plan)", near))
       : at?.from === "mean" ? (inLevel ? tr("RL {z} m: no grade / numeric point under this cell, so the distance-weighted mean elevation of {n} points within {r} m and the Level", near) : tr("RL {z} m: no grade / numeric point under this cell, so the distance-weighted mean elevation of {n} points within {r} m", near)) : "",
     at?.from === "column" ? tr("RL {z} m: {what} under this cell in {name} ({v})", { z, what: at.how === "min" ? tr("the centre of the lowest block") : at.how === "mean" ? tr("the mean elevation of the blocks") : tr("the centre of the highest block"), name: at.name, v: fmt(at.value, 3) }) : "",
-    r.weak ? tr("{n} samples have this value, RL {a} to {b} m", { n: at.same.n.toLocaleString(), a: n0(at.same.lo), b: n0(at.same.hi) }) : "",
+    r.weak ? tr("{n} samples with equal values: could be RL {a} to {b} m", { n: at.same.n.toLocaleString(), a: n0(at.same.lo), b: n0(at.same.hi) }) : "",
   ].filter(Boolean).join("\n")} />;
 }
 

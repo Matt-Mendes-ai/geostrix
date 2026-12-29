@@ -103,3 +103,11 @@ test("the origin handed over: #6001's record, with no model for a typed elevatio
   assert.equal("model" in originOf(null, { number: 2, count: 5 }), false);
   const v = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8"); assert.match(v, /onPlanTo=\{\(c\) => \{ setPlanTarget\(\{ x: c\.x, y: c\.y, z: c\.z \}\)/, "not stored until #6001 is approved");
 });
+
+test("a mean elevation of points further off is weak too, when their equal samples could move it by over 25 m", () => {
+  const g = { x0: 0, yTop: 200, dx: 10, dy: 10, nx: 21, ny: 21 }, at = { x: 100, y: 0 }, one = (x, z, same) => ({ x, y: 100, z, value: 5, ...(same ? { same } : {}) });
+  const card = (pts) => ({ id: "Au", values: new Float32Array(441).fill(9), shape: "increasing", low: 0, high: 10, reach: 150, pts });
+  const lone = placeDepth(at, [card([one(100, 359, { n: 2, lo: 239, hi: 359 })])], g); assert.equal(lone.by.at.from, "mean"); assert.equal(lone.by.weak, true); assert.deepEqual(lone.by.at.same, { n: 2, lo: 239, hi: 359 });
+  const many = placeDepth(at, [card([one(100, 300, { n: 2, lo: 280, hi: 300 }), one(90, 300), one(110, 300)])], g); assert.equal(many.by.at.from, "mean"); assert.equal(many.by.weak, false, "one tied point of three moves the mean by a few metres"); assert.ok(many.by.at.same.lo > 290);
+  assert.equal(placeDepth(at, [card([one(100, 300), one(90, 200)])], g).by.at.same, undefined);
+});
