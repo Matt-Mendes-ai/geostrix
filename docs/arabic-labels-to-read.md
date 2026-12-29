@@ -142,3 +142,16 @@ take its row out of this list. `test/arabicLabelsToRead5779.test.mjs` fails if a
 | `Plain average` | المتوسط البسيط | a column |
 | `Error share` | حصة الخطأ | a column |
 | `Its part of the total squared error` | حصته من مجموع مربعات الخطأ | tooltip of Error share |
+
+## TEM line data: poor fits and the suggested floor (#5884)
+
+| English | Arabic | Where |
+| --- | --- | --- |
+| `Suggested: {v}` | المقترح: {v} | button beside Noise floor |
+| `No floor suggested: too few gates.` | لا عتبة مقترحة: النوافذ قليلة جدًا. | under Noise floor |
+| `No floor suggested: only {n} of {m} decays ending in noise.` | لا عتبة مقترحة: {n} فقط من {m} تخامدات تنتهي في الضوضاء. | under Noise floor |
+| `Poor fit: ± {p} % from the scatter alone. The true error can be far larger.` | ملاءمة ضعيفة: ± {p}٪ من التشتت وحده. قد يكون الخطأ الحقيقي أكبر بكثير. | under a station's tau |
+| `1 of {m} stations fits poorly` | محطة واحدة من {m} ملاءمتها ضعيفة | above Map the decay constant |
+| `{n} of {m} stations fit poorly` | {n} من {m} محطة ملاءمتها ضعيفة | above Map the decay constant |
+| `Leave them out` | استبعادها | the tick under it |
+| `Poor fits left out: {n}.` | الملاءمات الضعيفة المستبعدة: {n}. | message after the map |

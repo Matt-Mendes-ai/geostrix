@@ -129,6 +129,7 @@ import { collarsLookUnderground } from "../lib/pitShell.js"; // TASKS.csv #2263
 import { undergroundCollars } from "../lib/collarGround.js"; // TASKS.csv #3551
 import { undergroundCollarsText } from "../lib/collarLevelsText.js"; // TASKS.csv #3551
 import { collarBenches, pickBenchGround, surfaceMisfit, BENCH_DZ_M, BENCH_R_M } from "../lib/collarBenches.js"; // TASKS.csv #2589
+import { needsCrsText } from "../lib/needsCrs.js"; // TASKS.csv #5304
 import { projectTargetEpsg, onLocalGrid } from "../lib/projectTarget.js"; // TASKS.csv #2287 — no reprojection INTO the placeholder CRS
 import { askConfirm, askChoice } from "../lib/confirmDialog.js"; // TASKS.csv #3957
 import { askElevationUnit, askMergeHeights, terrainHeightNote } from "../lib/headerUnits.js"; // TASKS.csv #5400
@@ -816,8 +817,10 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
   // TASKS.csv #4166 — after the Project CRS dialog the picker re-opens on the next render: this render's closure still held the placeholder, so
   // the default area was located through EPSG:3156
   const openMacrostratRef = useRef(null);
+  const webLayersNo = needsCrsText(project), webCrsFirst = () => ensureProjectCrs(project, tr("Web map layers are downloaded for the place your coordinates point to, so the project needs its coordinate system first.")); // webLayersNo: TASKS.csv #5304
   const openMacrostrat = async () => {
-    if (project?.crsSet === false) { if (await ensureProjectCrs(project, tr("Web map layers are downloaded for the place your coordinates point to, so the project needs its coordinate system first."))) setTimeout(() => openMacrostratRef.current?.(), 0); return; }
+    if (webLayersNo) return; // the pane says it
+    if (project?.crsSet === false) { if (await webCrsFirst()) setTimeout(() => openMacrostratRef.current?.(), 0); return; }
     setWebLayerDefaultBbox(await defaultSrtmBboxLonLat()); setWebAreaOptions(await buildFetchAreas()); setMacrostratOpen(true); // #3954
   };
   openMacrostratRef.current = openMacrostrat;
@@ -2012,7 +2015,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
           idwKey, setIdwSurvey, idwMethod, setIdwMethod, idwRows, idwShape, idwSliceProp, idwZ, setIdwZ, idwZAuto, idwZLo, idwZHi, idwSlice, idwCellText, setIdwCellText, idwAutoCell, idwCellSize, idwSuggest, idwPower, setIdwPower, idwTension, setIdwTension, idwBlank, setIdwBlank, idwAutoBlank, idwStretch, setIdwStretch, idwBusy, setIdwBusy, idwCancel, levelSet, setLevelSet, levelStepAuto, // Grid
           setSpatialOpen, holeOpen, setHoleOpen, holeShape, holeOpts, setHoleOpts, holeSuggest, holeBusy, sampleSurveyAlongHoles }} /></Suspense>)}
         {geoPane === "inversion" && (<>
-        <TaskPaneHeader {...titleAndSub(tr("Mag / gravity inversion (SimPEG)"))} icon={RMagnet} tone="model" />
+        <TaskPaneHeader {...titleAndSub(tr("Mag / gravity inversion (SimPEG)"))} helpId="mag-grav-inversion" /* #5516 — its "?" was lost with the split title */ icon={RMagnet} tone="model" />
         <InversionPanel numInput={numInput} inPane resultSlot={resultSlot} />
 
         </>)}
@@ -2049,9 +2052,9 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
           />
         )}
         <TaskPaneHeader title="Web layers (WMS / WFS)" icon={RGlobe} tone="data" />
-        <WebLayersPane onMacrostrat={openMacrostrat /* #3287 — shared with the Maps ribbon's button */} onAdd={async () => {
+        <WebLayersPane onMacrostrat={openMacrostrat /* #3287 — shared with the Maps ribbon's button */} no={webLayersNo} onAdd={async () => {
           // #615 — a web map is fetched for wherever the project CRS puts the data: choose it first when it never was
-          if (project?.crsSet === false) { if (await ensureProjectCrs(project, tr("Web map layers are downloaded for the place your coordinates point to, so the project needs its coordinate system first."))) setWebLayerModalOpen(true); return; }
+          if (project?.crsSet === false) { if (await webCrsFirst()) setWebLayerModalOpen(true); return; }
           setWebLayerDefaultBbox(await defaultSrtmBboxLonLat()); setWebAreaOptions(await buildFetchAreas()); setWebLayerModalOpen(true); // #3954
         }} />
         {macrostratOpen && <React.Suspense fallback={null}><MacrostratModal onClose={() => setMacrostratOpen(false)} addRaster={addRaster} addMapLayer={addMapLayer} /* #2012 */ projectEpsg={project?.epsg} bboxLonLat={webLayerDefaultBbox} areaOptions={webAreaOptions} /* #3954 */ /></React.Suspense>}

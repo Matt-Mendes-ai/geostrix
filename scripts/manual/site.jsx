@@ -254,6 +254,7 @@ function ToolPage({ p, L, headingTag = "h2", part }) {
           <h3 className="keys-head">{mt("Key settings")}</h3>
           <dl className="keys">{keys.map((f) => <div key={f.name}><dt {...EN}>{f.name}</dt><dd {...A(f.gist)}>{T(f.gist)}</dd></div>)}</dl>
         </>)}
+        {p.typical?.length > 0 && (<><h3 className="keys-head">{tr("Typical values")}</h3>{p.typical.map((s) => <p key={s}>{tr(s)}</p>)}</>)}{/* #5516 */}
         {[].concat(p.figure || []).map((f, i) => <Picture key={i} picture={f} pid={`${p.id}f${i}`} />)}
         {figuresOf(p.id).map((f) => <ManualFigure key={f.id} f={f} />)}{/* TASKS.csv #5208 — the numbered figures of the manual (not in the in-app Help) */}
         {strip.length > 0
@@ -516,7 +517,7 @@ ${render(<ToolPage p={pages[i]} L={L} headingTag="h1" />)}
 // TASKS.csv #4326 — what /help/help.js searches: each tool's title and area (in this language), and the English words of its page, lower-cased. The
 // folded "more" paragraphs are left out (they are long and say again what the line and the settings say).
 function searchIndex(L) {
-  const body = (p) => [p.summary, p.picture?.alt, ...(p.cautions || []), ...(p.instead || []).flatMap((x) => [x.text, x.to]), ...(p.strip || []),
+  const body = (p) => [p.summary, p.picture?.alt, ...(p.cautions || []), ...(p.instead || []).flatMap((x) => [x.text, x.to]), ...(p.strip || []), ...(p.typical || []),
     ...(p.fields || []).flatMap((f) => [f.name, f.gist, f.what]), ...(p.warnings || []).map((w) => w.says), ...(p.howto?.steps || [])].filter(Boolean).join(" ");
   // TASKS.csv #5116 — the words of the Coming-from-other-software table (Minex's boreholes and seams among them) find the tool they point to
   const called = (id) => TERMS.filter((r) => r[2] === id).map((r) => r[1]).join(" ");

@@ -7,9 +7,9 @@ export { wait, until };
 const events = new EventTarget(); // a tab asks for its card through a window event
 for (const k of ["addEventListener", "removeEventListener", "dispatchEvent"]) globalThis[k] = events[k].bind(events);
 export const words = (n) => (typeof n === "string" ? n : Array.isArray(n) ? n.map(words).join("") : (n?.children || []).map(words).join(""));
-export async function temPane({ project = {}, projectIsEmpty = false } = {}) {
+export async function temPane({ project = {}, projectIsEmpty = false, on = {} } = {}) { // on: the pane's callbacks a test listens to
   const v = await mount(B); globalThis.document ??= { activeElement: null, body: {} };
-  v.put(() => React.createElement(B.Tem, { setLayers() {}, updateGeophysSurvey() {}, addRaster() {}, addBoundary() {}, rasters: [], project, setEpsg() {}, projectIsEmpty, onClose() {} }));
+  v.put(() => React.createElement(B.Tem, { setLayers() {}, updateGeophysSurvey() {}, addRaster() {}, addBoundary() {}, rasters: [], project, setEpsg() {}, projectIsEmpty, onClose() {}, ...on }));
   const file = () => v.root.findAll((n) => n.type === "input" && n.props.type === "file")[0];
   await until(file, "the pane"); await wait();
   const card = (k) => v.root.findAll((n) => n.props?.["data-step-body"] === k)[0];

@@ -29,5 +29,5 @@ test("through omfVolumeToCells: cells at the right places, a note; a rotated gri
   assert.match(rot.cropNote, /rotated/);
   const off = omfVolumeToCells(vol(), null, 1e6, { x0: 0, x1: 10, y0: 0, y1: 10 });
   assert.equal(off.cells.length, 0);
-  assert.match(off.cropNote, /nothing was kept/);
+  assert.match(off.cropNote, /lies in the crop area/);
 });

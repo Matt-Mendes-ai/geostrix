@@ -4,7 +4,7 @@
 import React, { useMemo, useRef, useState } from "react";
 import { TaskPaneHeader } from "./Ribbon.jsx";
 import { Radio, Square, Upload } from "./icons.js";
-import { readTemText, channelMatrix, linesOf, decayTau, tauAll, numbersIn, typedGateTimes, switchGateGroup, joinMatrices, noiseGroupFor, maskNoisy, stdKindGuess } from "../lib/temLines.js";
+import { readTemText, channelMatrix, linesOf, decayTau, tauAll, numbersIn, typedGateTimes, switchGateGroup, joinMatrices, noiseGroupFor, maskNoisy, stdKindGuess, poorFit, suggestFloor } from "../lib/temLines.js";
 import { SURVEY_METHODS, surveyKey } from "../lib/geophysSurveys.js";
 import { surveyGridDefaults } from "../lib/surveyGridDefaults.js";
 import { idwGridToRasterInput, snappedGridExtent, uniqueName } from "../lib/idw.js";
@@ -67,7 +67,7 @@ function Profiles({ line, mat, sel, onPick }) {
   const j = sel != null ? line.idx.indexOf(sel) : -1;
   const ticks = []; for (let l = lo; l <= hi; l++) ticks.push(l);
   return (
-    <svg ref={ref} viewBox={`0 0 ${W} ${H}`} style={{ display: "block", width: "100%", cursor: "crosshair", background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 4 }} onClick={pick} role="img" aria-label={tr("The TEM channels stacked along the line; click a station for its decay")}>
+    <svg ref={ref} viewBox={`0 0 ${W} ${H}`} style={{ display: "block", width: "100%", cursor: "crosshair", background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 4 }} onClick={pick} role="img" aria-label={tr("TEM channels along the line; click a station")}>
       <title>{tr("Early gates purple, late yellow. Click a station.")}</title>
       {ticks.map((l) => <g key={l}><line x1={pl} x2={W - 4} y1={sy(l)} y2={sy(l)} stroke="var(--color-border)" strokeWidth={0.5} /><text x={pl - 3} y={sy(l) + 4} fontSize={12} textAnchor="end" fill="var(--color-text-muted)">{`1e${l}`}</text></g>)}
       {paths}
@@ -81,7 +81,7 @@ function Profiles({ line, mat, sel, onPick }) {
 function Decay({ times, vals, fit }) {
   const W = 300, H = 126, pl = 40, pb = 18, pt = 8; // #3900: as Profiles
   const ok = times.map((t, k) => (t > 0 && vals[k] > 0 ? k : -1)).filter((k) => k >= 0);
-  if (ok.length < 2) return <div style={note}>{tr("This station has fewer than two positive readings with a gate time.")}</div>;
+  if (ok.length < 2) return <div style={note}>{tr("Fewer than two positive readings with a gate time.")}</div>;
   const lt = ok.map((k) => Math.log10(times[k])), lv = ok.map((k) => Math.log10(vals[k]));
   const x0 = Math.floor(arrMin(lt)), x1 = Math.ceil(arrMax(lt)), y0 = Math.floor(arrMin(lv)), y1 = Math.ceil(arrMax(lv)) || y0 + 1;
   const sx = (l) => pl + ((l - x0) / Math.max(1e-9, x1 - x0)) * (W - pl - 4), sy = (l) => pt + ((y1 - l) / Math.max(1e-9, y1 - y0)) * (H - pt - pb);
@@ -93,7 +93,7 @@ function Decay({ times, vals, fit }) {
   let fitPath = "";
   if (fit) for (let s = 0; s <= 24; s++) { const t = times[fit.from] + (s / 24) * (times[fit.to] - times[fit.from]), v = Math.exp(fit.a - t / fit.tau); if (v > 0) fitPath += `${s ? "L" : "M"}${sx(Math.log10(t)).toFixed(1)},${sy(Math.log10(v)).toFixed(1)}`; }
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} style={{ display: "block", width: "100%", background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 4 }} role="img" aria-label={tr("The decay at the station: each gate's reading against its time, with the fitted late-time exponential")}>
+    <svg viewBox={`0 0 ${W} ${H}`} style={{ display: "block", width: "100%", background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 4 }} role="img" aria-label={tr("The station's decay, with the fitted exponential")}>
       {Array.from({ length: y1 - y0 + 1 }, (_, i) => y0 + i).map((l) => <text key={`y${l}`} x={pl - 3} y={sy(l) + 4} fontSize={12} textAnchor="end" fill="var(--color-text-muted)">{`1e${l}`}</text>)}
       {timeLabels.map(({ l, text, anchor }) => <text key={`x${l}`} x={sx(l)} y={H - 5} fontSize={12} textAnchor={anchor} fill="var(--color-text-muted)">{text}</text>)}{/* #3900: the end labels inside the plot */}
       {ok.map((k) => <circle key={k} cx={sx(Math.log10(times[k]))} cy={sy(Math.log10(vals[k]))} r={2.4} fill={gateColour(k, times.length)} />)}
@@ -145,6 +145,11 @@ export default function TemPane({ setLayers, updateGeophysSurvey, addRaster, add
   const vals = useMemo(() => (mat && sel != null ? Array.from(mat.v.subarray(sel * mat.m, sel * mat.m + mat.m)) : null), [mat, sel]);
   const masked = useMemo(() => (noiseOpts && vals ? maskNoisy(vals, noiseMat ? noiseMat.v.subarray(sel * noiseMat.m, sel * noiseMat.m + noiseMat.m) : null, noiseOpts) : null), [noiseOpts, vals, noiseMat, sel]);
   const fit = useMemo(() => (times && vals ? decayTau(times, masked ? masked.values : vals) : null), [times, vals, masked]); // #4141: a step response too (an exponential decay has one tau in B and dB/dt)
+  // TASKS.csv #5884 — every station's fit, for the map and for how many are poor; and a noise floor to offer, never set by itself (decays only)
+  const taus = useMemo(() => (times && mat ? tauAll(mat, times, noiseOpts ? { prepare } : undefined) : null), [times, mat, noiseOpts, noiseMat]); // #3441
+  const decays = !!data && (isJoin || group.role === "data" || (!group.role && !group.aux));
+  const offer = useMemo(() => (mat && decays ? suggestFloor(mat) : null), [mat, decays]);
+  const offered = offer?.floor ? String(Number(offer.floor.toPrecision(2))) : null;
 
   const open = async (file) => {
     if (!file) return;
@@ -172,7 +177,7 @@ export default function TemPane({ setLayers, updateGeophysSurvey, addRaster, add
       const posNote = onto ? onto.note.trim() /* #5304 */ : d.epsg ? (target && Number(d.epsg) !== Number(target) ? tr("Positions reprojected from EPSG:{a} to the project's {crs}.", { a: d.epsg, crs: `${crsName(target) || "?"} (EPSG:${target})` }) : "") : tr("Positions from the file's {x} / {y}, taken as the project's coordinates: the file does not say its coordinate system.", { x: d.xCol, y: d.yCol });
       save({ data: d, g, timesText: t ? t.join(" ") : "", line: L[0]?.key, sel: null, posNote }); setTyped(false);
       const more = [ // #5779 — the stations, lines, channels and gate times stand on the File card
-        t ? "" : tr("No gate times in the file: type them below (ms, one per gate)."),
+        t ? "" : tr("No gate times in the file: type them below."),
         ...(d.notes || []), // #4063
         d.components?.length > 1 ? tr("Components {c}: {first} first; the others are kept.", { c: d.components.join(", "), first: d.components[0] }) : "", // #4058
         onto || !d.epsg ? posNote : "", // #5898 — on a mine grid too: the File card is folded
@@ -185,11 +190,11 @@ export default function TemPane({ setLayers, updateGeophysSurvey, addRaster, add
   // tau at every station: a point survey '<file> · tau' (TEM: decay constant, ms) and its grid, inverse distance with the line spacing's blanking
   const mapTau = () => {
     if (!times || !mat) return;
-    const { tau, fitted } = tauAll(mat, times, noiseOpts ? { prepare } : undefined); // #3441
+    const { tau, poor } = taus, left = st.leavePoor ? taus.poorCount : 0, fitted = taus.fitted - left; // left: #5884 — the poor fits, only when asked
     const name = `${data.name} · tau`;
     const pts = [];
-    for (let i = 0; i < data.n; i++) if (Number.isFinite(tau[i]) && Number.isFinite(data.x[i]) && Number.isFinite(data.y[i])) pts.push({ x: data.x[i], y: data.y[i], z: data.z && Number.isFinite(data.z[i]) ? data.z[i] : null, value: +tau[i].toPrecision(5), line: data.line[i], _src: name });
-    if (pts.length < 3) { setMsg({ text: tr("A decay constant could be fitted at {n} station(s) only: too few to map.", { n: fitted }) }); return; }
+    for (let i = 0; i < data.n; i++) if (Number.isFinite(tau[i]) && !(left && poor[i]) && Number.isFinite(data.x[i]) && Number.isFinite(data.y[i])) pts.push({ x: data.x[i], y: data.y[i], z: data.z && Number.isFinite(data.z[i]) ? data.z[i] : null, value: +tau[i].toPrecision(5), line: data.line[i], _src: name });
+    if (pts.length < 3) { setMsg({ text: tr("Decay constant at {n} station(s) only: too few to map.", { n: fitted }) }); return; }
     setLayers((l) => ({ ...l, geophys_pts: [...(l.geophys_pts || []).filter((r) => surveyKey(r) !== name), ...pts] }));
     updateGeophysSurvey(name, { method: "em_tau", units: SURVEY_METHODS.em_tau.units });
     const gd = surveyGridDefaults(pts);
@@ -199,8 +204,8 @@ export default function TemPane({ setLayers, updateGeophysSurvey, addRaster, add
     const box = snappedGridExtent({ xmin, ymin, xmax, ymax }, cell);
     const gName = uniqueName(`${data.name} tau (ms) IDW ${cell} m, blanked > ${Math.round(blank)} m`, (rasters || []).map((r) => r.name));
     const r = idwGridToRasterInput(pts, { ...box, cellSize: cell, power: 2, stretch: "p2-98", maxDistance: blank, name: gName });
-    addRaster({ ...r, provenance: { tool: "TEM decay constant (late-time exponential fit) gridded by IDW", survey: data.name, channels: group.prefix, gatesMs: times, points: pts.length, cellM: cell, power: 2, blankingM: Math.round(blank), blankingBasis: gd ? `the median ${gd.basis} (${gd.spacing.toFixed(1)} m)` : "none" }, surveyMethod: "em_tau", units: "ms" });
-    setMsg({ info: true, text: tr("Fitted the decay constant at {f} of {n} stations, added as the point survey \"{name}\", and gridded it as \"{grid}\" (Rasters).", { f: fitted.toLocaleString(), n: data.n.toLocaleString(), name, grid: gName }) });
+    addRaster({ ...r, provenance: { tool: "TEM decay constant (late-time exponential fit) gridded by IDW", survey: data.name, channels: group.prefix, gatesMs: times, points: pts.length, ...(left ? { poorFitsLeftOut: left } : {}), cellM: cell, power: 2, blankingM: Math.round(blank), blankingBasis: gd ? `the median ${gd.basis} (${gd.spacing.toFixed(1)} m)` : "none" }, surveyMethod: "em_tau", units: "ms" });
+    setMsg({ info: true, text: [tr("Decay constant at {f} of {n} stations: point survey \"{name}\", grid \"{grid}\" (Rasters).", { f: fitted.toLocaleString(), n: data.n.toLocaleString(), name, grid: gName }), left && tr("Poor fits left out: {n}.", { n: left.toLocaleString() })].filter(Boolean).join(" ") });
   };
   // one gate's readings as a point survey (TEM: dB/dt, one channel)
   const addGate = (k) => {
@@ -212,7 +217,7 @@ export default function TemPane({ setLayers, updateGeophysSurvey, addRaster, add
     setMsg({ info: true, text: tr("Added gate {k} ({col}) as the point survey \"{name}\" ({n} stations): Point survey can grid it.", { k: k + 1, col: group.cols[k], name, n: pts.length.toLocaleString() }) });
   };
 
-  const canInvert = !!data && !needsTie && (isJoin || group.role === "data" || (!group.role && !group.aux));
+  const canInvert = decays && !needsTie;
   const tab = canInvert && st?.tab === "invert" ? "invert" : "decays";
   const span = times?.length ? `${fmt(times[0])}–${fmt(times[times.length - 1])} ms` : "";
   const plain = data?.groups.every((g) => !g.aux && (!g.role || g.role === "data") && g.prefix.length < 9) && data.groups.length > 1 && data.groups.length < 4 && !joinable; // short names, all of them decays: buttons
@@ -232,12 +237,14 @@ export default function TemPane({ setLayers, updateGeophysSurvey, addRaster, add
           ? <Segmented label={tr("Channels")} fill options={data.groups.map((g, i) => [i, g.prefix, gatesOf(g)])} value={st.g} onChange={pickGroup} />
           : <PickBox label={tr("Channels")} name={tr("TEM channel group")} value={String(st.g)} onChange={pickGroup}
               options={[...data.groups.map((g, i) => [String(i), gatesOf(g) + (g.aux ? ` — ${tr("uncertainty")}` : g.role === "time" ? ` — ${tr("gate times")}` : g.role === "model" ? ` — ${tr("model")}` : "")]), ...(joinable ? [["join", tr("Both moments joined ({m} gates)", { m: joinable.ta.length + joinable.tb.length })]] : [])]} />}{/* #3441 */}
-        {isJoin ? <div className="cp-note">{tr("Gate times of both moments read from the file ({a} to {b} ms), sorted together.", { a: fmt(times[0]), b: fmt(times[times.length - 1]) })}</div> : <>
+        {isJoin ? <div className="cp-note">{tr("Both moments' gate times, sorted: {a}–{b} ms.", { a: fmt(times[0]), b: fmt(times[times.length - 1]) })}</div> : <>
           <label className="tl-field" data-need="times"><span>{tr("Gate times (ms), one per gate")}</span><div className="tl-box" dir="ltr"><input type="text" value={st.timesText} onChange={(e) => { setTyped(true); save({ ...st, timesText: e.target.value }); }} placeholder={tr("{m} times, e.g. 0.01 0.02 0.04 …", { m: group.cols.length })} aria-label={tr("Gate times in milliseconds")} /></div></label>
-          {!times && <div className="cp-warn">{tr("{have} of {m} gate times: the decay constant needs one per gate.", { have: numbersIn(st.timesText).length, m: group.cols.length })}</div>}
+          {!times && <div className="cp-warn">{tr("{have} of {m} gate times: tau needs one per gate.", { have: numbersIn(st.timesText).length, m: group.cols.length })}</div>}
         </>}
         {/* TASKS.csv #3441 — readings in the noise left out of the decay-constant fit */}
-        <UnitBox label={tr("Noise floor")} aria-label={tr("Smaller readings are left out of the decay fit (data units)")} title={tr("Smaller readings are left out of the decay fit (data units)")} min={0} value={st.floor ?? ""} placeholder={tr("none")} onChange={(v) => save({ ...st, floor: (v == null ? "" : String(v)) })} />
+        <div className="mp-beside mp-beside--end" style={{ flexWrap: "wrap" }}><UnitBox label={tr("Noise floor")} aria-label={tr("Smaller readings are left out of the fit (data units)")} title={tr("Smaller readings are left out of the fit (data units)")} min={0} value={st.floor ?? ""} placeholder={tr("none")} onChange={(v) => save({ ...st, floor: (v == null ? "" : String(v)) })} />
+          {offered && <button className="gs-btn gs-btn--sm" type="button" disabled={Number(st.floor) === Number(offered)} onClick={() => save({ ...st, floor: offered })}>{tr("Suggested: {v}", { v: [offered, data.units].filter(Boolean).join(" ") })}</button>}</div>{/* #5884 */}
+        {offer && !offered && <div className="cp-note">{offer.few ? tr("No floor suggested: too few gates.") : tr("No floor suggested: only {n} of {m} decays ending in noise.", { n: offer.noisy.toLocaleString(), m: offer.of.toLocaleString() })}</div>}
         {noiseMat && (<>
           <label className="cp-tick"><input type="checkbox" checked={!!st.useStd} onChange={(e) => save({ ...st, useStd: e.target.checked })} /><span>{tr("Leave out readings with an uncertainty over")}</span></label>
           <div className="tl-two" style={{ gridTemplateColumns: "minmax(0, 1fr) minmax(0, 2.2fr)" }}>
@@ -254,6 +261,7 @@ export default function TemPane({ setLayers, updateGeophysSurvey, addRaster, add
         </>)}
   </>);
 
+  const poorLine = !taus?.poorCount ? null : taus.poorCount === 1 ? tr("1 of {m} stations fits poorly", { m: taus.fitted.toLocaleString() }) : tr("{n} of {m} stations fit poorly", { n: taus.poorCount.toLocaleString(), m: taus.fitted.toLocaleString() }); // #5884 — on the folded card too: the floor is set with it folded
   const tauLine = fit ? `${fmt(fit.tau)} ms` : "–";
   const decaysCard = data && (<>
         {lines.length > 1 && <div className="cp-inline"><PickBox label={tr("Line")} name={tr("TEM line")} value={String(line?.key ?? "")} onChange={(v) => save({ ...st, line: lines.find((l) => String(l.key) === v)?.key, sel: null })} options={lines.map((l) => [String(l.key), `${l.key} (${l.idx.length})`])} /></div>}
@@ -262,9 +270,11 @@ export default function TemPane({ setLayers, updateGeophysSurvey, addRaster, add
           <div style={{ fontSize: "var(--font-size-sm)" }}><b>{tr("Station {n}", { n: sel + 1 })}</b> · <bdi dir="ltr">{fmt(data.x[sel])} E, {fmt(data.y[sel])} N</bdi></div>
           {times ? <Decay times={times} vals={vals} fit={fit} /> : <div className="cp-note">{tr("Type the gate times to draw the decay.")}</div>}
           {times && <div className="cp-tau">{fit
-            ? <><div className="tl-line"><span>{tr("Decay constant (tau)")}</span><b>{tauLine}</b></div><div className="cp-note">{tr("gates {a}–{b} · {t0}–{t1} ms · r² {r2}", { a: fit.from + 1, b: fit.to + 1, t0: fmt(times[fit.from]), t1: fmt(times[fit.to]), r2: fit.r2.toFixed(3) })}</div></>
-            : <div className="cp-warn">{tr("No decay constant: fewer than three positive late readings that fall.")}</div>}{masked?.dropped ? <div className="cp-note">{tr("{n} reading(s) in the noise were left out.", { n: masked.dropped })}</div> : null}</div>}
+            ? <><div className="tl-line"><span>{tr("Decay constant (tau)")}</span><b>{tauLine}</b></div><div className="cp-note">{tr("gates {a}–{b} · {t0}–{t1} ms · r² {r2}", { a: fit.from + 1, b: fit.to + 1, t0: fmt(times[fit.from]), t1: fmt(times[fit.to]), r2: fit.r2.toFixed(3) })}</div>{poorFit(fit) && <div className="cp-warn">{tr("Poor fit: ± {p} % from the scatter alone. The true error can be far larger.", { p: fmt(fit.unc * 100) })}</div>}</>
+            : <div className="cp-warn">{tr("No tau: fewer than three positive late readings that fall.")}</div>}{masked?.dropped ? <div className="cp-note">{tr("{n} reading(s) in the noise were left out.", { n: masked.dropped })}</div> : null}</div>}
         </>)}
+        {poorLine && <div role="group" aria-labelledby="tem-poor"><div id="tem-poor" className="cp-warn">{poorLine}</div>
+          <label className="cp-tick" style={{ marginTop: 4 }}><input type="checkbox" checked={!!st.leavePoor} onChange={(e) => save({ ...st, leavePoor: e.target.checked })} /><span>{tr("Leave them out")}</span></label></div>}{/* #5884 */}
   </>);
   const oneGate = data && (
     <MoreMenu title={tr("More")} fit end>
@@ -285,7 +295,7 @@ export default function TemPane({ setLayers, updateGeophysSurvey, addRaster, add
         message={msg ? (msg.level ? <PaneMsg msg={msg} /> : { text: msg.text, level: msg.info ? "info" : "warn" }) : null}
         steps={[
           { key: "data", label: tr("File"), name: data?.name, head: !!data, open: !data || !times || needsTie || typed, sum: data && [tr("{n} stations", { n: data.n.toLocaleString() }), group.prefix, span].filter(Boolean).join(" · "), body: fileCard },
-          data && { key: "decays", label: tab === "decays" ? tr("Decays") : tr("1D inversion"), head: false, plain: tab === "invert" && !stepResp, sum: tab === "decays" ? [line?.key, fit && `tau ${tauLine}`].filter(Boolean).join(" · ") : null,
+          data && { key: "decays", label: tab === "decays" ? tr("Decays") : tr("1D inversion"), head: false, plain: tab === "invert" && !stepResp, sum: tab === "decays" ? [line?.key, fit && `tau ${tauLine}`, poorLine].filter(Boolean).join(" · ") : null,
             before: canInvert && <Segmented again /* #5915 */ label={null} name={paneName} fill options={[["decays", tr("Decays")], ["invert", tr("1D inversion")]]} value={tab} onChange={(v) => { save({ ...st, tab: v }); requestStep("tem", "decays"); /* its card opens, the file's folds */ }} />,
             body: (<>
               <div className="cp-body" hidden={tab !== "decays"}>{decaysCard}</div>

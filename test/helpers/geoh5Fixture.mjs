@@ -11,7 +11,7 @@ const xyzMap = (rows) => new Map([["x", Float64Array.from(rows, (r) => r[0])], [
 
 // -> Uint8Array of the file. The block model's cell values are 100·i + 10·j + k (i along U, j along V, k down Z from the origin), stored in the
 // format's order k + i·nZ + j·nU·nZ; the grid's are i + 10·j, stored i + j·nU.
-export async function geoh5FixtureBytes({ blockRotation = 0, notGeoscience = false, twoSets = false } = {}) {
+export async function geoh5FixtureBytes({ blockRotation = 0, notGeoscience = false, twoSets = false, blockUnits = false } = {}) {
   const mod = await h5wasm.ready;
   const path = `/fixture_${Date.now()}_${seq}.geoh5`;
   const f = new h5wasm.File(path, "w");
@@ -64,6 +64,7 @@ export async function geoh5FixtureBytes({ blockRotation = 0, notGeoscience = fal
     o.create_dataset({ name: "Z cell delimiters", data: new Float64Array([0, -5, -10]) });
   });
   data(block, "Rho", tFloat, "Cell", rho, "<d");
+  if (blockUnits) data(block, "Lith", tRef, "Cell", Uint32Array.from(rho, (v) => (v === 0 ? 0 : v < 200 ? 1 : 2)), "<I"); // TASKS.csv #5516: Basalt in the first two columns (one block without), Andesite in the third
   // 2D grid: 3 x 2 cells of 20 x 25 m at (1000, 2000, 350); values i + 10·j
   const grid = object("grid", "Mag grid", (o) => {
     o.create_attribute("Origin", xyzMap([[1000, 2000, 350]])); o.create_attribute("U Size", 20.0); o.create_attribute("V Size", 25.0);

@@ -5,6 +5,7 @@ import React, { useMemo, useState } from "react";
 import StepDialog from "./StepDialog.jsx"; // TASKS.csv #4073 — the shared step shell (Escape and the focus trap)
 import { backdropProps, sel } from "../lib/modalStyles.js";
 import { partialColumns } from "../lib/blockModelCsv.js"; // TASKS.csv #5643
+import { mergedMessage } from "../lib/rockUnits.js"; // TASKS.csv #5516
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
 
 // TASKS.csv #5779 — the labels are translated where they are shown (tr)
@@ -21,7 +22,7 @@ export default function BlockModelMappingModal({ fileName, headers, rows, numeri
   const mapping = parts.some((p) => p.name === picked.volume) ? picked : { ...picked, volume: "" };
   const offered = !mapping.volume && parts.find((p) => p.smaller > 0);
   const options = numeric.length ? numeric : headers;
-  const attrChoices = options.filter((h) => ![mapping.x, mapping.y, mapping.z, mapping.dx, mapping.dy, mapping.dz].includes(h));
+  const attrChoices = (mapping.units ? guess.attributes : options).filter( /* units: #5516, a file with no grade */ (h) => ![mapping.x, mapping.y, mapping.z, mapping.dx, mapping.dy, mapping.dz].includes(h));
   const placed = !!(mapping.x && mapping.y && mapping.z);
   const ready = placed && attrs.size > 0;
   const small = { fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.45 };
@@ -34,7 +35,7 @@ export default function BlockModelMappingModal({ fileName, headers, rows, numeri
       <summary style={{ fontWeight: 600, color: "var(--color-text)", marginBottom: 4 }}>{tr("Block model columns")}</summary>
       <div style={small}>{tr("Check the columns GeoStrix guessed; sizes left on \"infer\" are taken from the spacing between centroids.")}</div>
       <div style={{ ...small, marginTop: 6 }}>{tr("Rotated models: their centroids are in a local frame.")}</div>
-      {rowCount > maxCells && <div style={{ ...small, marginTop: 6 }}>{tr("Merging is fine for grades and densities, meaningless for coded attributes such as a numeric rock type.")}</div>}
+      {rowCount > maxCells && !mapping.units && <div style={{ ...small, marginTop: 6 }}>{tr("Merging is fine for grades and densities, meaningless for coded attributes such as a numeric rock type.")}</div>}
     </details>
   );
   const roleOf = (h) => { const r = ROLES.find(([k]) => mapping[k] === h); return r ? tr(r[1]) : mapping.volume && mapping.volume === h ? tr("Filled volume") : ""; };
@@ -92,7 +93,7 @@ export default function BlockModelMappingModal({ fileName, headers, rows, numeri
         </div>
       </div>
       {rowCount > maxCells && (
-        <div role="note" style={warn}>{tr("Over the {maxCells}-cell budget: blocks will be merged (volume-weighted mean), meaningless for coded attributes.", { maxCells: maxCells.toLocaleString() })}</div>
+        <div role="note" style={warn}>{mapping.units ? mergedMessage(maxCells) : tr("Over the {maxCells}-cell budget: blocks will be merged (volume-weighted mean), meaningless for coded attributes.", { maxCells: maxCells.toLocaleString() })}</div>
       )}
     </div>
   );

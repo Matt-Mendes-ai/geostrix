@@ -1285,6 +1285,7 @@ export function StoreProvider({ children }) {
   // TASKS.csv #3587 (store grant, Main 2026-11-15) — the plausible density range in t/m³ { min, max } a user can raise (default 1-6, lib/densityRange.js), kept with the project: Data QC flags by it
   // and the tonnage tools leave a value outside it out of the density mean; null / the default removes it
   const setProjectDensityRange = useCallback((range) => setProject((p) => { const { densityRange: _old, ...rest } = p; const min = Number(range?.min), max = Number(range?.max); return range && Number.isFinite(min) && Number.isFinite(max) && min >= 0 && max > min && !(min === 1 && max === 6) ? { ...rest, densityRange: { min, max } } : rest; }), []);
+  const setForwardValues = useCallback((next) => setProject((p) => ({ ...p, forwardValues: next(p.forwardValues) })), []); // TASKS.csv #5516: lib/geologyForward.js
   // TASKS.csv #3569 / #3587 (store grant) — the Data QC rows a user marked as checked and kept: project.qcChecked = [key, ...] (lib/qcActions.js qcKey), so the marks travel with the project file; [] removes it
   const setProjectQcChecked = useCallback((list) => setProject((p) => { const { qcChecked: _old, ...rest } = p; const keys = [...new Set((list || []).filter((k) => typeof k === "string"))]; return keys.length ? { ...rest, qcChecked: keys } : rest; }), []);
   // TASKS.csv #3797 (b) — the currency the mine-design panes print (blank: '$'): a label for the figures typed, nothing converted
@@ -1701,6 +1702,24 @@ export function StoreProvider({ children }) {
     return filePath ? autosaveTabsRef.current.workspaceTabs.find((t) => t.id !== except && t.filePath && key(t.filePath) === key(filePath)) : undefined;
   };
   const openTurnRef = useRef(Promise.resolve());
+  // TASKS.csv #5304 — a changed COPY of the shown project, in its own file and its own tab ("Work on the mine grid", lib/mineGridCopy.js). make(live) -> { fields,
+  // name } from the project as it is now, which is only read; step(n) before the text is made and before the file is asked for. Until then a stop leaves nothing.
+  const saveCopy = useLatestCallback(async (make, step = async () => {}) => {
+    const tok = getProjectToken(), stopped = { ok: false, cancelled: true };
+    if (newerFormatTabsRef.current.has(activeTabId) && !await askConfirm(tr("This is from a newer GeoStrix: saving here permanently drops what it added. Save anyway?"))) return stopped; // #342
+    if (!(await leaveProjectWindows()) || !(await sectionWindowsMayClose())) return stopped; // asked first: no file that is then not opened
+    await rendered(); // #5577
+    if (!isSameProject(tok)) return stopped;
+    const live = liveRef.current, { fields, name } = await make(live), all = { ...live, ...fields, project: { ...(fields.project || live.project), name } };
+    await step(3);
+    const content = joinParts(await projectPartsSliced({ ...all, project: withProjectTitle(all.project, titleToKeep(live.project) || all.project.title) })); // #3611 — the sheets keep their title
+    await step(3);
+    const paths = autosaveTabsRef.current.workspaceTabs.map((t) => t.filePath).filter(Boolean);
+    const res = await saveFile({ quiet: true, suggestedName: freeProjectName(name.replace(/[\\/:*?"<>|]/g, "-"), paths), filters: [{ name: "GeoStrix Project", extensions: ["geostrix.json", "geox.json", "json"] }], content, project: true, avoid: paths });
+    if (!res.ok) return res;
+    const opened = await openProject({ ...res, content });
+    return opened.ok ? opened : { ...opened, savedTo: res.filePath };
+  });
   // TASKS.csv #4742 — the rest of an open, on the tabs as they are NOW: the picker, the question and the decode all wait, and a tab changed
   // or opened meanwhile must keep its work and its unsaved mark
   const openNow = useLatestCallback((res, data, newer) => {
@@ -2385,7 +2404,7 @@ export function StoreProvider({ children }) {
   });
 
   const value = {
-    project, setProjectTitle /* #3611 / #3612 */, setEpsg, setLocalGrid /* #2180 */, setLocalGridTie /* #2288 */, setLocalGridDatum /* #2691 / #2661 */, setMineGrid /* #2586 */, setProjectName, setProjectDataCredit /* #3496 */, setProjectCurrency /* #3797 */, setProjectAzimuthNorth /* #3588 (6) */, setProjectQcLinks /* #3409 */, setProjectCorePhotos /* #5296 */, setProjectSpectra /* #5634 */, setProjectPlannedHoleWidth /* #4165 */, setProjectQcByName /* #4115 */, setProjectDensityRange /* #3587 */, setProjectQcChecked /* #3569 */, setDrillRates /* #2581 */, setLogValidRange /* #3116 */, setDrillPrograms /* #3962 */, setDisplayUnit /* #3236 */, keepIntercepts /* #5826 */, reprojectProjectTo, reprojectObjectTo, // #485 / #486
+    project, setForwardValues, setProjectTitle /* #3611 / #3612 */, setEpsg, setLocalGrid /* #2180 */, setLocalGridTie /* #2288 */, setLocalGridDatum /* #2691 / #2661 */, setMineGrid /* #2586 */, setProjectName, setProjectDataCredit /* #3496 */, setProjectCurrency /* #3797 */, setProjectAzimuthNorth /* #3588 (6) */, setProjectQcLinks /* #3409 */, setProjectCorePhotos /* #5296 */, setProjectSpectra /* #5634 */, setProjectPlannedHoleWidth /* #4165 */, setProjectQcByName /* #4115 */, setProjectDensityRange /* #3587 */, setProjectQcChecked /* #3569 */, setDrillRates /* #2581 */, setLogValidRange /* #3116 */, setDrillPrograms /* #3962 */, setDisplayUnit /* #3236 */, keepIntercepts /* #5826 */, reprojectProjectTo, reprojectObjectTo, // #485 / #486
     sampleRequest, requestSampleProject, clearSampleRequest, // TASKS.csv #1120
     projectIsEmpty: !hasData, // TASKS.csv #607 — nothing loaded yet (same test as autosave): an import may adopt its CRS
     desurveyMethod, setDesurveyMethod, // TASKS.csv #135
@@ -2460,7 +2479,7 @@ export function StoreProvider({ children }) {
     layoutSelectRequest, setLayoutSelectRequest,
     stripLogRequest, requestStripLogRedraw, clearStripLogRequest, // TASKS.csv #3873 (a)
     layoutPrintRequest, requestLayoutPrint, // TASKS.csv #908
-    newProject, saveProject, openProject,
+    newProject, saveProject, saveCopy, openProject,
     workspaceTabs, activeTabId, activeTabDirty, switchToTab, newWorkspaceTab, closeWorkspaceTab, saveAllForClose, projectLoading, whenProjectLoaded /* #3931 */,
     checkAutosave, restoreAutosave, discardAutosave, recoveryStashed, autosaveHeld, // #465, #5663
     saveChoice, answerSaveChoice, // #3638 — the 'save over the recovered file?' question App draws

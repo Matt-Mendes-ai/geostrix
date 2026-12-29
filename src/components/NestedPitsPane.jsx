@@ -14,7 +14,7 @@ import { Layers, Download, Eye, EyeOff } from "./icons.js";
 import { TaskPaneHeader } from "./Ribbon.jsx";
 import { useStore } from "../lib/store.jsx";
 import { landed, noJob } from "../lib/projectJobs.js"; // TASKS.csv #3953 — a series lands only in the project it was run for
-import { rowsDiffer } from "../lib/rowsDiffer.js"; // TASKS.csv #5766
+import { blocksRefused } from "../lib/turnedBlocks.js"; // TASKS.csv #5766
 import { runPitSeriesAsync } from "../lib/pitSeriesClient.js";
 import { gradeCandidate } from "../lib/gradeCandidate.js"; // #1848
 import { categoricalModels } from "../lib/geologyForward.js";
@@ -110,7 +110,7 @@ export default function NestedPitsPane({ surfaces = [], onAdd, onToggle, onRemov
 
   const run = async () => {
     if (!inputs || !model || !factors.length || byMissing || areaMissing || lost.length) return;
-    const twice = rowsDiffer(model, byModel, ...alsoPairs.map((a) => a.m), ...penaltyModels);
+    const twice = blocksRefused(model, byModel, ...alsoPairs.map((a) => a.m), ...penaltyModels);
     if (twice) { setMsg(twice); return; }
     setBusy({ idx: 0, of: factors.length }); setMsg(null);
     const t0 = performance.now();

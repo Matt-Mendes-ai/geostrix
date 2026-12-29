@@ -21,9 +21,9 @@ test("a tool that needs the real world says first it is not available on the gri
   asked.length = 0;
   const p = { crsSet: false, epsg: 3156, localGrid: { name: "Wallaby mine grid" } };
   assert.equal(await ensureExportCrs(p), null);
-  assert.match(asked[0], /^This project is on the local mine grid "Wallaby mine grid", with no coordinate system: this needs real-world coordinates, so it is not available\./);
+  assert.match(asked[0], /^This needs real-world coordinates, and this project is on the local mine grid "Wallaby mine grid"\. Keep it, or choose/);
   assert.equal(await ensureProjectCrs(p, "Fetching terrain needs the project's coordinate system."), null);
-  assert.match(asked[1], /not available\. Keep the local grid, or choose the CRS the coordinates are really in\. Fetching terrain needs/);
+  assert.match(asked[1], /Wallaby mine grid"\. Keep it, or choose the CRS the coordinates are really in\. Fetching terrain needs/);
   assert.equal(await ensureProjectCrs({ crsSet: true, epsg: 28351 }, "x"), 28351);
 });
 

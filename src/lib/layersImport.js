@@ -130,7 +130,7 @@ export const TARGET_SCHEMAS = {
 // dynamicTyping turns "" into null and Number(null) === 0, so a blank collar RL used to put the collar at
 // sea level, a blank survey dip made the hole horizontal and a blank RQD read as 0 %. Common no-data
 // spellings count as blank too.
-const NO_DATA_TEXT = new Set(["", "na", "n/a", "nan", "null", "none", "-", "--", "nd"]);
+export const NO_DATA_TEXT = new Set(["", "na", "n/a", "nan", "null", "none", "-", "--", "nd"]);
 // TASKS.csv #2159 (WA drillhole review) — the numeric no-data codes of drillhole databases and LAS logs (las.js COMMON_NULLS): 101,078
 // WAMEX density readings of -999 / -999.25 imported as densities, collar PCDEPTH -999, X_east -99999. Read as missing wherever num() reads
 // a collar, survey or interval number. Exact values only: -998 or -1000 stay numbers.

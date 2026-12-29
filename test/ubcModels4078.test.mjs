@@ -134,7 +134,7 @@ test("#4078 its words are in every language", () => {
     "{names}: a Res3DInv inversion, opened in 3D Modelling › Block models.",
     "Res3DInv, the last of {n} saved models: {list}; depths from a 0 m top, {m} m deep.{swap}",
     " X and Y swapped (X held the northing).", "its layers' blocks differ in plan: not read yet",
-    "Choose the mesh (.msh, .mesh or mesh.txt) and its model files together."];
+    "Choose the mesh (.msh, .mesh, mesh.txt) with its model files."];
   for (const l of ["es", "pt", "fr", "ar"]) {
     const j = JSON.parse(readFileSync(new URL(`../src/locales/${l}.json`, import.meta.url), "utf8"));
     assert.deepEqual(keys.filter((k) => !j[k]), [], l);
