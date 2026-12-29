@@ -1136,7 +1136,7 @@ select.tl-in { font-weight: 600; cursor: pointer; }
 .cc { width: 100%; border-collapse: collapse; font-size: var(--font-size-sm); }
 .cc th { padding: 0 0 3px; padding-inline-start: 6px; font-size: var(--font-size-xs); font-weight: 500; color: var(--color-text-muted); text-align: end; }
 .cc td { padding: 3px 0; padding-inline-start: 6px; border-top: 1px solid var(--color-border-light); color: var(--color-text-secondary); text-align: end; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.cc :is(th, td):first-child { padding-inline-start: 0; text-align: start; white-space: normal; overflow-wrap: anywhere; }
+.cc :is(th, td):first-child { min-width: 60px; padding-inline-start: 0; text-align: start; white-space: normal; overflow-wrap: anywhere; } /* 60px: the tick and a four-letter code on one line */
 .cc .on td { font-weight: 600; color: var(--color-text); }
 .cc label { display: flex; align-items: center; gap: 6px; }
 .cc input { flex-shrink: 0; margin: 0; accent-color: var(--color-tile-icon); }
