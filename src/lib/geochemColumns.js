@@ -210,6 +210,12 @@ export function surfaceAttrsDated(row, cols, readers) {
   const a = surfaceAttrs(row, cols);
   return a.attrs && readers?.size ? { attrs: withDateFields(a.attrs, readers) } : a;
 }
+// TASKS.csv #6028 — a row that stays a sample keeps its type and its parent as the file has them, and the medium's own word when the app does not read it (the
+// sample takes the fallback then): they were read for the QC rows only, so a 'Resplit' of S1 came in as any sample. -> the columns to keep beside surfaceAttrColumns'
+export function sampleOwnColumns(mapping, parentCol, unreadMedium) {
+  const used = new Set([mapping.sample_id, mapping.x, mapping.y, mapping.z].filter(Boolean));
+  return [...new Set([mapping.qcType, parentCol, unreadMedium && mapping.medium])].filter((h) => h && !used.has(h));
+}
 export function surfaceAttrs(row, cols) {
   const attrs = {};
   // #1822: a field note is read whole in Identify (was 60 characters); TASKS.csv #1828 — the key on one line (an Excel header 'Digest_Run NA \r\nPb-OG62')

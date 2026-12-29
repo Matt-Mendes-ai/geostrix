@@ -50,7 +50,7 @@ import { ambiguousDatesText } from "../lib/dateColumns.js"; // TASKS.csv #3200; 
 import { duplicateParents } from "../lib/duplicateParents.js"; // TASKS.csv #4195
 import { assayTextColumns, assayUsedColumns, chosenExtraColumns, assayAttrs, assayDateReaders } from "../lib/assayExtraFields.js"; // TASKS.csv #3728
 import { mixedUnitsList } from "../lib/assayOtherColumns.js"; // TASKS.csv #3923
-import { repeatColumns, columnDetectionLimit, minusOneIsCode, isElementColumn, inferUnit, pickElementColumns, assayExportRows, parseAssayValue, valueIn, readAssayCell, columnPositiveMax, convertUnit, mergeAssayRows, holesWithChangedIntervals, dropHoleAssays, blankDetectionLimit, isBlankAssayCell, oxideOfHeader, fromOxideHeader, oxideUnit, importStoreUnit, oxideBasisUnit, oxideColumnUnit, surfaceAttrColumns, surfaceAttrs, surfaceDateReaders, surfaceAttrsDated /* #3200 */, mergeSurfaceSamples, otherMediumTwins } from "../lib/geochem.js"; // otherMediumTwins: #2085
+import { repeatColumns, columnDetectionLimit, minusOneIsCode, isElementColumn, inferUnit, pickElementColumns, assayExportRows, parseAssayValue, valueIn, readAssayCell, columnPositiveMax, convertUnit, mergeAssayRows, holesWithChangedIntervals, dropHoleAssays, blankDetectionLimit, isBlankAssayCell, oxideOfHeader, fromOxideHeader, oxideUnit, importStoreUnit, oxideBasisUnit, oxideColumnUnit, surfaceAttrColumns, surfaceAttrs, surfaceDateReaders, surfaceAttrsDated, sampleOwnColumns /* #3200 */, mergeSurfaceSamples, otherMediumTwins } from "../lib/geochem.js"; // otherMediumTwins: #2085
 import { suspectReader } from "../lib/suspectGrades.js"; // TASKS.csv #5531 / #5568
 import { DIAGRAMS, SPIDER_DIAGRAMS, GEOCHEM_METHODS, diagramExportRows, protolithForSample, PROVISIONAL_ALTERATION_BOXES, GEOCHEM_LABELS, loggedCodeAt, isSedimentaryCode, noVolcanicCodes /* #2911 */, mergeClassRuns, FITTED_PROTOLITH, fitLeastAlteredBox, nameAiUpTrend , censoredOperand, censoredLeftOut, guessProtolith } from "../lib/geochemDiagrams.js"; // fitted: #2028; nameAiUpTrend: #2145
 import { qcRecordFromFileRow, emptySurfaceQc, looksLikeQcTypeColumn, mergeQcRecords, parentColumn, firstOfDuplicatePairs, surfacePairRow } from "../lib/surfaceQaqc.js"; // TASKS.csv #842; looksLikeQcTypeColumn, mergeQcRecords: #1794
@@ -1311,6 +1311,7 @@ export default function GeochemModule() {
         const p = onto ? onto.place(x, y) : reprojectXY(x, y, fromEpsg, toEpsg); // onto: #2320
         if (p) ({ x, y } = p); else { reprojectFailed++; x = NaN; }
       }
+      const unreadMedium = !!mapping.medium && !mediaSet.has(rawMedium) && !mediumAlias(rawMedium);
       const sample = {
         sample_id: mapping.sample_id ? String(r[mapping.sample_id] ?? "").trim() : "",
         x, y, z: zOf(r), // #508 / #606 — a blank (or all-zero) z is missing, not sea level
@@ -1320,9 +1321,9 @@ export default function GeochemModule() {
         ...(over.length ? { over } : {}), // #6017
         ...(nd.length ? { nd } : {}),
         ...(Object.keys(notRead).length ? { notRead } : {}), // #4678
-        ...surfaceAttrsDated(r, attrCols, sampleDates.readers), // dates: #3200
+        ...surfaceAttrsDated(r, [...attrCols, ...sampleOwnColumns(mapping, parentCol, unreadMedium)], sampleDates.readers), // dates: #3200; its type and parent: #6028
       };
-      if (mapping.medium && !mediaSet.has(rawMedium) && !mediumAlias(rawMedium)) fbWords.set(sample, mediumCell); // #3731; the file's spelling: #3756 (3)
+      if (unreadMedium) fbWords.set(sample, mediumCell); // #3731; the file's spelling: #3756 (3)
       return sample;
     });
     // TASKS.csv #1664 (review #1646, Kodiak) — a sample row with no coordinates was dropped with no word (181 Kodiak control rows vanished
