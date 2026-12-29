@@ -26,6 +26,7 @@ import { askConfirm } from "../lib/confirmDialog.js"; // TASKS.csv #3957
 import { flagsToOffer, applyFlags, offerCount, idsText } from "../lib/certificateFlags.js"; // TASKS.csv #4195
 import { arrMin, arrMax } from "../lib/arrayStats.js"; // TASKS.csv #4624 — no Math.min / Math.max spread over a growing array
 
+const unsaid = () => tr("can't be judged"), unsaidOf = (n) => tr("{n} can't be judged", { n }); // standards, blanks and pairs (#4718, #6020)
 const fmt = (v) => (v == null || !Number.isFinite(v) ? "—" : Math.abs(v) >= 100 ? Math.round(v).toLocaleString() : Math.abs(v) >= 10 ? v.toFixed(1) : v.toPrecision(3));
 const oneIn = (r) => (r == null ? "—" : `1:${Math.round(r)}`);
 
@@ -137,7 +138,7 @@ export default function SurfaceQaqcPanel({ onClose }) {
           {seen ? <>{chip(L.certified ? tr("Observed mean") : tr("Mean"), `${fmt(seen.mean)} ${unitL}`)}{chip("SD", fmt(seen.sd))}</> : <span>{tr("no exact result")}</span>}
           {L.certified && seen && chip(tr("Bias"), bias == null ? "—" : `${bias.toFixed(1)} %`)}
           {chip(tr("Outside 2SD"), out2, out2 ? RED : null)}{chip(tr("Outside 3SD"), std.fails, std.fails ? RED : null)}
-          {unsure > 0 && <span className="ge-stat" style={{ color: AMBER }}>○ {tr("{n} can't be judged", { n: unsure })}</span>}
+          {unsure > 0 && <span className="ge-stat" style={{ color: AMBER }}>○ {unsaidOf(unsure)}</span>}
           <span>{L.certified ? tr("Limits from the certificate.") : tr("Limits from its own mean: no certificate.")}</span>
         </>)}
         <ControlChart limits={L} order={tr("In order received")} points={std.points.map((p) => ({ ...p, title: `${p.sample_id} · ${p.batch || ""} · ${p.q ? `${p.q}${fmt(p.bound)}` : fmt(p.value)} ${unitL}${p.z == null ? "" : ` · z ${p.z.toFixed(1)}`}` }))} />
@@ -156,11 +157,11 @@ export default function SurfaceQaqcPanel({ onClose }) {
         {blanks.length > 0 && chips(<>
           {chip(tr("Blanks with {symbol}", { symbol }), blanks.length)}
           {dl.limit ? <>{chip(tr("Over limit"), bad, bad ? RED : null)}{chip(tr("Detection limit"), `${fmt(dl.limit)} ${unitL}`)}<span>{dl.basis === "lt" ? tr("the most common '<' result") : tr("the lowest value reported, an upper bound")}</span></> : <span style={{ color: AMBER }}>{tr("No detection limit for {symbol}.", { symbol })}</span>}
-          {unsure > 0 && <span className="ge-stat" style={{ color: AMBER }}>{tr("{n} can't be judged", { n: unsure })}</span>}
+          {unsure > 0 && <span className="ge-stat" style={{ color: AMBER }}>{unsaidOf(unsure)}</span>}
         </>)}
         {!blanks.length ? none(tr("No blank results for {symbol}.", { symbol })) : table(
           <><th style={thL}>{tr("Batch")}</th><th style={thL}>{tr("Sample")}</th><th style={thL}>{tr("Source")}</th><th style={th}>{symbol} ({gradeUnitLabel(symbol, unit)})</th><th style={{ ...thL, width: "22%" }}>{tr("Result")}</th></>,
-          blanks.map((b, i) => <tr key={i} style={b.fails ? BAD : undefined}><td style={tdL}>{b.batch}</td><td style={tdL}>{b.sample_id}</td><td style={tdL}>{b.source === "lab" ? tr("lab") : tr("program")}</td><td style={td}><bdi dir="ltr">{b.bdl ? `<${fmt(b.value * 2)}` : b.above ? `>${fmt(b.value)}` : fmt(b.value)}</bdi></td><td style={{ ...tdL, color: b.fails ? RED : "var(--color-text-muted)" }}>{b.fails ? `⚠ ${tr("over limit")}` : b.unresolved ? tr("can't be judged") : tr("pass")}</td></tr>))}
+          blanks.map((b, i) => <tr key={i} style={b.fails ? BAD : undefined}><td style={tdL}>{b.batch}</td><td style={tdL}>{b.sample_id}</td><td style={tdL}>{b.source === "lab" ? tr("lab") : tr("program")}</td><td style={td}><bdi dir="ltr">{b.bdl ? `<${fmt(b.value * 2)}` : b.above ? `>${fmt(b.value)}` : fmt(b.value)}</bdi></td><td style={{ ...tdL, color: b.fails ? RED : "var(--color-text-muted)" }}>{b.fails ? `⚠ ${tr("over limit")}` : b.unresolved ? unsaid() : tr("pass")}</td></tr>))}
       </>
     );
   };
@@ -181,7 +182,7 @@ export default function SurfaceQaqcPanel({ onClose }) {
           {S.n > 0 && chip(tr("Within limit"), `${S.within} / ${S.used}${S.used ? ` (${Math.round((100 * S.within) / S.used)} %)` : ""}`)}
           {(types.length > 1 || S.byType.check) && types.map(([k, v]) => <span key={k} className="ge-stat">{tr("{type}: {w}/{n} within {lim}%", { type: typeOf(k), w: v.within, n: v.n, lim: v.limit })}</span>)}
           {S.n > 0 && chip(tr("Not counted, near detection"), near)}
-          {S.unresolved > 0 && <span className="ge-stat" style={{ color: AMBER }}>{tr("{n} can't be judged", { n: S.unresolved })}</span>}{/* #6020 */}
+          {S.unresolved > 0 && <span className="ge-stat" style={{ color: AMBER }}>{unsaidOf(S.unresolved)}</span>}{/* #6020 */}
           {pairs.noPair > 0 && chip(tr("Without a pair"), pairs.noPair, AMBER)}{/* #5850 */}
           {pairs.ambiguous > 0 && <span className="ge-stat" style={{ color: AMBER }}>{tr("Not paired, more than one original: {n}.", { n: pairs.ambiguous })}</span>}
           {S.n > 0 && dl.limit && dl.basis !== "lt" && <span>{tr("No below-detection results: every pair counts.")}</span>}{/* #1793 */}
@@ -191,7 +192,7 @@ export default function SurfaceQaqcPanel({ onClose }) {
             <div style={{ flex: "0 1 420px", minWidth: 0, minHeight: 0 }}><DupScatter pairs={pairs} unit={unitL} /></div>
             <div style={{ flex: "1 1 0", minWidth: 0, display: "flex" }}>{table(
               <><th style={thL}>{tr("Original")}</th><th style={thL}>{tr("Duplicate")}</th><th style={thL}>{tr("Type")}</th><th style={th}>{tr("Original ({unit})", { unit: unitL })}</th><th style={th}>{tr("Duplicate ({unit})", { unit: unitL })}</th><th style={th}>{tr("RPD (%)")}</th></>,
-              pairs.slice().sort((a, b) => b.fails - a.fails || b.counted - a.counted || (b.rpd ?? b.rpdMin) - (a.rpd ?? a.rpdMin)).map((p, i) => <tr key={i} style={p.fails ? BAD : p.counted ? undefined : { opacity: 0.5 }}><td style={tdL}>{p.parent_id}</td><td style={tdL}>{p.sample_id}</td><td style={tdL}>{typeOf(p.type)}</td><td style={td}><bdi dir="ltr">{pairSide(p, 1, fmt)}</bdi></td><td style={td}><bdi dir="ltr">{pairSide(p, 2, fmt)}</bdi></td><td style={{ ...td, color: p.fails ? RED : undefined }}>{p.fails ? "⚠ " : ""}{pairRpd(p, p.limit, 1, tr("can't be judged"))}</td></tr>))}</div>
+              pairs.slice().sort((a, b) => b.fails - a.fails || b.counted - a.counted || (b.rpd ?? b.rpdMin) - (a.rpd ?? a.rpdMin)).map((p, i) => <tr key={i} style={p.fails ? BAD : p.counted ? undefined : { opacity: 0.5 }}><td style={tdL}>{p.parent_id}</td><td style={tdL}>{p.sample_id}</td><td style={tdL}>{typeOf(p.type)}</td><td style={td}><bdi dir="ltr">{pairSide(p, 1, fmt)}</bdi></td><td style={td}><bdi dir="ltr">{pairSide(p, 2, fmt)}</bdi></td><td style={{ ...td, color: p.fails ? RED : undefined }}>{p.fails ? "⚠ " : ""}{pairRpd(p, p.limit, 1, unsaid())}</td></tr>))}</div>
           </div>
         )}
       </>
@@ -281,7 +282,7 @@ function DupScatter({ pairs, unit }) {
       {ticks.map((v) => <g key={v}><path d={`M${S(v)} 10V${h - p0}M${p0} ${T(v)}H${w - 10}`} style={{ stroke: "var(--color-border-subtle)" }} /><text x={S(v)} y={h - p0 + 16} textAnchor="middle" style={ink}>{Number(v.toPrecision(1))}</text><text x={p0 - 6} y={T(v) + 4} textAnchor="end" style={ink}>{Number(v.toPrecision(1))}</text></g>)}
       <rect x={p0} y={10} width={w - p0 - 10} height={h - p0 - 10} style={{ fill: "none", stroke: "var(--color-border)" }} />
       <line x1={S(a)} y1={T(a)} x2={S(b)} y2={T(b)} style={{ stroke: "#009E73" }} />
-      {pos.map((p, i) => <circle key={i} cx={S(p.v1)} cy={T(p.v2)} r={3.6} style={{ fill: !p.counted ? "var(--color-border)" : p.fails ? "#c0392b" : "#4a9be0" }}><title>{`${p.sample_id}: ${pairSide(p, 1, fmt)} / ${pairSide(p, 2, fmt)} ${unit}, ${p.unresolved ? tr("can't be judged") : `${pairRpd(p, p.limit, 0, "—")}%`}`}</title></circle>)}
+      {pos.map((p, i) => <circle key={i} cx={S(p.v1)} cy={T(p.v2)} r={3.6} style={{ fill: !p.counted ? "var(--color-border)" : p.fails ? "#c0392b" : "#4a9be0" }}><title>{`${p.sample_id}: ${pairSide(p, 1, fmt)} / ${pairSide(p, 2, fmt)} ${unit}, ${p.unresolved ? unsaid() : `${pairRpd(p, p.limit, 0, "—")}%`}`}</title></circle>)}
       <text x={(w + p0) / 2} y={h - 14} textAnchor="middle" style={ink}>{tr("Original ({unit})", { unit })}</text>
       <text x={13} y={(h - p0) / 2} textAnchor="middle" transform={`rotate(-90 13 ${(h - p0) / 2})`} style={ink}>{tr("Duplicate ({unit})", { unit })}</text>
     </svg>
