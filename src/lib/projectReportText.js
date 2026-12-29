@@ -47,7 +47,7 @@ export function checkLines(m) {
       case "holeOut": return [{ check: tr("Hole-out check, typical error"), ...grade, of: scoredText(c.scored) }];
       case "average": return [{ check: tr("Plain average of the other holes"), ...grade, of: tr("The same composites") }];
       case "match": return matchLines(c).lines.map((l, i) => { const at = l.text.indexOf(": "); return { check: l.text.slice(0, at), value: l.share ?? "", unit: l.share == null ? "" : "%", result: l.share == null ? "" : pct(l.share / 100), of: `${count(c.match.reduce((n, u) => n + u[i ? "called" : "logged"], 0))} m` /* the metres themselves: cut from the sentence at its first comma, 1,450 m read "1" */ }; });
-      default: return [{ check: missText(c), value: figure(c.m), unit: "m", result: `${figure(c.m)} m`, of: "" }];
+      default: return [{ check: missText(c).replace(/ \([^()]*\)$/, "") /* the unit once: it is with the value */, value: figure(c.m), unit: "m", result: `${figure(c.m)} m`, of: "" }];
     }
   });
 }
