@@ -1481,7 +1481,7 @@ export function makeImportPipeline(ctx, h) {
       // TASKS.csv #2893 — never unseen into a code layer whose codes this file shares none of (another code system: the dialog says so)
       const otherCodes = !LAYER_META[target]?.numeric && otherCodeSystem(codeOverlap(importStateRef.current.layers?.[target], data, mapping.value, mapping.hole_id));
       // TASKS.csv #5593 — degree-like x / y with no CRS saying so: never committed unseen
-      const degreesUnasked = target === "collars" && degreesState({ project: importStateRef.current.project || project, rows: data, mapping, sourceEpsg: queueLl?.sourceEpsg || meta?.detectedEpsg, perRowEpsgCol: guessColumn(headers, EPSG_COL_ALIASES) }) === "ask";
+      const degreesUnasked = target === "collars" && ["ask", "untied"].includes(degreesState({ project: importStateRef.current.project || project, rows: data, mapping, sourceEpsg: queueLl?.sourceEpsg || meta?.detectedEpsg, perRowEpsgCol: guessColumn(headers, EPSG_COL_ALIASES) }));
       const confident = target !== "custom" && !guarded.guessNote && !degreesUnasked && !queue.as /* #5759: shown, as one file picked on that button is */ && missingRequired.length === 0 && exactRequired && dipsAgree && azOk && !otherCodes;
       // TASKS.csv #609 — the file's own CRS (.prj / GeoPackage) and a per-row EPSG column, as openImportModal passes
       // them: a queued shapefile used to be committed with no Source CRS, so its collars stayed in their own UTM

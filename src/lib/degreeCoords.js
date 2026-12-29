@@ -2,14 +2,19 @@
 import { xyLookLikeDegrees } from "./stationDegrees.js";
 import { isGeographicCrs } from "./crsDefs.js";
 import { isFootCrs } from "./metreUnits.js";
+import { onLocalGrid } from "./projectTarget.js";
+import { tieInvertible } from "./tieCheck.js";
 
 export const projectedProject = (p) => !!p?.epsg && p.crsSet !== false && !p.localGrid && !isGeographicCrs(p.epsg);
 // -> "ask": nothing says what these degree-like numbers are (a small local grid looks the same); "set": they are read as degrees; null
+// #5994 — on a local mine grid too, where the tie brings them in; "untied": it has none, so degrees cannot be placed
 export function degreesState({ project, rows, mapping, sourceEpsg, metres = false, perRowEpsgCol }) {
-  if (metres || !projectedProject(project) || !xyLookLikeDegrees(rows, mapping?.x, mapping?.y, { min: 1 })) return null;
+  const grid = onLocalGrid(project);
+  if (metres || !(grid || projectedProject(project)) || !xyLookLikeDegrees(rows, mapping?.x, mapping?.y, { min: 1 })) return null;
   if (perRowEpsgCol && (rows || []).some((r) => String(r[perRowEpsgCol] ?? "").trim())) return null; // the file's own CRS column says it
-  if (!sourceEpsg) return "ask";
-  return isGeographicCrs(sourceEpsg) ? "set" : null;
+  if (sourceEpsg && !isGeographicCrs(sourceEpsg)) return null;
+  if (grid && !tieInvertible(project.localGrid.tie)) return "untied";
+  return sourceEpsg ? "set" : "ask";
 }
 
 // the collars over `maxKm` from the median one -> [{ c, km }]

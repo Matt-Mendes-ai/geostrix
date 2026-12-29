@@ -43,5 +43,5 @@ test("#5779 the row filter is in sight whenever it leaves rows out (25); the min
 test("#5779 Import is disabled for the same reasons as before", () => {
   assert.ok(m.includes("const blocked = missingRequired.length > 0 || needsDate || needsNorth || importCount(modal) === 0;"));
   assert.ok(m.includes("disabled: blocked || unitsAsked"));
-  assert.ok(m.includes('if (degrees === "ask") importPrimary.disabled = true;'));
+  assert.ok(m.includes("if (degreesText(degrees)) importPrimary.disabled = true;"));
 });

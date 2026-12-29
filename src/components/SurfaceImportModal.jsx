@@ -11,7 +11,7 @@ import StepDialog from "./StepDialog.jsx"; // TASKS.csv #4073 — the shared ste
 import { inferUnit, ELEMENT_SYMBOLS, UNIT_ONLY_SYMBOLS, surfaceAttrLeftOut, SURFACE_ATTR_MAX_DISTINCT, oxideOfHeader, keepsOxide, parseAssayValue, columnDetectionLimit, minusOneList, LOI } from "../lib/geochem.js"; // left out: #2728; basis: #2627
 import { activateOnKey } from "../lib/a11y.js"; // TASKS.csv #238 — Enter/Space on clickable non-button elements
 import SourceCrsField from "./SourceCrsField.jsx"; // TASKS.csv #600
-import DegreesLine, { degreesAsked } from "./DegreesLine.jsx"; // TASKS.csv #5593
+import DegreesLine, { degreesAsked, degreesText } from "./DegreesLine.jsx"; // TASKS.csv #5593
 import { degreesState } from "../lib/degreeCoords.js";
 import { crsName } from "../lib/reproject.js";
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
@@ -99,10 +99,10 @@ export default function SurfaceImportModal({ modal, onChange, onCancel, onCommit
   // beside the elements, and why Import waits beside it. The long explanations are in the Help card
   const unmapped = required.filter(([key]) => !modal.mapping[key]).map(([, lbl]) => lbl);
   const needUnit = unitsNeeded(modal.elements); // #4673
-  const degrees = degreesState({ project: svStore.project, rows: modal.allRows, mapping: modal.mapping, sourceEpsg: modal.sourceEpsg, metres: modal.degreesAreMetres }); // TASKS.csv #5593
-  const importPrimary = { label: tr(checkedCount === 1 ? "Import {checkedCount} element" : "Import {checkedCount} elements", { checkedCount }), onClick: onCommit, disabled: !modal.mapping.x || !modal.mapping.y || degrees === "ask" || needUnit.length > 0 || askSuspects /* TASKS.csv #847 — Z is optional since #606 */ };
+  const degrees = degreesState({ project: svStore.project, rows: modal.allRows, mapping: modal.mapping, sourceEpsg: modal.sourceEpsg, metres: modal.degreesAreMetres }), askDegrees = degreesText(degrees); // TASKS.csv #5593
+  const importPrimary = { label: tr(checkedCount === 1 ? "Import {checkedCount} element" : "Import {checkedCount} elements", { checkedCount }), onClick: onCommit, disabled: !modal.mapping.x || !modal.mapping.y || !!askDegrees || needUnit.length > 0 || askSuspects /* TASKS.csv #847 — Z is optional since #606 */ };
   // what holds Import, else what is worth a look before it (a conversion over 100 %, a _pct column holding ppm: #3217, #4309)
-  const hint = degrees === "ask" ? degreesAsked() : unmapped.length > 0 ? tr("Map the {cols} column(s) to import.", { cols: unmapped.join(", ") }) : needUnit.length > 0 ? unitHint(needUnit) : askSuspects ? codesHint() : svOver.length > 0 || pctAsPpm.length > 0 ? tr("One thing needs a look before you import.") : "";
+  const hint = askDegrees ? degreesAsked() : unmapped.length > 0 ? tr("Map the {cols} column(s) to import.", { cols: unmapped.join(", ") }) : needUnit.length > 0 ? unitHint(needUnit) : askSuspects ? codesHint() : svOver.length > 0 || pctAsPpm.length > 0 ? tr("One thing needs a look before you import.") : "";
   // the rows the import keeps apart as QC: by the QC type column, else by the medium column, as GeochemModule reads them (#842, #1794)
   const qcCol = modal.mapping.qcType || modal.mapping.medium;
   const qcRows = useMemo(() => (qcCol ? (modal.allRows || []).reduce((n, r) => { const type = String(r[qcCol] ?? "").trim(); return n + (type && qcRecordFromFileRow({ type, as: modal.typeAs?.[type], attrs: r }) ? 1 : 0); }, 0) - firstOfDuplicatePairs(modal.allRows, surfacePairRow(modal.mapping, parentColumn(modal.headers || Object.keys(modal.allRows?.[0] || {})), modal.typeAs, num)).size /* #5850 */ : 0), [modal.allRows, qcCol, modal.typeAs, modal.mapping, modal.headers]);
@@ -171,7 +171,7 @@ export default function SurfaceImportModal({ modal, onChange, onCancel, onCommit
         <div style={{ flex: "1 1 270px", maxWidth: 345, display: "flex", flexDirection: "column", gap: 7 }}>
           <div style={head}>{tr("Column mapping")}</div>
           {required.map(([key, lbl]) => <Row key={key} label={lbl} needed>{columns(key, tr("— none —"), { style: { borderColor: modal.mapping[key] ? "var(--color-border)" : "var(--color-danger-border-strong)" } })}</Row>)}
-          <DegreesLine state={degrees} epsg={modal.sourceEpsg} onDegrees={() => onChange({ ...modal, sourceEpsg: "4326", sourceEpsgFrom: null })} onMetres={() => onChange({ ...modal, degreesAreMetres: true })} />{/* #5593 */}
+          <DegreesLine state={degrees} epsg={modal.sourceEpsg} onDegrees={() => onChange({ ...modal, sourceEpsg: "4326", sourceEpsgFrom: null })} onMetres={() => onChange({ ...modal, degreesAreMetres: true, ...(degrees === "untied" ? { sourceEpsg: "", sourceEpsgFrom: null } : {}) /* #5994 */ })} />{/* #5593 */}
           <Row label={tr("Elevation (Z)")} title={tr("Optional. Samples with no elevation (blank, or a column that is 0 on every row) are placed on the terrain in the 3D view.")}>{columns("z", tr("— none: place on the terrain —"))}</Row>
           <Row label={tr("Sample ID")}>{columns("sample_id", tr("— none —"))}</Row>
           {/* TASKS.csv #1670 (review #1646, Kodiak) — a soil program's field sheet and assay sheet, joined here by sample ID */}

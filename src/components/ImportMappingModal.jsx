@@ -23,7 +23,7 @@ import CoordSetsNote from "./CoordSetsNote.jsx"; // TASKS.csv #2492 — two coor
 import LogChannelsBox from "./LogChannelsBox.jsx"; // TASKS.csv #2160 — one numeric layer per log channel
 import MineralPercentBox from "./MineralPercentBox.jsx"; // TASKS.csv #3205 — one numeric layer per mineral column
 import CollarElevationChoice from "./CollarElevationChoice.jsx"; // TASKS.csv #3955 — where a collar file with no elevation column takes it from
-import DegreesLine, { degreesAsked } from "./DegreesLine.jsx"; // TASKS.csv #5593
+import DegreesLine, { degreesAsked, degreesText } from "./DegreesLine.jsx"; // TASKS.csv #5593
 import { degreesState } from "../lib/degreeCoords.js";
 import { lonLatForCollars } from "../lib/projectCrs.js";
 import { zOptional } from "../lib/collarElevation.js"; // TASKS.csv #3955
@@ -199,13 +199,13 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
   const hintShows = !!modal.depthUnitHint && (modal.depthUnitHint.kind === "feet" ? unitsFor.mode === "m" || unitsAsked : unitsFor.mode === "ft");
   const blocked = missingRequired.length > 0 || needsDate || needsNorth || importCount(modal) === 0;
   const importPrimary = { label: tr("Import {rowCount} rows", { rowCount: importCount(modal) }), onClick: onCommit, disabled: blocked || unitsAsked /* #5400, #5771 */, attrs: { "data-autofocus": "" } /* TASKS.csv #3533 — Enter accepts the guesses */ };
-  if (degrees === "ask") importPrimary.disabled = true; // TASKS.csv #5593 — never imported as metres unasked
+  if (degreesText(degrees)) importPrimary.disabled = true; // TASKS.csv #5593 — never imported as metres unasked
   const zeroRows = importCount(modal) === 0 ? tr("The row filter keeps no row: tick at least one value under Rows.") : ""; // TASKS.csv #2431 — the row filter keeps none
   // TASKS.csv #5653 — the first thing Import waits for, said beside it on either step; clicking it goes to the control (data-need)
   const first = missingRequired[0];
   const need = zeroRows ? { text: zeroRows, step: 0, on: "rows" }
     : first ? { text: first.key === "oneOf" ? tr("Choose From + To, or Depth") : tr("Choose the {field} column", { field: tr(first.label) }), step: 0, on: first.key === "oneOf" ? schema.oneOf[0][0] : first.key }
-    : degrees === "ask" ? { text: degreesAsked(), step: 0, on: "degrees" }
+    : degreesText(degrees) ? { text: degreesAsked(), step: 0, on: "degrees" }
     : needsNorth ? { text: tr("Choose how azimuths were measured"), step: 0, on: "north" }
     : needsDate ? { text: tr("Type the survey date"), step: 0, on: "date" }
     : unitsAsked ? { text: tr("Choose metres or feet"), step: 0, on: "units" } : null;
@@ -263,7 +263,7 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
     </>
   ); };
   const flow = [
-    { key: "columns", label: tr("Columns"), missing: !!first || degrees === "ask", primary: importPrimary, ...why, render: () => (
+    { key: "columns", label: tr("Columns"), missing: !!first || !!degreesText(degrees), primary: importPrimary, ...why, render: () => (
       <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 10 }}>
         <div style={{ display: "flex", gap: 14, alignItems: "flex-start", flexWrap: "wrap" }}>
           <Field label={tr("What kind of data is this?")}>
@@ -507,7 +507,7 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
           )}
               {needsNorth && <div role="alert" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-danger-icon)" }}>{tr("Not in the file: choose one.")}</div>}{/* #4153 */}
                 {unitsUp && unitRows}
-          {degrees && <div data-need="degrees" style={{ flexBasis: "100%" }}><DegreesLine state={degrees} epsg={modal.sourceEpsg} onDegrees={() => onChange({ ...modal, sourceEpsg: "4326" })} onMetres={() => onChange({ ...modal, degreesAreMetres: true })} /></div>}{/* #5593 */}
+          {degrees && <div data-need="degrees" style={{ flexBasis: "100%" }}><DegreesLine state={degrees} epsg={modal.sourceEpsg} onDegrees={() => onChange({ ...modal, sourceEpsg: "4326" })} onMetres={() => onChange({ ...modal, degreesAreMetres: true, ...(degrees === "untied" ? { sourceEpsg: "" } : {}) /* #5994 */ })} /></div>}{/* #5593 */}
                 <CollarElevationChoice modal={modal} onChange={onChange} />{/* #3955 */}
                 {dipWhy && <div role="note" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", lineHeight: 1.4 }}>{tr("Choose Negative = down for underground up-holes: every dip here is positive and steep ({n} row(s)), so it is read as Positive = down.", { n: modal.dipGuess.n.toLocaleString() })}</div>}
           {densityDoubt && <div role="alert" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", margin: 0, lineHeight: 1.4 }}>{tr("Divide by 1000 in the file if this is kg/m³: the middle value, {m}, is not a density in t/m³ (usually 1.5 to 6), and tonnes use this layer.", { m: String(+densityDoubt.median.toPrecision(4)) })}</div> /* #3529 */}

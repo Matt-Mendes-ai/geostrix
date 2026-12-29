@@ -42,7 +42,7 @@ import { savedTerrainSource, TERRAIN_SOURCE_KEY } from "../lib/terrainSource.js"
 import { toLonLat, reprojectXY, crsName, pointTransform, getProj4Def, isMetricProjectedEpsg } from "../lib/reproject.js";
 import { geosoftHeaderEpsg } from "../lib/stationDegrees.js"; // TASKS.csv #2832
 import { degreesState } from "../lib/degreeCoords.js"; // TASKS.csv #5611
-import { degreesAsked } from "../components/DegreesLine.jsx";
+import { degreesText } from "../components/DegreesLine.jsx";
 import { parsePLYBoundary, parseXYZ, guessXyzChannels, onlyValueLeft /* #3208 */ } from "../lib/geosoft.js";
 import { gridPairs, stationPlacer, nearestStationZ } from "../lib/gridFromStations.js"; // TASKS.csv #1326
 import { parseStationFile } from "../lib/dcipStations.js";
@@ -480,7 +480,8 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
           return;
         }
         // TASKS.csv #5611 — x / y that could be degrees or a small local grid: asked in the column picker, as the other imports ask (#5593)
-        if (degreesState({ project, rows: res.data, mapping: cols, sourceEpsg: geophysSourceEpsg, metres: cols.geographic || isMineSource(geophysSourceEpsg) || !!geosoftHeaderEpsg(head) }) === "ask") { openPicker(degreesAsked()); return; }
+        const degrees = degreesState({ project, rows: res.data, mapping: cols, sourceEpsg: geophysSourceEpsg || (cols.geographic ? 4326 : "") || geosoftHeaderEpsg(head) });
+        if (degreesText(degrees)) { openPicker(degreesText(degrees)); if (degrees === "untied") setError(null); /* #5994 — the picker says it, and there is no "then Import" */ return; }
         const parsed = rowsToGeophysPoints(res.data, cols);
         const bad = parsed.filter((r) => !Number.isFinite(r.x) || !Number.isFinite(r.y) || !Number.isFinite(r.value));
         let good = parsed.filter((r) => Number.isFinite(r.x) && Number.isFinite(r.y) && Number.isFinite(r.value)).map((r) => ({ ...r, _src: file.name }));
@@ -1645,6 +1646,8 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
   const confirmBatchXYZ = async () => {
     const { xCol, yCol, zCol, valueCol, batch } = xyzPending;
     if (!xCol || !yCol || !valueCol) { setXyzError({ info: false, text: tr("Pick an X, Y, and Value column before importing.") }); return; }
+    const degrees = pickerDegreesState(), unread = degreesText(degrees);
+    if (unread) { setXyzError({ info: false, text: unread }); return; } // #5994 — several files at once: asked in the same picker, and the answer was not used
     const { files, gpsFiles, keepEvery } = batch;
     const merged = files.length > 5; // each file its own survey and colour scale when few; a day's walking files are one survey
     const surveyName = merged ? batchSurveyName(files.map((f) => f.name)) : null;
@@ -1698,7 +1701,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         mapped = everyNth(mapped, keepEvery);
         const gpsName = pairGpsFile(f.name, gpsFiles.map((g) => g.name));
         let mineSrc = isMineSource(geophysSourceEpsg); // #2684
-        let srcEpsg = mineSrc ? null : geophysSourceEpsg || gemHeaderEpsg(text) || null;
+        let srcEpsg = mineSrc ? null : geophysSourceEpsg || gemHeaderEpsg(text) || (degrees === "set" ? 4326 : null);
         if (gpsName) {
           if (!placers.has(gpsName)) { const sf = parseStationFile(await gpsFiles.find((g) => g.name === gpsName).text(), gpsName), pairs = gridPairs(sf.lines); placers.set(gpsName, { placer: stationPlacer(pairs), pairs, epsg: sf.epsg }); }
           const pl = placers.get(gpsName);
@@ -1760,9 +1763,13 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     }
   };
   // TASKS.csv #5611 — the picked columns' degree question: "ask", "set" (answered WGS 84, or longitude / latitude columns) or null
-  const pickerDegreesState = () => degreesState({ project, rows: xyzPending.rows, mapping: { x: xyzPending.xCol, y: xyzPending.yCol },
-    sourceEpsg: geophysSourceEpsg || (xyzPending.degrees === "wgs84" || (/lon/i.test(xyzPending.xCol) && /lat/i.test(xyzPending.yCol)) ? "4326" : ""),
-    metres: xyzPending.degrees === "metres" || !!xyzPending.headerEpsg });
+  // #5994 — on a mine grid with no tie a header in degrees waits too ("untied"); X / Y that a GPS file places are line and station, never degrees
+  const pickerDegreesState = () => {
+    const { rows: r, xCol, yCol, degrees, headerEpsg, grid, batch } = xyzPending;
+    const s = degreesState({ project, rows: r, mapping: { x: xCol, y: yCol }, metres: degrees === "metres" || !!grid || !!batch?.gpsFiles.length,
+      sourceEpsg: geophysSourceEpsg || (degrees === "wgs84" || (/lon/i.test(xCol) && /lat/i.test(yCol)) ? "4326" : "") || headerEpsg });
+    return s === "set" && headerEpsg ? null : s; // the header's own line says it
+  };
   const confirmImportXYZ = async (streamedRows = null, streamNote = "", gone = startBatch()) => { // gone: #5487
     if (!xyzPending) return;
     if (xyzPending.batch) { confirmBatchXYZ(); return; } // #1329
@@ -1776,7 +1783,8 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       setXyzError({ info: false, text: tr("Pick an X, Y, and Value column before importing.") });
       return;
     }
-    if (pickerDegreesState() === "ask") { setXyzError({ info: false, text: degreesAsked() }); return; } // #5611
+    const degrees = pickerDegreesState(), unread = degreesText(degrees);
+    if (unread) { setXyzError({ info: false, text: unread }); return; } // #5611
     // TASKS.csv #1583 — the signal-quality floor and the despike, before anything else reads the values
     const cleaned = cleanRows(parsedRows, xyzPending, (r) => Number(r[valueCol]), (r) => (xyzPending.source === "csv" ? (xyzPending.lineCol ? r[xyzPending.lineCol] : null) : r._line ?? null));
     const cleanedRows = cleaned.rows;
@@ -1833,7 +1841,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     const mineSrc = !placed?.epsg && isMineSource(geophysSourceEpsg); // #2684 — 'Local mine grid' as the Source CRS (a GPS file's own CRS wins)
     if (mineSrc) { const m = mineRowsToProject(mapped, project); mapped = m.rows; reprojectNote += m.note; }
     // TASKS.csv #2832 — nothing stated and X / Y that can only be degrees in a projected project: read as WGS 84 longitude / latitude, and said
-    const pickerDegrees = !placed?.epsg && !mineSrc && !geophysSourceEpsg && pickerDegreesState() === "set"; // #5611 — answered "WGS 84", or longitude / latitude columns
+    const pickerDegrees = !placed?.epsg && !mineSrc && !geophysSourceEpsg && degrees === "set"; // #5611 — answered "WGS 84", or longitude / latitude columns
     if (pickerDegrees) reprojectNote += " " + tr("Read as WGS 84 longitude / latitude (every X within ±180, every Y within ±90). Set the Source CRS if they use another datum.");
     const statedEpsg = placed?.epsg || (mineSrc ? null : geophysSourceEpsg) || (mineSrc ? null : xyzPending.headerEpsg) || (pickerDegrees ? 4326 : null) || null; // headerEpsg: #1329 — a GEM file says, a Source CRS set by hand still wins; degrees: #2832
     // TASKS.csv #2833 — the stations' place for a CRS in degrees (the metric CRS there is offered, never the degrees themselves), and nothing asked

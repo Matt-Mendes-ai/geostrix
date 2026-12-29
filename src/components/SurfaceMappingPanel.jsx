@@ -6,7 +6,7 @@
 // to the store directly, the same way AddWebLayerModal does.
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import SourceCrsField from "../components/SourceCrsField.jsx"; // TASKS.csv #488
-import DegreesLine, { degreesAsked } from "./DegreesLine.jsx"; // TASKS.csv #5593
+import DegreesLine, { degreesText } from "./DegreesLine.jsx"; // TASKS.csv #5593
 import { degreesState } from "../lib/degreeCoords.js";
 import { lonLatColumns } from "../lib/lonLat.js";
 import AzimuthRefPicker from "./AzimuthRefPicker.jsx"; // TASKS.csv #547
@@ -555,7 +555,7 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
   const structEpsg = String(pendingStruct?.sourceEpsg ?? "") === String(project?.epsg) ? "" : pendingStruct?.sourceEpsg;
   const degrees = pendingStruct && !pendingStruct.typed ? degreesState({ project, rows: pendingStruct.rows, mapping: pendingStruct.cols, sourceEpsg: structEpsg, metres: pendingStruct.degreesAreMetres }) : null;
   const commitStructs = async () => {
-    if (degrees === "ask") return setStructMsg({ ok: false, text: degreesAsked() }); // TASKS.csv #5593 — never metres unasked
+    if (degreesText(degrees)) return setStructMsg({ ok: false, text: degreesText(degrees) }); // TASKS.csv #5593 — never metres unasked
     const p = pendingStruct;
     if (!p) return;
     const north = p.north || { ref: "grid", date: "" }; // #547
@@ -954,7 +954,7 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
             defaultText={project?.crsSet === false ? tr("The project CRS — not chosen yet") /* #2262 */ : tr("Same as project — {v}", { v: crsName(project?.epsg) || tr("EPSG:{v}", { v: project?.epsg ?? "?" }) })}
             title={tr("The CRS of this file's easting/northing. It is reprojected into the project CRS on import.")}
           />
-          <DegreesLine state={degrees} epsg={pendingStruct.sourceEpsg} onDegrees={() => setPendingStruct((p) => ({ ...p, sourceEpsg: "4326" }))} onMetres={() => setPendingStruct((p) => ({ ...p, degreesAreMetres: true }))} />{/* #5593 */}
+          <DegreesLine state={degrees} epsg={pendingStruct.sourceEpsg} onDegrees={() => setPendingStruct((p) => ({ ...p, sourceEpsg: "4326" }))} onMetres={() => setPendingStruct((p) => ({ ...p, degreesAreMetres: true, ...(degrees === "untied" ? { sourceEpsg: "" } : {}) /* #5994 */ }))} />{/* #5593 */}
           <AzimuthRefPicker value={pendingStruct.north} onChange={(n) => setPendingStruct((p) => ({ ...p, north: n }))} rowClass="tl-row" boxClass="tl-in" selectStyle={pick} />
           {unknownCodes.length > 0 && ( /* TASKS.csv #2266 — a class for each type code no rule knows, in place of 'rename them in the file' */
             <div style={{ display: "flex", flexDirection: "column", gap: 7 }}>
@@ -971,7 +971,7 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
             </div>
           )}
         </div>
-          <button type="button" className="gs-btn gs-btn--primary gs-btn--block" /* gs-primary-alt: in place of the two others */ style={gold} onClick={commitStructs}>{tr("Import")}</button>
+          <button type="button" className="gs-btn gs-btn--primary gs-btn--block" /* gs-primary-alt: in place of the two others */ style={gold} disabled={degrees === "untied" /* #5994 */} onClick={commitStructs}>{tr("Import")}</button>
           <button type="button" className="gs-btn gs-btn--block" style={gold} onClick={() => { setPendingStruct(null); setStructMsg(null); /* #1722 — the column check's message goes with it */ }}>{tr("Cancel")}</button>
         </>) : (<>
           {surfaceStructures.map(structCard)}
