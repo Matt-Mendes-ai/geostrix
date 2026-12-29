@@ -11,6 +11,7 @@ import { median } from "./arrayStats.js"; // TASKS.csv #2447
 import { siteSpacingM, reachM } from "./siteYardstick.js"; // TASKS.csv #4293 // TASKS.csv #2949
 import { drilledCollars } from "./collarStatus.js"; // TASKS.csv #2949
 import { isTable, countWhere, firstWhere } from "./layerColumns.js"; // TASKS.csv #3140
+import { membership } from "./fuzzyMembership.js"; // TASKS.csv #6007
 
 export const DRILL_REACH_M = 250;
 const GRADE_BIN_M = 25;
@@ -554,7 +555,9 @@ export function zoneParts(rows, code, traces, stepM = 5, level = null, { field =
 // numeric log) that make the cell's value (within the card's reach: pointEvidence's inverse-distance points) and lie inside the level; else
 // the level's middle when one is set; else null (typed in Planned holes). The cell's own column was tried first (half a cell, then one 25 m
 // grade bin): the top cells of a plateau sat 50 m and more from any point (found live, WA gold).
-// cards: [{ pts: [{ x, y, z, value }], reach }] (or plain point arrays) in card order -> { z, from: "point" | "level", within } | null
+// cards: [{ pts: [{ x, y, z, value }], reach, shape, low, high, floor, log }] (or plain point arrays) in card order -> { z, from: "point" | "level", within } | null
+// TASKS.csv #6007 — the best point is the one the card favours most (its own membership: shape, ends, log, floor), not the highest value: a card favourable when low sent the
+// target to its worst sample. Equal memberships: the value further in the card's direction, then the nearer point, then the higher one, so the points' order decides nothing
 // columns (#3822): [{ z, value, how, name }] from voxelColumnRL, one per block-model card in card order — the RL of the block the card read in the cell's column, used when no
 // hole-grade card reaches the cell (a model is the only evidence with a depth where there are no holes) and before the Level's middle
 export function targetElevation(cell, cardPoints, grid, level = null, bin = GRADE_BIN_M, columns = null) {
@@ -565,15 +568,21 @@ export function targetElevation(cell, cardPoints, grid, level = null, bin = GRAD
   const near = 2 * r0;
   for (const card of cardPoints || []) {
     const pts = Array.isArray(card) ? card : card?.pts, r = Array.isArray(card) ? r0 : Math.max(r0, card?.reach || 0);
-    let best = null, bestD = 0, sw = 0, sz = 0, n = 0;
+    const under = [];
+    let sw = 0, sz = 0, n = 0;
     for (const p of pts || []) {
       if (!Number.isFinite(p.z) || !inLevel(p.z, level)) continue;
       const d = Math.hypot(p.x - cell.x, p.y - cell.y);
       if (d > r) continue;
-      if (d <= near && (!best || p.value > best.value)) { best = p; bestD = d; }
+      if (d <= near && Number.isFinite(p.value)) under.push({ p, d });
       const w = 1 / Math.max(1, d) ** 2; sw += w; sz += w * p.z; n++;
     }
-    if (best) return { z: best.z, from: "point", within: Math.min(near, r), dist: bestD };
+    if (under.length) {
+      const m = membership(under.map((u) => u.p.value), card), way = (card.shape === "decreasing") !== (card.low > card.high) ? -1 : 1; // ends typed the other way round reverse the ramp
+      under.forEach((u, i) => { u.m = m[i]; });
+      const best = under.reduce((a, b) => ((b.m - a.m || way * (b.p.value - a.p.value) || a.d - b.d || b.p.z - a.p.z) > 0 ? b : a));
+      return { z: best.p.z, from: "point", within: Math.min(near, r), dist: best.d };
+    }
     if (n) return { z: sz / sw, from: "mean", within: r, n };
   }
   if (columns?.length && grid) {

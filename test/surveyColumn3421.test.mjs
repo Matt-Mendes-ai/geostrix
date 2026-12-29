@@ -24,6 +24,6 @@ test("wiring: the cloud card's choice without a Level; the tooltip's Level words
   assert.match(p, /a\.cloud && !levelSet\(level\) && pick\(tr\("Readings"\), <select value=\{l\.field === "column" && l\.value \? l\.value : "mixed"\}/);
   assert.match(p, /z\?\.from === "point" \? \(levelSet\(level\) \? tr\(/);
   assert.match(p, /\(\{d\} m away in plan\)/);
-  const keys = ["RL {z} m: the highest value of the first grade / numeric card within {r} m ({d} m away in plan)", "RL {z} m: no grade / numeric point under this cell, so the distance-weighted mean elevation of {n} points within {r} m", "How the readings of a map cell are reduced", "every reading, every depth (mixed)", "the highest in each map cell", "the mean in each map cell"];
+  const keys = ["RL {z} m: the most favourable value of the first grade / numeric card within {r} m ({d} m away in plan)", "RL {z} m: no grade / numeric point under this cell, so the distance-weighted mean elevation of {n} points within {r} m", "How the readings of a map cell are reduced", "every reading, every depth (mixed)", "the highest in each map cell", "the mean in each map cell"];
   for (const l of ["es", "pt", "fr", "ar"]) { const d = JSON.parse(readFileSync(new URL(`../src/locales/${l}.json`, import.meta.url), "utf8")); for (const k of keys) assert.ok(d[k], `${l}: ${k}`); }
 });
