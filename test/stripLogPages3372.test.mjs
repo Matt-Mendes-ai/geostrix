@@ -45,7 +45,7 @@ test("split at 1 : 1,000 on A4 portrait: every depth once, headers and axis capt
   // the band (title, caption, key) only on page 1; the track headers on the others; axis captions under every page
   assert.equal(r.pages[0].parts[0][0], 0);
   for (const p of r.pages.slice(1)) assert.deepEqual(p.parts[0], [120, 120 + HEAD_PX]); // HEAD_PX: #3856 — above the first depth label
-  for (const p of r.pages.slice(0, -1)) assert.deepEqual(p.parts.at(-1), [el.naturalH - PAD_BOTTOM, el.naturalH]);
+  for (const p of r.pages.slice(0, -1)) assert.deepEqual(p.parts.at(-1), [el.naturalH - PAD_BOTTOM + 4 /* #5705: under the last depth label */, el.naturalH]);
   // cuts at round depths, just under a tick's label
   for (let i = 0; i < r.pages.length - 1; i++) {
     const p = r.pages[i];

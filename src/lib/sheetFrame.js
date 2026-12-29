@@ -17,13 +17,14 @@ const LOOK_W = 190; // a section strip's middle column: the bar and the two line
 const stripColumn = (width) => Math.floor((width - 4 * PAD) / 3); // a strip holds three columns: words, bar and arrow, key
 const nameDrop = (project, width) => (project && nameWidth(project, 18) <= width ? 28 : 50 /* two title lines */); // the figure's name under the title
 
-// -> { page, drawing: { x, y, w, h }, box: { x, y, w, h }, strip }. credit and project: the words a strip must hold
-export function sheetFrameRects(format, { credit = "", project = null } = {}) {
+// -> { page, drawing: { x, y, w, h }, box: { x, y, w, h }, strip }. credit and project: the words a strip must hold; minStrip: a sheet whose strip is
+// taller than the plan map's
+export function sheetFrameRects(format, { credit = "", project = null, minStrip = FRAME_STRIP } = {}) {
   const page = pagePx(format), strip = page.h > page.w;
   const inner = { x: FRAME_M, y: FRAME_M, w: page.w - 2 * FRAME_M, h: page.h - 2 * FRAME_M };
   // #5802: a long credit ran up out of its column into the figure's name and the title: the strip is then taller, and the drawing that much
   // shorter. 100: the page pieces between the title and the credit. fixedStrip: the layout of v0.2.44, which a sheet saved by it still has
-  const column = stripColumn(inner.w), tall = strip && credit && !format?.fixedStrip ? Math.max(FRAME_STRIP, nameDrop(project, column) + creditLines(credit, column) * LINE + 100) : FRAME_STRIP;
+  const column = stripColumn(inner.w), tall = strip && credit && !format?.fixedStrip ? Math.max(minStrip, nameDrop(project, column) + creditLines(credit, column) * LINE + 100) : minStrip;
   const drawing = strip ? { ...inner, h: inner.h - FRAME_GAP - tall } : { ...inner, w: inner.w - FRAME_GAP - FRAME_SIDE };
   const box = strip ? { x: inner.x, y: drawing.y + drawing.h + FRAME_GAP, w: inner.w, h: tall } : { x: drawing.x + drawing.w + FRAME_GAP, y: inner.y, w: FRAME_SIDE, h: inner.h };
   return { page, drawing, box, strip };
@@ -36,8 +37,8 @@ export const sheetDate = (d) => `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getF
 // The box's items. figure: the sheet's name ("Drill plan {scale}"); project: its title, one line or two; key: the legend's rows; keyHeight: their
 // height unwrapped; north, scale: whether the drawing has them; more: further notes of moreLines lines (over the coordinate system in a column, under
 // the look in a strip). The words of an item never depend on the paper: a paper change only moves it. -> [element]
-export function sheetBoxElements({ format, credit = "", stamp = 0, figure, project = null, key = null, keyHeight = 0, notes = false, north = true, scale = true, logo = null, look = null, lookLines = 2, more = null, moreLines = 0 }) {
-  const { box, strip } = sheetFrameRects(format, { credit, project });
+export function sheetBoxElements({ format, credit = "", stamp = 0, figure, project = null, key = null, keyHeight = 0, notes = false, north = true, scale = true, logo = null, look = null, lookLines = 2, more = null, moreLines = 0, minStrip }) {
+  const { box, strip } = sheetFrameRects(format, { credit, project, minStrip });
   const column = strip ? stripColumn(box.w) : box.w - 2 * PAD;
   const x = box.x + PAD, text = (id, y, words, fontSize, more = {}) => ({ id, type: "text", x, y: Math.round(y), w: column, fontSize, text: words, ...more });
   const creditH = creditLines(credit, column) * LINE, creditY = box.y + box.h - PAD - creditH, factsY = creditY - 3 * LINE - 4;

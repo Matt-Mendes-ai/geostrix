@@ -159,7 +159,7 @@ export const ACTIONS = {
     const more = d.total - shown.length;
     const dil = Number.isFinite(a.max_internal_dilution) ? a.max_internal_dilution : 2, min = Number.isFinite(a.min_length) ? a.min_length : 0;
     const from = tr("{symbol} ≥ {cutoff} {unit}, dilution ≤ {dil} m, min {min} m", { symbol: d.element, cutoff: d.cutoff, unit, dil, min });
-    const note = [tr("QC samples (standards, blanks, duplicates) are excluded."), tr("Grades are uncut: no top cut has been applied."), tr("Lengths are downhole, not true widths."), tr("Screening tool: verify any intercept against the raw assay certificates before reporting it.")].join(" ");
+    const note = [tr("QC samples (standards, blanks, duplicates) are excluded."), tr("Grades are uncut: no top cut has been applied."), tr("Downhole lengths, not true widths."), tr("Screening tool: verify against assay certificates before reporting.")].join(" ");
     const stamp = Date.now();
     const table = { id: `table_${stamp}`, type: "table", source: "static", align: columns.map((_, j) => (j === 0 ? "left" : "right")), x: plan.x, y: plan.y, w, fontPt: 7, frameWidth: 1,
       title: tr("Best intercepts: {from}", { from }), from, note, columns, rows: more > 0 ? [...body, [tr("… and {n} more intercept(s), not shown on this sheet", { n: more }), ...columns.slice(1).map(() => "")]] : body };

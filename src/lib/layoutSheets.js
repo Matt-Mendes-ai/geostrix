@@ -19,6 +19,7 @@ import { sectionAzimuth, compassName } from "./sectionReport.js";
 import { mapUnitMetres } from "./metreUnits.js";
 import { M_PER_PAGE_PX } from "./captureScale.js"; // TASKS.csv #4612
 import { sheetFrameRects, sheetBoxElements, FRAME_SIDE_TEXT } from "./sheetFrame.js"; // TASKS.csv #5705
+import { framedLog, framedLogPage, framedIntercepts, framedInterceptPage } from "./layoutFramedSheets.js"; // #5705
 import { isTailRow } from "./collarTable.js"; // 'Continued on the next page' / '… and n more' (moved there by #4302)
 
 export const SHEET_KINDS = ["plan", "section", "log", "intercepts"];
@@ -33,16 +34,19 @@ const M = 40, TOP = 90, GAP = 16; // the page margin, the frame's top (under the
 const DIGITS = /\d+/;
 const tailCount = (rows) => { const last = rows?.[rows.length - 1]; return isTailRow(last) ? Number(DIGITS.exec(last[0])?.[0]) || 0 : 0; };
 
+// #5705 — the second and later pages of one sheet: its first page is the source
+const laterPage = (el, first) => { const at = (e) => e?.sheetRows || (e?.framed === 2 ? e.slice : null), a = at(el), b = at(first); return !!(a?.batch && a.batch === b?.batch && (a.first || a.page) > 1); };
 // the newest picture or table of each kind on any page (the last page, then the last element): what Cross-section, Hole log and Intercepts table lay out
 // TASKS.csv #4268 (Kendal review) — a continued table or a split log is one send in several pieces: the walk kept the LAST piece (the 26 weakest of
 // 98 intercepts, the log's 400-605 m). Now a split log is laid out from its first page (at its depth scale; `logEnd`: the deepest page's end, for the
 // sheet's note), and a Best intercepts table from its first piece (the best rows and the caveat note); `interceptsMore` counts the rows its
 // continuation pages hold.
+// #5705 — interceptsRest: those rows themselves, for the sheet that prints them all.
 export function sheetSources(pages) {
-  const out = { section: null, log: null, logEnd: null, intercepts: null, interceptsMore: 0 };
-  const firstSlice = new Map(), logEnd = new Map(), tables = new Map(), contRows = new Map(), copies = {};
+  const out = { section: null, log: null, logEnd: null, intercepts: null, interceptsMore: 0, interceptsRest: [] };
+  const firstSlice = new Map(), logEnd = new Map(), tables = new Map(), contRows = new Map(), rest = new Map(), copies = {}; let copyRest = [];
   for (const pg of pages || []) for (const el of pg?.elements || []) {
-    if (el?.sheetCopy) { const k = isSectionImage(el) ? "section" : isDepthImage(el) ? "log" : el.type === "table" ? "intercepts" : null; if (k) copies[k] = el; continue; } // a sheet's own copy: the source only when no original is left (#4268)
+    if (el?.sheetCopy) { const k = isSectionImage(el) ? "section" : isDepthImage(el) ? "log" : el.type === "table" ? "intercepts" : null; if (k && !laterPage(el, copies[k])) { copies[k] = el; if (k === "intercepts") copyRest = []; } else if (k === "intercepts") copyRest.push(...(el.allRows || el.rows || [])); continue; } // a sheet's own copy: the source only when no original is left (#4268)
     if (isSectionImage(el) && !el.planMap) out.section = el;
     else if (isDepthImage(el)) {
       const key = el.slice?.batch;
@@ -53,11 +57,12 @@ export function sheetSources(pages) {
     } else if (el?.type === "table" && el.source === "static" && !el.report /* #6001: the project report's tables are no intercepts */) {
       tables.set(el.id, el);
       const base = el.continues || (/^(.+)_\d+$/.exec(String(el.id)) || [])[1]; // a continuation: its first table's id (`continues`, or the id before '_k')
-      if (base && tables.has(base) && base !== el.id) { contRows.set(base, (contRows.get(base) || 0) + (el.rows || []).filter((r) => !isTailRow(r)).length + tailCount(el.rows)); continue; }
+      if (base && tables.has(base) && base !== el.id) { contRows.set(base, (contRows.get(base) || 0) + (el.rows || []).filter((r) => !isTailRow(r)).length + tailCount(el.rows)); rest.set(base, [...(rest.get(base) || []).filter((r) => !isTailRow(r)), ...(el.rows || [])]); continue; }
       out.intercepts = el;
     }
   }
-  if (out.intercepts) out.interceptsMore = contRows.get(out.intercepts.id) || 0;
+  if (out.intercepts) { out.interceptsMore = contRows.get(out.intercepts.id) || 0; out.interceptsRest = rest.get(out.intercepts.id) || []; }
+  if (!out.intercepts) out.interceptsRest = copyRest;
   for (const k of ["section", "log", "intercepts"]) if (!out[k] && copies[k]) out[k] = copies[k];
   return out;
 }
@@ -245,8 +250,9 @@ export function sectionFigure(source, w, h, presets, opts = source.figureOpts) {
 // line under it saying what the sheet leaves out ('0-175 m of 604.7 m: the rest on the strip log's split pages'). `end`: the log's last depth.
 export const LOG_NOTE_PX = 24;
 const mFmt = (d) => String(Number(Number(d).toFixed(1)));
-export function logSheet({ format = null, credit = "", source, stamp = 0, end = null }) {
+export function logSheet({ format = null, credit = "", source, stamp = 0, end = null, framed = 0, ...frame2 /* logo, projectName, holes, crop (#5705) */ }) {
   if (!isDepthImage(source)) return null;
+  if (framed === 2) return framedLog({ format, credit, source, stamp, ...frame2 }); // -> { pages } #5705
   const title = `{project}: ${String(source.label || "hole log").replace(/,\s*-?[\d.]+--?[\d.]+ m\s*$/, "")}`, items = source.legendItems || [], legendW = items.length ? legendBoxSize(items).w : 0, frame = frameOf(format, legendW, credit, title);
   const aspect = source.aspect || (source.naturalW && source.naturalH ? source.naturalW / source.naturalH : 0.3);
   let key = legendEl(items, frame, stamp);
@@ -278,6 +284,14 @@ export function sheetLayout(sheet, { format, credit = "", elements = [], collars
     return plan ? planSheet({ format, credit, collars, traces, legendItems: by(`legend_${stamp}`)?.items || [], presets, stamp, onlyChecked: !!plan.onlyChecked, framed: sheet.frame, logo, projectName })?.elements || null : null;
   }
   if (sheet?.kind === "section") { const src = by(`image_${stamp}`); return src ? sectionSheet({ format, credit, source: src, presets, stamp, framed: sheet.frame, logo, projectName })?.elements || null : null; }
+  if (sheet?.kind === "log" && sheet.frame === 2) { // #5705: the page's own picture, words and key, in the new paper's frame
+    const pic = by(`image_${stamp}`), key = by(`legend_${stamp}`);
+    return pic ? framedLogPage({ format, credit, stamp, logo, projectName, pic, figure: by(`sheetname_${stamp}`)?.text || "", facts: by(`sheetlog_${stamp}`)?.text || "", key: key?.items || [] }).elements : null;
+  }
+  if (sheet?.kind === "intercepts" && sheet.frame === 2) {
+    const table = by(`table_${stamp}`), at = table?.sheetRows;
+    return at ? framedInterceptPage({ format, credit, stamp, logo, projectName, holes: collars, figure: by(`sheetname_${stamp}`)?.text || "", table, rows: table.allRows || table.rows, ...at, shrink: true }).elements : null;
+  }
   if (sheet?.kind === "log") { const src = by(`image_${stamp}`); return src ? logSheet({ format, credit, source: src, stamp, end: sheet.end ?? null })?.elements || null : null; }
   if (sheet?.kind === "intercepts") { const src = by(`table_${stamp}`); return src ? interceptsSheet({ format, credit, source: src, stamp })?.elements || null : null; }
   return null;
@@ -313,8 +327,11 @@ export function refitSheet(elements, sheet, oldFormat, newFormat, ctx = {}) {
     const again = el.figure && n.figure ? sectionFigure(el, n.w, n.h, ctx.presets, { ...el.figureOpts, ...offsetsFor(el, n.w, n.h) }) : null;
     if (again) { if (Math.abs(el.figW - n.w) < 0.5 && Math.abs(el.figH - n.h) < 0.5 && Math.abs(el.x - n.x) < 0.5 && Math.abs(el.y - n.y) < 0.5) return el; refitted++; return { ...again, x: n.x, y: n.y }; }
     if (el.type === "drillplan" && n.scale != null && (sameFit(el, w) || (fixedBy.has(el.id) && sameFit(el, fixedBy.get(el.id))))) { geo.scale = n.scale; geo.centre = n.centre; } // a scale the user chose stays: only the frame moves
+    if (el.type === "table" && n.sheetRows && el.note === w.note && el.rows.length === w.rows.length) { geo.rows = n.rows; geo.allRows = n.allRows; geo.note = n.note; if (el.fontPt === w.fontPt) geo.fontPt = n.fontPt; } // #5705: the rows the new paper holds, and the note that counts them
+    if (/^sheetmap_/.test(el.id) && el.src === w.src) { geo.src = n.src; geo.aspect = n.aspect; }
+    if (el.framed === 2 && el.depthHeightAtCaptureM > 0) geo.aspect = n.aspect;
     if (el.type === "legend" && el.legendCols === w.legendCols && n.legendCols !== w.legendCols) geo.legendCols = n.legendCols; // #5705: the new paper's columns, unless the user chose
-    if (BOX_KEYS.every((k) => geo[k] == null || Math.abs((Number(el[k]) || 0) - Number(geo[k])) < 0.5) && (geo.scale == null || sameFit(el, geo)) && !("legendCols" in geo)) return el; // already there: no change, no new object
+    if (BOX_KEYS.every((k) => geo[k] == null || Math.abs((Number(el[k]) || 0) - Number(geo[k])) < 0.5) && (geo.scale == null || sameFit(el, geo)) && !("legendCols" in geo) && (geo.rows == null || (geo.note === el.note && (geo.fontPt == null || geo.fontPt === el.fontPt))) && (geo.src == null || geo.src === el.src)) return el; // already there: no change, no new object
     refitted++;
     return { ...el, ...geo };
   });
@@ -334,8 +351,11 @@ export function tableRoomRows(table, h, w = Number(table?.w) || 520) {
 // Intercepts table: the newest Best intercepts table at the top of the page, as wide as it was; no map, so no north arrow or scale bar. -> { elements } | null
 // #4268 — a short title (the table's own heading carries the cut-off); a first piece whose last row said 'Continued on the next page' says instead
 // how many rows the sheet leaves out (`more`, worded by `moreText(n)`: the page module's language), as a table that did not fit does
-export function interceptsSheet({ format = null, credit = "", source, stamp = 0, more = 0, moreText = (n) => `… and ${n} more intercept(s), not shown on this sheet` }) {
-  if (source?.type !== "table" || source.source !== "static") return null;
+export function interceptsSheet({ framed = 0, ...o }) {
+  if (o.source?.type !== "table" || o.source.source !== "static") return null;
+  return framed === 2 ? framedIntercepts(o) /* -> { pages } #5705 */ : plainIntercepts(o);
+}
+function plainIntercepts({ format = null, credit = "", source, stamp = 0, more = 0, moreText = (n) => `… and ${n} more intercept(s), not shown on this sheet` }) {
   const title = "{project}: best intercepts", frame = frameOf(format, 0, credit, title);
   let rows = source.rows;
   const own = tailCount(rows), left = more || own; // #5818: a table sent whole says itself how many it left out; one continued on other pages does not

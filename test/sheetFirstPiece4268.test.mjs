@@ -73,7 +73,7 @@ test("#4268 a title wide enough for the page, and a title that wraps pushes the 
   assert.ok(map.y >= 90 && t[1].y >= 90);
 });
 
-test("#4268 wiring: continuation tables name their first table; the page module passes the left-out count", () => {
+test("#4268 wiring: continuation tables name their first table; the page module passes their rows (#5705)", () => {
   assert.match(readFileSync(new URL("../src/components/BestIntercepts.jsx", import.meta.url), "utf8"), /id: `table_\$\{stamp\}_\$\{k \+ 1\}`, continues: table\.id/);
-  assert.match(readFileSync(new URL("../src/modules/LayoutModule.jsx", import.meta.url), "utf8"), /more: sheetSrc\.interceptsMore \/\* #4268 \*\/, moreText: \(n\) => tr\("… and \{n\} more intercept\(s\), not shown on this sheet", \{ n \}\)/);
+  assert.match(readFileSync(new URL("../src/modules/LayoutModule.jsx", import.meta.url), "utf8"), /rest: sheetSrc\.interceptsRest, stamp, framed: 2/);
 });

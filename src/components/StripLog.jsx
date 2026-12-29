@@ -44,7 +44,7 @@ import { distinctBoundFormat } from "../lib/legendScale.js"; // TASKS.csv #5646
 import { exportSvgMarkup } from "../lib/svgExport.js"; // TASKS.csv #1089 — font, size, no UI chrome
 import { embedFigureFont } from "../lib/svgFontEmbed.js"; // TASKS.csv #2610 — the subset Exo 2 inside the figure
 import { localDate } from "../lib/localDate.js";
-import { stripLogFurniture, pngScaleFor } from "../lib/figureFurniture.js"; // TASKS.csv #1048
+import { stripLogFurniture, stripLogFacts /* #5705 */, pngScaleFor } from "../lib/figureFurniture.js"; // TASKS.csv #1048
 import { stripLogTextPt } from "../lib/atlas.js"; // TASKS.csv #1480 — the size its labels print at
 import { gradeUnitLabel } from "../lib/geochemColumns.js"; // TASKS.csv #3586 — g/t for Au / Ag / Pt / Pd stored in ppm
 import { lazyModal } from "../lib/lazyModal.jsx"; // TASKS.csv #3560 A1
@@ -292,13 +292,18 @@ export default function StripLog({ holeId, assumedSpans = null /* #4174 */, coll
   // TASKS.csv #1048 — hole, collar, attitude, depth, scale and a key of the codes in each colour track, drawn into the file
   const [pngNote, setPngNote] = useState("");
   const [photoOpen, setPhotoOpen] = useState(null), [photoPending, setPhotoPending] = useState(false); // #5296 — the viewer, and photos still loading (the exports wait for them)
-  const furniture = () => stripLogFurniture({ holeId, collar, fromDepth: d0, maxDepth: d1, rlNote /* #3131 */, pxPerMeter, date: localDate() /* the local day, not UTC's (#2703's rule) */,
-    tracks: tracks.filter((t) => t.kind === "fill" || t.kind === "struct" || t.kind === "stack" || t.kind === "spectra" /* #5634 */).map((t) => { // struct: #1400
+  const furniture = () => stripLogFurniture({ holeId, collar, fromDepth: d0, maxDepth: d1, rlNote /* #3131 */, pxPerMeter, date: localDate() /* the local day, not UTC's (#2703's rule) */, tracks: keyTracks() });
+  const keyTracks = () => tracks.filter((t) => t.kind === "fill" || t.kind === "struct" || t.kind === "stack" || t.kind === "spectra" /* #5634 */).map((t) => { // struct: #1400
       const seen = t.codes || [...new Set(t.rows.map((r) => r.value).filter((v) => v != null && v !== ""))];
       const named = (v) => (t.nameFn ? `${v} ${t.nameFn(v) !== v ? `(${t.nameFn(v)})` : ""}`.trim() : String(v));
       const withMeaning = (v) => { const n = named(v), m = meaningOf(t, v, n); return m ? `${n} — ${m}` : n; }; // #2821
-      return { title: t.title || t.label, items: seen.map((v) => ({ label: withMeaning(v), color: t.colorFn(v), ...(t.key === "litho" && patternOf(v) ? { pattern: patternFill(patternOf(v), t.colorFn(v)) } : {}) })) }; // pattern: #1995
-    }) });
+      return { title: t.title || t.label, items: seen.map((v) => ({ label: withMeaning(v), color: t.colorFn(v), ...(t.key === "litho" && patternOf(v) ? { pattern: patternFill(patternOf(v), t.colorFn(v)), code: patternOf(v) } : {}) })) }; // pattern: #1995
+    });
+  // TASKS.csv #5705 — the heading and the keys as words and rows, all of them, for the Hole log sheet, whose box carries them; a title's words after its first ": " say how the track is drawn
+  const forSheet = () => ({ holeId, facts: stripLogFacts({ collar, rlNote }), key: keyTracks().filter((t) => t.items.length).flatMap((t) => {
+    const [name, ...how] = String(t.title).split(": ");
+    return [[name, null, { heading: true }], ...(how.length ? [[capital(how.join(": ")), null, { note: true }]] : []), ...t.items.map((it) => [it.label, it.color, ...(it.code != null ? [{ pattern: it.code }] : [])])];
+  }) });
   // TASKS.csv #1480 (review #1352) — the strip log to Layout, as the section window, level plan and Best intercepts do: the same
   // figure as the SVG export (the chosen assay tracks, the depth axis and its metres, the collar caption and the colour-track
   // key), and its colour tracks as the bound Layout legend. Layout fits it to the sheet; when that would print its 9.5 px labels
@@ -315,7 +320,7 @@ export default function StripLog({ holeId, assumedSpans = null /* #4174 */, coll
     // TASKS.csv #1641 (review #1497, Lawyers) — a depth range is part of the label: two sends of 21AGBDD007 (whole hole, 100-250 m) were both 'Strip log — 21AGBDD007'
     const rangeText = ranged ? `, ${Number(d0.toFixed(1))}-${Number(d1.toFixed(1))} m` : "";
     const addTo = onAddToLayout;
-    embedFigureFont(markup).catch(() => markup).then((m) => addTo({ label: `Strip log — ${holeId}${rangeText}` /* project data stays English */, src: `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(m)))}` /* #2610 — with the subset Exo 2 */, naturalW: fw, naturalH: fh, legendItems, depthHeightAtCaptureM: fh / pxPerMeter /* #1480 — Layout's depth scale */, keyDrawn: legendItems.length > 0 /* #2739 — the image draws its colour key: Layout need not add a second legend */, stripFootPx: H + keyH - sy(d1) /* #4291 — the captions and keys under the last metre: a split page copies them whole */, stripSpec: { holeId, assaySymbol, extraSymbols, logScale, rangeFrom, rangeTo, pxPerMeter, customTracks: customTracks.filter((k) => customChoices.some((c) => c.key === k)), sideBySide } /* #3873 (a) — what Layout reopens it with; custom tracks, side by side: #4282 */, ...(replaceElementId ? { replaceElementId } : {}) }));
+    embedFigureFont(markup).catch(() => markup).then((m) => addTo({ label: `Strip log — ${holeId}${rangeText}` /* project data stays English */, src: `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(m)))}` /* #2610 — with the subset Exo 2 */, naturalW: fw, naturalH: fh, legendItems, depthHeightAtCaptureM: fh / pxPerMeter /* #1480 — Layout's depth scale */, logSheet: forSheet(), keyDrawn: legendItems.length > 0 /* #2739 — the image draws its colour key: Layout need not add a second legend */, stripFootPx: H + keyH - sy(d1) /* #4291 — the captions and keys under the last metre: a split page copies them whole */, stripSpec: { holeId, assaySymbol, extraSymbols, logScale, rangeFrom, rangeTo, pxPerMeter, customTracks: customTracks.filter((k) => customChoices.some((c) => c.key === k)), sideBySide } /* #3873 (a) — what Layout reopens it with; custom tracks, side by side: #4282 */, ...(replaceElementId ? { replaceElementId } : {}) }));
     const ptAt = (h) => stripLogTextPt(h, Math.min(700 * (h / fw), 794 - 160)); // Layout: 700 px wide, at most the sheet height less margins (A4 landscape)
     const pt = ptAt(fh), pt1 = ptAt(fh - (d1 - d0) * (pxPerMeter - 1)); // the same log drawn at 1 px/m
     const wide = 700 * (fh / fw) <= 794 - 160; // Layout's 700 px width, not the sheet height, sets its size: many tracks

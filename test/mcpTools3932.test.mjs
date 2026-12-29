@@ -107,7 +107,7 @@ test("#3932 add_best_intercepts: the read tool's intercepts (by hand) as a table
   assert.deepEqual(t.columns, ["Hole", "From (m)", "To (m)", "Length (m, downhole)", "Au (ppm)", "Grade × length (ppm × m)"]);
   assert.deepEqual(t.rows.map((x) => [x[0], x[1], x[2], x[3], Number(x[4]), Number(x[5])]).sort(), [["DH-23-001", "1.00", "3.00", "2.00", 2.5, 5], ["DH-23-002", "0.00", "2.00", "2.00", 2.5, 5]]);
   assert.match(t.title, /^Best intercepts: Au ≥ 1 ppm, dilution ≤ 2 m, min 0 m$/);
-  for (const re of [/QC samples .* are excluded\./, /Grades are uncut/, /Lengths are downhole/, /Screening tool/]) assert.match(t.note, re);
+  for (const re of [/QC samples .* are excluded\./, /Grades are uncut/, /Downhole lengths/, /Screening tool/]) assert.match(t.note, re);
   assert.deepEqual(s.tabs, ["layout"]);
   toasts[0].undo();
   assert.deepEqual(s.layoutPages.map((p) => p.name), ["Page 1"]);
@@ -131,5 +131,5 @@ test("#3932 make_sheet: through Layout's own makeSheet (the tab comes forward), 
   // Layout's side: the same makeSheet as the ribbon's buttons, its result handed back
   const lm = read("../src/modules/LayoutModule.jsx");
   assert.match(lm, /useModuleAction\(\["mcp-make-sheet"\], \(_a, p\) => \{ let r; try \{ r = \["plan", "section", "log", "intercepts"\]\.includes\(p\?\.kind\) \? makeSheet\(p\.kind\)/);
-  assert.match(lm, /const ids = addPagesOnPaper\(addLayoutPages, setLayoutPageFormat, \[\{ name, elements: res\.elements, sheet: [^\n]*? \/\* #4305 [^\n]*?\*\/ \}\], res\.format \|\| fmt, starterId\);[^\n]*\n\s+return \{ ok: true, name, ids \};/);
+  assert.match(lm, /const ids = addPagesOnPaper\(addLayoutPages, setLayoutPageFormat, made\.map\(\(pg, i\) => [^\n]*? \/\* #4305 [^\n]*?\*\/ \}\)\), res\.format \|\| fmt, starterId\);[^\n]*\n\s+return \{ ok: true, name, ids \};/);
 });

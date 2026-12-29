@@ -360,12 +360,12 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
       results.some((r) => r.overRange) ? tr("≥: contains an over-range result counted at its ceiling; the true grade is at least this.") : "",
       weightNote, // #3562 — which weighting the grades have
       cutNote, // #3747 — uncut, or cut to a stated value
-      concCol ? tr("Metal in the two richest samples: their share of grade × length (—: under four samples).") : "", // #3876 (#3758)
-      hasBelowDet ? tr("Below-detection results are taken at half the detection limit.") : "", // #3579 — only where there are some
-      results.slice(0, printed).some((r) => r.unsampledM > 0.05) ? tr("Where a length shows sampled metres, the rest has no result: grade is over the samples only.") : "", // #2475
-      open.some((o) => o.top || o.bottom) ? tr("+: reaches the hole's first or last sample: the length is a minimum.") : "", // #2608
-      twEnabled ? tr("True width to a structure dipping {dip}° towards {dipDir}°.", { dip: twDip, dipDir: twDipDir }) : tr("Lengths are downhole, not true widths."),
-      tr("Screening tool: verify any intercept against the raw assay certificates before reporting it."),
+      concCol ? tr("Two richest samples: share of grade × length (—: under four).") : "", // #3876 (#3758)
+      hasBelowDet ? tr("Below detection counts as half the limit.") : "", // #3579 — only where there are some
+      results.slice(0, printed).some((r) => r.unsampledM > 0.05) ? tr("Grades are over the sampled metres.") : "", // #2475
+      open.some((o) => o.top || o.bottom) ? tr("+: reaches the hole's first or last sample, so a minimum.") : "", // #2608
+      twEnabled ? tr("True width to a structure dipping {dip}° towards {dipDir}°.", { dip: twDip, dipDir: twDipDir }) : tr("Downhole lengths, not true widths."),
+      tr("Screening tool: verify against assay certificates before reporting."),
     ].filter(Boolean).join(" ");
     const rows = allRows.slice(0, plan.shown);
     const tail = (text) => [text, ...columns.slice(1).map(() => "")];
