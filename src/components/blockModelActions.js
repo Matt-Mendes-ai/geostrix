@@ -27,7 +27,8 @@ import { reciprocalModel } from "../lib/reciprocalModel.js";
 import { guessVoxelProperty, isLogProperty, propertyRamp } from "../lib/voxelProperty.js";
 import { isRes3dinvText, parseRes3dinvModel, res3dinvTensor, res3dinvIpProperty } from "../lib/res3dinv.js";
 import { UBC_MESH_NAME, isGeosoftControlText } from "../lib/ubcFiles.js";
-import { terrainFromBlockModel } from "../lib/terrainFromModel.js";
+import { isRotated, terrainFromBlockModel } from "../lib/terrainFromModel.js";
+import { refusesRotated } from "../lib/modelSource.js"; // TASKS.csv #5992
 import { countedTag, writtenModel } from "../lib/viewer/geomath.js";
 import { confirmReplaceTerrain, replacedTerrainNote } from "../lib/terrainReplace.js";
 import { clampCellBudget } from "../lib/estimationMeta.js";
@@ -214,6 +215,7 @@ export function useBlockModelActions() {
     return sd?.side ? " " + tr(sd.side === "below" ? "{k} of the {n} collars inside it are {lo} to {hi} m below this ground (median {m} m): the holes start inside the model." : "{k} of the {n} collars inside it are {lo} to {hi} m above this ground (median {m} m): the model's top and the collar elevations disagree.", { k: sd.side === "below" ? sd.below : sd.above, n: sd.n, lo: sd.lo.toFixed(1), hi: sd.hi.toFixed(1), m: sd.med.toFixed(1) }) : "";
   };
   const terrainFromModelTop = async (model) => {
+    if (refusesRotated(model) && isRotated(model.cells)) { setVoxelError({ info: false, text: tr("\"{name}\" is rotated: its top gives no terrain.", { name: model.name }) }); return; } // #5992
     const t = terrainFromBlockModel(model.cells);
     if (!t) { setVoxelError({ info: false, text: tr("\"{name}\" gives no terrain: fewer than 2 × 2 columns with a value.", { name: model.name }) }); return; }
     const name = tr("Top of {name} (block model)", { name: model.name });

@@ -44,3 +44,21 @@ export function terrainFromBlockModel(cells) {
   for (let n = 0; n < elevations.length; n++) if (Number.isNaN(elevations[n])) elevations[n] = fill;
   return { bbox, gridW, gridH, elevations, noDataMask: empty ? bytesToB64(bits) : null, stats: { columns: C.length, nodeM: [dx, dy], relief: [zmin, zmax], empty } };
 }
+
+// TASKS.csv #5992 — are the blocks of a rotated model (their centres turned, the boxes square to the map)? Its columns share no x or y, so the lattice above was a node a few
+// centimetres apart, almost all of it empty. Read from the blocks, for a saved model keeps no word of it: the nearest block of the same size beside it is one side away along an axis, and
+// off every axis when the model is rotated. A sample of blocks, the most of them decides (a file can repeat or overlap a few).
+export function isRotated(cells, samples = 24) {
+  const n = cells?.length || 0; let yes = 0, no = 0;
+  for (let s = 0; s < Math.min(samples, n); s++) {
+    const a = cells[Math.floor(((s + 0.5) * n) / Math.min(samples, n))]; let best = Infinity, o = null;
+    for (const b of cells) {
+      if (b.dx !== a.dx || b.dy !== a.dy || b.dz !== a.dz) continue;
+      const x = Math.abs(b.x - a.x), y = Math.abs(b.y - a.y), z = Math.abs(b.z - a.z), d = x * x + y * y + z * z;
+      if (d < best && x * x + y * y > 4e-6 /* to the side: thin layers have their nearest above */) { best = d; o = [[x, a.dx], [y, a.dy], [z, a.dz]]; }
+    }
+    if (!o) continue;
+    if (o.every(([d, side]) => d <= side * 1.001) && o.some(([d, side]) => d > 0.002 && d < side * 0.999)) yes++; else no++;
+  }
+  return yes > no;
+}

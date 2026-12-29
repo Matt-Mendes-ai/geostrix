@@ -18852,5 +18852,6 @@
   "This needs real-world coordinates, and this project is on a local mine grid. Keep it, or choose the CRS the coordinates are really in.": "يحتاج هذا إلى إحداثيات حقيقية، وهذا المشروع على شبكة منجم محلية. أبقِها، أو اختر نظام الإحداثيات الذي تقع فيه الإحداثيات فعلًا.",
   "Choose the project's coordinate system first: this export places your data on Earth, and a placeholder would put it in the wrong place.": "اختر نظام إحداثيات المشروع أولًا: هذا التصدير يضع بياناتك على الأرض، والقيمة المؤقتة ستضعها في المكان الخطأ.",
   "A cut-off over 100 %: no block can pay at these inputs. Check the price unit and the grade's basis (element or oxide).": "محتوى حدي فوق 100 %: لا تستطيع أي كتلة أن تدفع بهذه المدخلات. تحقق من وحدة السعر وأساس المحتوى (العنصر أم أكسيده).",
-  "This needs the project in {crs}, not on a mine grid.": "يحتاج هذا إلى المشروع في {crs}، لا على شبكة منجم."
+  "This needs the project in {crs}, not on a mine grid.": "يحتاج هذا إلى المشروع في {crs}، لا على شبكة منجم.",
+  "\"{name}\" is rotated: its top gives no terrain.": "\"{name}\" مُدار: قمته لا تعطي تضاريس."
 }

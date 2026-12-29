@@ -18,7 +18,7 @@ import { writtenModel } from "../lib/viewer/geomath.js";
 import UnmeasuredChoice from "./UnmeasuredChoice.jsx";
 import { usePrompt } from "./usePrompt.jsx";
 import { offersGradeTonnage } from "../lib/gradeTonnage.js";
-import { fileLabel, statedProperty } from "../lib/modelSource.js"; // TASKS.csv #5992
+import { fileLabel, offersTopTerrain, statedProperty } from "../lib/modelSource.js"; // TASKS.csv #5992
 import { askConfirm } from "../lib/confirmDialog.js";
 import { ArrowDownToLine, Box, ChevronDown, ChevronRight, Download, Eye, EyeOff, PackageOpen, Palette, Scale, Trash2, ZoomIn } from "./icons.js";
 import { RowPick, Squares } from "./tileParts.jsx";
@@ -155,7 +155,7 @@ export default function BlockModelCard({ open, onOpen, withSet = false /* #3014 
           { id: "remove", Icon: Trash2, label: tr("Remove"), title: tr("Remove block model \"{name}\"", { name: model.name }), onClick: async () => { if (await askConfirm(tr("Remove \"{name}\"?", { name: model.name }) + " " + tr("Undo does not bring a block model back."))) onRemove(model.id); } },
         ]} />
         {/* TASKS.csv #1806 — an inversion mesh carries the topography as its air / ground boundary: a terrain from it, offline */}
-        {onTerrain && (model.source === "ubc" || model.source === "omf" || model.source === "simpeg") && (
+        {onTerrain && offersTopTerrain(model) && (
           <button className="gs-btn gs-btn--block" type="button" onClick={() => onTerrain(model)} title={tr("Uses each column's top cell as a terrain, as fine as the mesh: samples without elevation sit on it and sections follow it.")}>{tr("Terrain from the model's top (offline)")}</button>
         )}
       </>}
