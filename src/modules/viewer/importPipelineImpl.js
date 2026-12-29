@@ -55,7 +55,7 @@ import { requestProjectCrs } from "../../lib/projectCrsRequest.js"; // TASKS.csv
 import { collarAlwaysKept, firstPerHole } from "../../lib/collarAttrs.js"; // TASKS.csv #2492 / #2190; firstPerHole: #2172
 import { surveyAttitudeOf } from "../../lib/collarAttrExport.js"; // TASKS.csv #3875 - the attitude a re-imported table set took from its survey
 import { surveyMethodKey, surveyMethodByHole, foldCaseVariants } from "../../lib/surveyMethod.js"; // TASKS.csv #2494
-import { fullestTypeColumn } from "../../lib/downholeTableGuess.js"; // TASKS.csv #2188
+import { AZ_TARGETS, dipColOf, northKept, northFields, azimuthColumn } from "../../lib/viewer/kindFields.js"; // TASKS.csv #5997
 import { holeTypeColumn, normalizeHoleType } from "../../lib/holeType.js"; // TASKS.csv #2161
 import { dateColumnReader, withDateFields } from "../../lib/dateColumns.js"; // TASKS.csv #3075
 import { loggedCodeSpellings, withLogColours } from "../../lib/logColours.js"; // TASKS.csv #3043
@@ -106,9 +106,6 @@ const STATED_DIPS = new WeakSet();
 const STATED_AZ = new WeakSet(); // TASKS.csv #4094 — a sample survey whose azimuth_grid is the stated north: the other north columns beside it are kept, not asked about
 const SAMPLE_FILES = new WeakSet(); // TASKS.csv #4153 — a bundled sample's files: a queued one is not stopped to ask its north (the user did not make the file)
 
-const AZ_TARGETS = new Set(["collars", "survey", "structure"]); // TASKS.csv #1647 — tables with an azimuth
-// TASKS.csv #2886 — the dip column whose signs decide the pre-selected convention (collars and surveys)
-const dipColOf = (target, mapping) => (target === "collars" || target === "survey" ? mapping?.dip || null : null);
 
 // TASKS.csv #3205 — the per-mineral layers' rules (lib/perMineralColumns.js), loaded on demand before a commit that may need them (a Mineralization
 // or Custom interval table): kept here, not in the import's data, which a database import saves as its choices
@@ -451,13 +448,11 @@ export function makeImportPipeline(ctx, h) {
     const m = skipBlankValue(mapping, headers, rows);
     return ov ? { target, mapping: m, guessNote: ov } : { target, mapping: m };
   };
-  // TASKS.csv #4153 (Kendal review) — the north this project's earlier import of the same kind recorded (#3588 (6)): the default when the file does not say, so the question is asked once
-  const keptNorth = (target) => { const k = importStateRef.current?.project?.azimuthNorth?.[target]; return k?.ref ? { azimuthRef: k.ref, ...(k.date ? { azimuthDate: k.date } : {}) } : {}; };
+  const keptNorth = (target) => northKept(importStateRef.current?.project, target);
   // a table with azimuths, no north stated in the file and none recorded: the dialog asks (a queued one opens it)
   const northToAsk = (target, mapping) => importHasAzimuths(target, mapping) && !keptNorth(target).azimuthRef;
-  const azRefFor = (target, headers, rows) => { const d = AZ_TARGETS.has(target) ? detectAzimuthRef(headers, rows) : null; if (d?.tools && !d.ref) return { azimuthToolsCol: d.col }; /* #3209 */ return d?.ref ? { azimuthRef: d.ref, azimuthRefFrom: d.col, ...(d.also ? { azimuthRefAlso: d.also } : {}), ...(d.share ? { azimuthRefShare: d.share } : {}) /* #3734 */ } : AZ_TARGETS.has(target) ? keptNorth(target) : {}; }; // also: #2154
-  // TASKS.csv #2015 — a survey sheet's corrected azimuth column (grid when filled, else true north) is the one read
-  const azColFor = (target, headers, rows, mapping) => { if (target === "structure" && mapping?.value) return { ...mapping, value: fullestTypeColumn(headers, rows, mapping.value) }; /* #2188 — the fullest of several *_StrucType columns */ if (target !== "survey" && target !== "collars") return mapping; /* collars: #2154 (Azimuth_MAG beside Azimuth_TRUE) */ const d = detectAzimuthRef(headers, rows); return d?.azimuthCol ? { ...mapping, azimuth: d.azimuthCol } : mapping; };
+  const azRefFor = (target, headers, rows) => northFields(target, headers, rows, importStateRef.current?.project);
+  const azColFor = azimuthColumn;
   // TASKS.csv #2341 — the file's columns this import did not read, named in the notice ("Add one under Extra fields to keep it")
   const leftOutText = (data, rows, extra = []) => {
     const hdrs = data.headers?.length ? data.headers : Object.keys(rows?.[0] || {});

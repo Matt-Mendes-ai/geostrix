@@ -94,8 +94,8 @@ test("wiring: the import asks the north when neither the file nor the project sa
   assert.ok(!m.includes('(modal.azimuthRef || "grid")'), "no silent grid default");
   assert.match(m, /\{needsNorth && <div role="alert"[^>]*>\{tr\("Not in the file: choose one\."\)\}/);
   const p = src("modules/viewer/importPipelineImpl.js");
-  assert.match(p, /const keptNorth = \(target\) => \{ const k = importStateRef\.current\?\.project\?\.azimuthNorth\?\.\[target\];/);
-  assert.match(p, /: AZ_TARGETS\.has\(target\) \? keptNorth\(target\) : \{\}; \};/);
+  assert.match(p, /const keptNorth = \(target\) => northKept\(importStateRef\.current\?\.project, target\);/);
+  assert.match(src("lib/viewer/kindFields.js"), /: northKept\(project, target\);/);
   assert.match(p, /const azOk = !azDetected \? !northToAsk\(target, mapping\) \|\| SAMPLE_FILES\.has\(file\)/);
   assert.match(p, /SAMPLE_FILES\.add\(f\);/);
   assert.match(p, /const sg = surveyGapsOfRows\(rows, new Map\(\(importStateRef\.current\.collars \|\| \[\]\)\.map\(\(c\) => \[c\.hole_id, Number\(c\.length\)\]\)\)\);/);

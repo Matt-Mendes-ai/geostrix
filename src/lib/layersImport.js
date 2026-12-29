@@ -405,6 +405,7 @@ export function formationCompanion(target, headers, rows, mapping = {}) {
   for (const r of rows || []) { const v = r?.[column]; if (v != null && String(v).trim() !== "") n++; }
   return n ? { column, rows: n, as: target === "litho" ? "formation" : "litho" } : null;
 }
+const NAMED_AZ = /^(grid|mag(netic)?|true|utm|mga|amg|gda|map|local|mine)\d*[\s_-]*azi?m?$|^azi?m?[\s_-]*(grid|mag(netic)?|true|utm|mga|amg|gda|map|local|mine|gn|mn|tn)\d*$/; // TASKS.csv #5997 — MAG_AZI / GRID_AZI: a survey's azimuths, not a structure table's
 export function guessTarget(headers) {
   // #600 (40958Z): the normalised forms too ("Mag Avg" -> mag_avg, "Specific Gravity" -> specific_gravity)
   const lower = [...new Set(headers.flatMap((h) => [h.toLowerCase(), normHeader(h)]))];
@@ -455,7 +456,7 @@ export function guessTarget(headers) {
   // TASKS.csv #546 — Micromine (HOLE, DEPTH, AZI, DIP) and Datamine (BHID, AT, BRG, DIP) survey files: a short
   // azimuth column and a depth / AT column, a dip, no from/to and nothing only a structure table has. They used to
   // open as "Structure planes" and "Custom".
-  const shortAz = hasCol("azi") || hasCol("az") || hasCol("azim") || hasCol("brg") || hasCol("bearing");
+  const shortAz = hasCol("azi") || hasCol("az") || hasCol("azim") || hasCol("brg") || hasCol("bearing") || lower.some((h) => NAMED_AZ.test(h.trim())); // #5997
   if (!has("from") && shortAz && (has("depth") || hasCol("at") || hasCol("md") || hasCol("dist") || hasCol("distance")) && has("dip") && !structy) return "survey"; // dist / distance: #1105 (Micromine HOLEID, DIST, AZIMUTH, DIP)
   // TASKS.csv #600 — interval logs from logging software, recognised by their PRIMARY column's name (the
   // header after any "Table." prefix): Alt1_Code / Alt_Assemblage, Min1_Code / Min_Code1, Vein1_Comp /

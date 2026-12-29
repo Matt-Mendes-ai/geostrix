@@ -68,6 +68,7 @@ import { modalShown } from "../lib/shownName.js"; // TASKS.csv #4162
 import { isFootCrs } from "../lib/metreUnits.js"; // TASKS.csv #5334
 import { depthHintText } from "./AssayImportUnitHint.js"; // TASKS.csv #5750
 import { depthUnitOf } from "../lib/depthUnitHint.js"; // TASKS.csv #5771
+import { azimuthColumn, kindFields } from "../lib/viewer/kindFields.js"; // TASKS.csv #5997
 import { importUnitPlan, unitLine, coordinateLine, unitChoices, unitMark } from "../lib/headerUnits.js"; // TASKS.csv #5400
 
 
@@ -168,7 +169,8 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
     // TASKS.csv #5593 — switched to Collars: longitude / latitude columns as on a first open (#1235); switched away, that CRS goes too
     const ll = lonLatForCollars(target, mapping, modal.headers || [], modal.allRows || modal.sampleRows || []);
     const preset = !!ll && !modal.sourceEpsg;
-    onChange(withHint({ ...modal, target, mapping: ll ? ll.mapping : mapping, sourceEpsg: preset ? ll.sourceEpsg : modal.degreesPreset ? "" : modal.sourceEpsg, degreesPreset: preset, degreesAreMetres: false }));
+    const headers = modal.headers || [], rows = modal.allRows || modal.sampleRows || [], cols = azimuthColumn(target, headers, rows, ll ? ll.mapping : mapping);
+    onChange(withHint({ ...modal, ...kindFields(target, headers, rows, cols, storeProject) /* #5997 */, target, mapping: cols, sourceEpsg: preset ? ll.sourceEpsg : modal.degreesPreset ? "" : modal.sourceEpsg, degreesPreset: preset, degreesAreMetres: false }));
   };
   const setMapping = (key, col) => onChange(withHint({ ...modal, mapping: { ...modal.mapping, [key]: col }, ...(key === "x" || key === "y" ? { degreesAreMetres: false } : {}) }));
   const degrees = modal.target === "collars" ? degreesState({ project: storeProject, rows: modal.allRows || modal.sampleRows || [], mapping: modal.mapping, sourceEpsg: modal.sourceEpsg, metres: modal.degreesAreMetres, perRowEpsgCol: modal.perRowEpsgCol }) : null; // #5593
