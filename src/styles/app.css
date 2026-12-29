@@ -970,6 +970,10 @@ button.crs-box { width: 100%; font: inherit; text-align: start; cursor: pointer;
 .tl-range-line > input::-webkit-slider-runnable-track { appearance: none; height: 18px; background: none; }
 .tl-range-line > input::-webkit-slider-thumb { appearance: none; width: 14px; height: 18px; box-sizing: border-box; border: 2px solid var(--color-text); border-radius: 5px; background: var(--color-bg); pointer-events: auto; cursor: ew-resize; }
 .tl-range-line[data-top="lo"] > input[data-end="lo"] { z-index: 1; }
+.tl-striped { margin: 0 7px; font-size: var(--font-size-xs); color: var(--color-text-secondary); text-align: end; } /* #5877 — a striped model's colours, under its line */
+.tl-striped > i { display: block; height: 9px; margin: 2px 0; border-radius: 4px; }
+.tl-ask { display: flex; gap: 6px; margin-top: 6px; }
+.tl-ask > button { flex: 1; justify-content: center; white-space: normal; }
 .tl-range-line > input:focus-visible::-webkit-slider-thumb { border-color: var(--color-primary); box-shadow: 0 0 0 2px var(--color-primary); }
 .tl-switch { display: flex; align-items: center; gap: 8px; min-height: 22px; font-size: var(--font-size-base); color: var(--color-text); cursor: pointer; }
 .tl-switch > span { flex: 1; min-width: 0; }

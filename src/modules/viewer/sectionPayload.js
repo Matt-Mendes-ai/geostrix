@@ -2,7 +2,7 @@
 // corridor, the legend, the block-model slices, the surface traces, the planned holes and their pierce points, the point surveys, and the
 // modelled-unit backdrop (modelBackdropFor). TASKS.csv #3996 — moved out of ViewerModule.jsx as they were (its cap, and the startup bundle:
 // loaded with the first section, with modelSection / sectionScatter / sectionLegend / piercePoints). c: the viewer's state, refs and helpers.
-import { LAYER_META, colorForVoxelValue, isGreyed } from "../../lib/layers.js";
+import { LAYER_META, colorForVoxelValue, isGreyed, bandOf } from "../../lib/layers.js";
 import { alphaOnlyFan, sectionPriorFor, apparentDipOn } from "../../lib/sectionStructures.js"; // TASKS.csv #1130
 import { assayLegendGroups, assayShownUnit, voxelLegendGroups, numericLayerLegendGroups, assayHue } from "../../lib/legendGroups.js";
 import { sheetAssayFor } from "../../lib/sectionSheetAssay.js"; // TASKS.csv #5705
@@ -123,7 +123,7 @@ export function makeSectionPayload(c) {
       // model.visible check, unchanged.
       if (scope.voxelModelIds != null) { if (!scope.voxelModelIds.includes(model.id)) return; }
       else if (model.visible === false) return;
-      const rects = [];
+      const rects = [], band = bandOf(model); // band: #5877
       let ground = false; // #5863 — unmeasured ground is keyed where this section crosses it
       model.cells.forEach((c) => {
         if (!voxelCellShown(model, c)) return; // TASKS.csv #321, #1161
@@ -133,7 +133,7 @@ export function makeSectionPayload(c) {
           const halfWidthL = Math.abs(g.ux * (c.dx || 0)) / 2 + Math.abs(g.uy * (c.dy || 0)) / 2;
           if (l + halfWidthL < 0 || l - halfWidthL > g.len) continue; // entirely off the drawn extent
           if (c.unmeasured) ground = true;
-          rects.push({ l0: g.start + kept01(l - halfWidthL, g.len), l1: g.start + kept01(l + halfWidthL, g.len), z0: c.z - (c.dz || 0) / 2, z1: c.z + (c.dz || 0) / 2, color: colorForVoxelValue(model, c.value, c), ...(isGreyed(model, c) ? { grey: true } : {}) });
+          rects.push({ l0: g.start + kept01(l - halfWidthL, g.len), l1: g.start + kept01(l + halfWidthL, g.len), z0: c.z - (c.dz || 0) / 2, z1: c.z + (c.dz || 0) / 2, color: colorForVoxelValue(model, c.value, c), ...(isGreyed(model, c) ? { grey: true, ...(band ? { band: band(c.value) } : {}) /* #5877: drawn striped */ } : {}) });
         }
       });
       if (rects.length) voxelSlices.push({ id: model.id, name: model.name, rects, legend: voxelLegendGroups([{ ...model, visible: true }], { ground })[0] || null }); // #1373 key

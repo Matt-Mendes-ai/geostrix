@@ -181,6 +181,7 @@ import { blockUnitStats } from "../lib/blockUnitStats.js"; // TASKS.csv #877; un
 import { resolveLayerStyle, cleanLayerStyle } from "../lib/layerStyle.js"; // TASKS.csv #635
 import { assayClassRange } from "../lib/assayClasses.js"; // TASKS.csv #2519
 import { LAYER_META, colorForLithology, rqdColor, magColor, distinctValues, minMax, colorForVoxelValue, makeVoxelColorResolverRGB, roleForLithology, groupMcodeRole, isCrossCuttingRole, colorForMedium, veinSourceUnits } from "../lib/layers.js";
+import { isStriped } from "../lib/stripes.js"; import { stripeMaterial } from "../lib/viewer/stripedMaterial.js"; // #5877
 import { NOWHERE, anchorOnBodies, cornerNormals, drawnCorners, placeCorners, rebaseBodies, savedCorners, viewTarget } from "../lib/bodyCorners.js"; // #5928
 import { sceneVertsToWorldFlat } from "../lib/meshFlat.js"; // TASKS.csv #600 — the exporters (meshExport.js) load on first export
 import { useSculpt } from "../lib/useSculpt.js"; // TASKS.csv #145 — manual surface editing
@@ -3280,7 +3281,7 @@ ${describeTrend(t)}` };
   const unitCellCount = (lb) => { let n = 0; const ids = lb?.block?.ids || []; for (let i = 0; i < ids.length; i++) if (ids[i] && lb.block.labels[ids[i] - 1] != null) n++; return n; };
   const addLithBlockModel = async () => { // returns what it did, for an AI app's add_block_model (#3932); the button ignores it
     const lb = lastLithBlock; if (!lb) return { ok: false, error: "No model blocks yet." };
-    { const n = unitCellCount(lb); if (n > BIG_UNIT_BLOCKS && !await askConfirm(tr("The last model has {n} unit blocks, about {mb} MB of memory, which a modest computer may not spare; a larger block size keeps it light. Add them anyway?", { n: n.toLocaleString(), mb: Math.round((n * 210) / 1e6) }))) return { ok: false, error: "The user declined adding the blocks in GeoStrix (a very large model)." }; } // #891
+    { const n = unitCellCount(lb); if (n > BIG_UNIT_BLOCKS && !await askConfirm(tr("{n} unit blocks take about {mb} MB of memory, which a modest computer may not spare; a larger block size keeps it light. Add them anyway?", { n: n.toLocaleString(), mb: Math.round((n * 210) / 1e6) }))) return { ok: false, error: "The user declined adding the blocks in GeoStrix (a very large model)." }; } // #891
     const cells = (await import("../lib/modelCheck.js")).blockToCells(lb.block, lb.origin); // #4264 — on use
     if (!cells.length) { setNotices((p) => [...p, asFailure(notice("The last model has no cells below its modelled tops inside the model box — nothing to add."))]); return { ok: false, error: "The last model has no cells below its modelled tops inside the model box: nothing to add." }; }
     const stops = lb.block.labels.map((l, i) => (l == null ? null : { value: i + 1, color: lithUnitColor(lb, l), label: l })).filter(Boolean); // a cell IS the unit: its name, not "Top of .."
@@ -4035,7 +4036,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
   const desurveyBites = useMemo(() => desurveyMatters(collars, survey), [collars, survey]);
   const desurveySeenRef = useRef(desurveyMethod);
   useEffect(() => {
-    if (desurveySeenRef.current !== desurveyMethod && survey.length && !desurveyBites) setNotices((p) => replaceNotices(p, "desurveySame", tr("Every hole keeps one attitude down its survey, so all desurvey methods give the same traces: nothing was redrawn."))); // one, not one per switch (#3114's tag)
+    if (desurveySeenRef.current !== desurveyMethod && survey.length && !desurveyBites) setNotices((p) => replaceNotices(p, "desurveySame", tr("Every hole keeps one attitude, so all desurvey methods give the same traces: nothing was redrawn."))); // one, not one per switch (#3114's tag)
     desurveySeenRef.current = desurveyMethod;
   }, [desurveyMethod]);
   useEffect(() => {
@@ -4375,7 +4376,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
       const bigModel = cells.length > TRANSPARENT_BOX_LIMIT, bigTransparent = opacity < 1 && bigModel; // #904; bigModel: #3354
       if ((opacity >= 1 || bigTransparent) && !sliceOn) {
         const G = voxelGridOf(model);
-        const fm = G ? buildExposedFaces(cells, G, { x: ox, y: oy, z: oz }, makeVoxelColorResolverRGB(model), { boundaries: bigModel && model.colorMode === "discrete", classOf: voxelBands(model), maxBytes: bigTransparent ? Infinity : FACE_BUDGET_BYTES /* #5640; a big transparent one has no box look */ }) : null; // #3354: classOf; opaque too
+        const fm = G ? buildExposedFaces(cells, G, { x: ox, y: oy, z: oz }, makeVoxelColorResolverRGB(model, true), { boundaries: bigModel && model.colorMode === "discrete", classOf: voxelBands(model), maxBytes: bigTransparent ? Infinity : FACE_BUDGET_BYTES /* #5640; a big transparent one has no box look */ }) : null; // #3354: classOf; opaque too
         if (fm) {
           const g = new THREE.BufferGeometry();
           g.setAttribute("position", new THREE.BufferAttribute(fm.positions, 3));
@@ -4383,6 +4384,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
           g.setAttribute("color", new THREE.BufferAttribute(fm.colors, 3));
           g.setIndex(new THREE.BufferAttribute(fm.indices, 1));
           const fmesh = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true }));
+          if (isStriped(model)) stripeMaterial(fmesh); // #5877
           if (bigModel) faceLook(fmesh, opacity); // #904 — blended, both sides, so the far skin shows; #3354 — and back again in place
           fmesh.visible = model.visible !== false;
           fmesh.userData.transparentCells = null;
@@ -4404,6 +4406,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
       // resortTransparentVoxels in animate() (mesh.userData.transparentCells), only for a model at opacity < 1.
       const material = new THREE.MeshLambertMaterial({ transparent: opacity < 1, opacity, depthWrite: opacity >= 1 });
       const mesh = new THREE.InstancedMesh(geometry, material, cells.length);
+      if (isStriped(model)) stripeMaterial(mesh); // #5877
       // TASKS.csv #209 — perf fix, profiled not guessed. Real repro: an OMF-style model with its own
       // colour stops (Matt's own real workflow — see makeVoxelColorResolverRGB's comment) hitting
       // colorForVoxelValue() once per cell was re-sorting the stops array AND re-parsing every stop's
@@ -4411,7 +4414,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
       // for a THIRD parse (regex-based CSS color grammar) — all of that repeated per cell rather than
       // once per model. Built once here instead: a closure that only does cheap numeric interpolation,
       // paired with tmpColor.setRGB() (plain numbers, no string anywhere) instead of setStyle().
-      const resolveColorRGB = makeVoxelColorResolverRGB(model);
+      const resolveColorRGB = makeVoxelColorResolverRGB(model, true);
       // Only a transparent (opacity<1) model needs its cells' local-space positions/sizes/colors kept
       // around for the render loop's per-frame re-sort — an opaque model never gets re-sorted at all
       // (see resortTransparentVoxels's own gate on mesh.material.transparent), so building this array
@@ -4422,15 +4425,16 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
         const sx = Math.max(c.dx, 0.01), sy = Math.max(c.dz, 0.01), sz = Math.max(c.dy, 0.01);
         tmpMatrix.compose(new THREE.Vector3(lx, ly, lz), new THREE.Quaternion(), new THREE.Vector3(sx, sy, sz));
         mesh.setMatrixAt(i, tmpMatrix);
-        const [cr, cg, cb] = resolveColorRGB(c.value, c);
+        const [cr, cg, cb, striped] = resolveColorRGB(c.value, c);
         // setRGB's default colorSpace is ColorManagement.workingColorSpace (linear), NOT sRGB — unlike
         // setStyle's own default (SRGBColorSpace). Passing SRGBColorSpace explicitly here is required
         // to reproduce the exact same displayed color setStyle("rgb(...)") used to produce; omitting
         // it would silently reinterpret these 0-255 sRGB values as already-linear, visibly darkening
         // every voxel's color relative to before this change.
         tmpColor.setRGB(cr / 255, cg / 255, cb / 255, THREE.SRGBColorSpace);
+        if (striped) tmpColor.r = -1 - tmpColor.r; // #5877
         mesh.setColorAt(i, tmpColor);
-        if (transparentCells) transparentCells.push({ x: lx, y: ly, z: lz, dx: sx, dy: sy, dz: sz, r: cr, g: cg, b: cb });
+        if (transparentCells) transparentCells.push({ x: lx, y: ly, z: lz, dx: sx, dy: sy, dz: sz, r: cr, g: cg, b: cb, striped });
       });
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
@@ -4916,7 +4920,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
   const settle = (next) => { const { says } = settlePicks(next); if (says) setNotices((p) => [...p, says]); }; // TASKS.csv #6012
   const clearCollars = async () => {
     if (!collars.length) return;
-    if (!await confirmDestructive(tr("Remove all {collars} collar(s)? Every layer's data stays in the project, but nothing will render until collars are re-imported (there's nothing to desurvey against).", { collars: collars.length }), { undoable: true })) return; // #386
+    if (!await confirmDestructive(tr("Remove all {collars} collar(s)? Every layer's data stays in the project, but nothing will render until collars are re-imported.", { collars: collars.length }), { undoable: true })) return; // #386
     setCollars([]); settle({ collars: [] });
     setNotices((p) => [...p, notice("Cleared {collars} collar(s).", { collars: collars.length })]);
   };

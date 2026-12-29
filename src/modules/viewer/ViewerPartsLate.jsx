@@ -5,6 +5,7 @@ import { retryLazy } from "../../lib/lazyRetry.js";
 import React, { useState, useRef, useEffect, useMemo } from "react";
 import { Box, Trash2 } from "../../components/icons.js";
 import RangeControl from "../../components/RangeControl.jsx"; // TASKS.csv #5946
+import { asksFirst, drawnSeen, isStriped } from "../../lib/stripes.js"; // TASKS.csv #5877
 import { iconAction, activateOnKey } from "../../lib/a11y.js";
 import { voxelCellCounted } from "../../lib/viewer/geomath.js";
 import { coincidentModels } from "../../lib/voxelOverlap.js"; // TASKS.csv #1808
@@ -108,6 +109,14 @@ export function SameCells({ model, others, onUpdate }) {
 }
 // #1832 / #5955 — the mark of a model whose range is narrowed to a band
 export const BandBadge = () => <span className="sp-badge" style={{ cursor: "default" }} title={tr("A range filter is active on this model")}>{tr("band")}</span>;
+// #5877 — asked before a shell or values on holes are made from a striped model whose drawn ground is mostly unseen. part: asksFirst's answer
+export function AskUnseen({ part, onSeen, onAll }) {
+  const said = { seen: fmtNum(part.seen), n: fmtNum(part.n) };
+  return <div data-ask-unseen="" className="tl-caution" role="group">
+    <div>{part.seen < 2 ? tr("Cells seen: {seen} of {n}.", said) : tr("Only {seen} of these {n} cells are seen.", said)}</div>
+    <div className="tl-ask">{onSeen && <button type="button" className="gs-btn gs-btn--sm" onClick={onSeen}>{tr("Seen only")}</button>}<button type="button" className="gs-btn gs-btn--sm" onClick={onAll}>{tr("All, extrapolated")}</button></div>
+  </div>;
+}
 export function VoxelRangeRow({ model, onUpdate, onShell = null, others = null, bins = null /* the histogram over the line: RangeControl */ }) {
   // TASKS.csv #2073 (review #2013, Geophysics) — a model whose colour range is narrower than its cells (an inversion voxel stretched over the
   // 2nd-98th percentile) showed three maxima: the Max box 8,801 (rangeMax = the largest cell, set by addVoxelModel), the slider's end 1,385
@@ -141,6 +150,7 @@ export function VoxelRangeRow({ model, onUpdate, onShell = null, others = null, 
   const bandLo = storeMin(dispMin), bandHi = storeMax(dispMax); // what the 3D view applies
   const visibleCount = model.cells.filter((c) => c.value >= bandLo && c.value <= bandHi && voxelCellCounted(model, c)).length;
   const measured = !model.seenBody /* #5877: seen, not measured */ && (model.unmeasured === "grey" || model.unmeasured === "hide") ? model.cells.reduce((n, c) => n + (c.unmeasured ? 0 : 1), 0) : null; // #5863
+  const part = useMemo(() => (isStriped(model) ? drawnSeen(model) : null), [model]), [ask, setAsk] = useState(false); // #5877
   const isFiltered = dispMin > model.min || dispMax < model.max;
   const [largestOnly, setLargestOnly] = useState(false); // TASKS.csv #1840 — one target body, not every speck in the range
   const unit = valueUnit(model), valueAt = (f) => fromS(sMin + f * (sMax - sMin)), seen = model.visible !== false;
@@ -154,13 +164,14 @@ export function VoxelRangeRow({ model, onUpdate, onShell = null, others = null, 
         onLo={(v) => { const x = Math.min(Math.max(v, model.min), dispMax); setDispMin(x); onUpdate(model.id, { threshold: storeMin(x) }); }}
         onHi={(v) => { const x = Math.max(Math.min(v, model.max), dispMin); setDispMax(x); onUpdate(model.id, { rangeMax: storeMax(x) }); }} />
       <div className="tl-line" data-range-count="" style={{ fontSize: "var(--font-size-sm)" }}>
-        <span>{!seen ? tr("Hidden: {visibleCount} of {cells} cell(s) are in the range, but the model is hidden", { visibleCount: fmtNum(visibleCount), cells: fmtNum(measured ?? model.cells.length) }) /* TASKS.csv #3824 (7) — 'Showing 67,344 of 67,344' for a hidden model */ : measured != null ? tr("Showing {visibleCount} of {cells} measured cell(s)", { visibleCount: fmtNum(visibleCount), cells: fmtNum(measured) }) : tr("Showing {visibleCount} of {cells} cell(s)", { visibleCount: fmtNum(visibleCount), cells: fmtNum(model.cells.length) })}</span>
+        <span>{!seen ? tr("Hidden: {visibleCount} of {cells} cell(s) in the range", { visibleCount: fmtNum(visibleCount), cells: fmtNum(measured ?? model.cells.length) }) /* TASKS.csv #3824 (7) — 'Showing 67,344 of 67,344' for a hidden model */ : part && part.seen < part.n ? tr("Showing {n} cells, {seen} of them seen", { n: fmtNum(part.n), seen: fmtNum(part.seen) }) : measured != null ? tr("Showing {visibleCount} of {cells} measured cell(s)", { visibleCount: fmtNum(visibleCount), cells: fmtNum(measured) }) : tr("Showing {visibleCount} of {cells} cell(s)", { visibleCount: fmtNum(visibleCount), cells: fmtNum(model.cells.length) })}</span>
         {isFiltered && <button type="button" data-btn-own="" className="sp-link" onClick={reset}>{tr("Reset")}</button>}
       </div>
       {mixed}
       {onShell && isFiltered && visibleCount > 0 && (<>{/* TASKS.csv #1780 — the band as a closed solid for targeting and sections */}
         <label className="tl-switch" title={tr("Keep only the biggest connected body of this range.")}><span>{tr("Largest body only")}</span><input type="checkbox" role="switch" checked={largestOnly} onChange={(e) => setLargestOnly(e.target.checked)} /></label>
-        <button type="button" className="gs-btn gs-btn--primary gs-btn--block" style={{ justifyContent: "center", marginBottom: 0 }} onClick={() => onShell(model, { largestOnly })} title={tr("A closed solid around the cells in this range, added to the surfaces: a grade shell, or a geophysical high or low.")} /* #2585 (4) — not only geophysics */><Box size={16} />{tr("Shell at this range")}</button>
+        <button type="button" className="gs-btn gs-btn--primary gs-btn--block" style={{ justifyContent: "center", marginBottom: 0 }} onClick={() => (asksFirst(model) ? setAsk(true) : onShell(model, { largestOnly }))} title={tr("A closed solid around the cells in this range, added to the surfaces: a grade shell, or a geophysical high or low.")} /* #2585 (4) — not only geophysics */><Box size={16} />{tr("Shell at this range")}</button>
+        {ask && asksFirst(model) && <AskUnseen part={part} onSeen={() => { setAsk(false); onShell(model, { largestOnly }); }} onAll={() => { setAsk(false); onShell({ ...model, unmeasured: "colour" }, { largestOnly }); }} />}
       </>)}
     </div>
   );

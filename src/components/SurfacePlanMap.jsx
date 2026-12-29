@@ -10,7 +10,8 @@ import DialogHelpCard from "./DialogHelpCard.jsx";
 import { Field } from "./toolParts.jsx";
 import { useStore } from "../lib/store.jsx";
 import { anomalyClasses } from "../lib/anomalyMap.js";
-import { colorForVoxelValue, isGreyed, UNMEASURED_GREY } from "../lib/layers.js";
+import { colorForVoxelValue, isGreyed, bandOf, UNMEASURED_GREY } from "../lib/layers.js";
+import { stripeCanvas, stripeCss, stripeSwatch } from "../lib/stripes.js"; // TASKS.csv #5877
 import { voxelCellSupported } from "../lib/viewer/geomath.js"; // TASKS.csv #5863
 import { planExtent, fitTransform, modelLevels, defaultPlanLevel, modelSliceAt, niceScaleBar, modelFootprint, padBox, inBox, planClassOf, BDL_COLOUR } from "../lib/surfacePlan.js";
 import { isBelowDetection } from "../lib/assayFlags.js"; // TASKS.csv #4229
@@ -20,6 +21,8 @@ import { backdropProps, sel } from "../lib/modalStyles.js";
 import { t as tr } from "../lib/i18n.js";
 
 const W = 1000, H = 750;
+const bandsOf = (band, [lo, hi]) => Array.from({ length: 9 }, (_, i) => band(lo + (i / 8) * (hi - lo))); // #5877
+const stripedKey = (band, range) => { const stripes = bandsOf(band, range).filter((_, i) => i % 3 === 0 || i === 8); return { stripes, svg: stripeSwatch(stripes) }; };
 const fmtV = (v) => (!Number.isFinite(v) ? "—" : Math.abs(v) >= 100 ? Math.round(v).toLocaleString("en-US") : +v.toPrecision(3));
 
 export default function SurfacePlanMap({ onClose }) {
@@ -55,7 +58,7 @@ export default function SurfacePlanMap({ onClose }) {
   const extent = useMemo(() => (frame === "model" && footprint ? padBox(footprint, 0.08) : planExtent(ofMedium.map(({ s }) => s))), [frame, footprint, ofMedium]);
   const shown = useMemo(() => (extent ? ofMedium.filter(({ s }) => inBox(extent, s.x, s.y)) : []), [ofMedium, extent]);
   const slice = useMemo(() => (model && level != null ? modelSliceAt(model, level).filter((c) => voxelCellSupported(model, c)) : []), [model, level]); // hidden blocks left out: #5863
-  const seen = useMemo(() => slice.filter((c) => !isGreyed(model, c)), [slice, model]), grey = seen.length < slice.length;
+  const seen = useMemo(() => slice.filter((c) => !isGreyed(model, c)), [slice, model]), grey = seen.length < slice.length, band = useMemo(() => (model ? bandOf(model) : null), [model]);
   const unit = units[symbol] || "ppm";
   const title = `${symbol} (${gradeUnitLabel(symbol, unit)}) in ${medium || "all surface samples"}${model && level != null ? ` over ${model.name}${model.property ? ` (${model.property})` : ""} at ${fmtV(level)} m` : ""}`;
 
@@ -77,11 +80,15 @@ export default function SurfacePlanMap({ onClose }) {
     // the block-model slice under the samples
     if (slice.length) {
       ctx.globalAlpha = opacity;
+      const striped = [];
       for (const c of slice) {
         const [x0, y0] = T.toPx(c.x - c.dx / 2, c.y + c.dy / 2), [x1, y1] = T.toPx(c.x + c.dx / 2, c.y - c.dy / 2);
-        ctx.fillStyle = colorForVoxelValue(model, c.value, c);
-        ctx.fillRect(x0, y0, Math.max(1, x1 - x0 + 0.5), Math.max(1, y1 - y0 + 0.5));
+        const out = band && isGreyed(model, c), box = [x0, y0, Math.max(1, x1 - x0 + 0.5), Math.max(1, y1 - y0 + 0.5)];
+        ctx.fillStyle = out ? band(c.value) : colorForVoxelValue(model, c.value, c);
+        ctx.fillRect(...box);
+        if (out) striped.push(box);
       }
+      stripeCanvas(ctx, striped); // #5877
       ctx.globalAlpha = 1;
     }
     // samples: background first, anomalous on top
@@ -120,7 +127,7 @@ export default function SurfacePlanMap({ onClose }) {
     if (!rows.length) return T.mPerPx;
     const lw = Math.min(W - 40, 44 + Math.max(...rows.map(([t]) => ctx.measureText(t).width))), lh = 18 * rows.length + 14;
     ctx.fillStyle = "rgba(255,255,255,0.9)"; ctx.fillRect(10, H - lh - 10, lw, lh); ctx.strokeStyle = "#999"; ctx.strokeRect(10, H - lh - 10, lw, lh);
-    rows.forEach(([t, col], k) => { const y = H - lh + 4 + 18 * k; ctx.fillStyle = col; ctx.fillRect(20, y, 12, 12); ctx.strokeStyle = "#555"; ctx.strokeRect(20, y, 12, 12); ctx.fillStyle = "#222"; ctx.fillText(t, 40, y + 10); });
+    rows.forEach(([t, col], k) => { const y = H - lh + 4 + 18 * k; ctx.fillStyle = col; ctx.fillRect(20, y, 12, 12); if (band && col === UNMEASURED_GREY) { ctx.fillStyle = band(arrMax(slice.map((c) => c.value))); ctx.fillRect(20, y, 12, 12); stripeCanvas(ctx, [[20, y, 12, 12]]); } ctx.strokeStyle = "#555"; ctx.strokeRect(20, y, 12, 12); ctx.fillStyle = "#222"; ctx.fillText(t, 40, y + 10); });
     return T.mPerPx;
   };
   useEffect(() => {
@@ -137,7 +144,7 @@ export default function SurfacePlanMap({ onClose }) {
     if (a) a.classes.forEach((c, k) => out.push([`${g}: ${pc.labels[k]}`, c.color]));
     if (counts.get(pc.bdlK)) out.push([`${g}: below detection`, BDL_COLOUR]);
     if (seen.length) { const vs = seen.map((c) => c.value); const lo = arrMin(vs), hi = arrMax(vs); out.push([`${model.name} at ${fmtV(level)} m: ${fmtV(lo)}`, colorForVoxelValue(model, lo)], [`${model.name} at ${fmtV(level)} m: ${fmtV(hi)}`, colorForVoxelValue(model, hi)]); }
-    if (grey) out.push([`${model.name} at ${fmtV(level)} m: extrapolated`, UNMEASURED_GREY]);
+    if (grey) out.push([`${model.name} at ${fmtV(level)} m: extrapolated`, UNMEASURED_GREY, ...(band ? [stripedKey(band, range)] : [])]);
     return out;
   };
   const sendToLayout = () => {
@@ -178,13 +185,13 @@ export default function SurfacePlanMap({ onClose }) {
           {outside > 0 && <div style={{ ...small, marginBottom: 8 }}>{tr("{n} of {m} sample(s) in the frame", { n: shown.length.toLocaleString(), m: ofMedium.length.toLocaleString() }) + (frame === "model" ? " " + tr("{k} more are outside it: set Frame to All the samples.", { k: outside.toLocaleString() }) : "") /* #3753 */}</div>}
           {keyRows.length > 0 && <div style={small}>{symbol} ({gradeUnitLabel(symbol, unit)})</div>}
           {keyRows.map(([l, c, n], i) => <div key={i} style={{ display: "flex", alignItems: "center", gap: 7, padding: "2px 0" }}><i style={{ flex: "none", width: 11, height: 11, borderRadius: 6, border: "1px solid rgba(0,0,0,0.45)", background: c }} /><span style={{ flex: 1, minWidth: 0 }}>{l}</span><b>{n.toLocaleString()}</b></div>)}
-          {range && <><div style={{ ...small, marginTop: 14, marginBottom: 4 }}>{model.name}{model.property ? ` (${model.property})` : ""}</div><div dir="ltr" style={{ height: 10, borderRadius: 3, background: `linear-gradient(90deg, ${ramp})` }} /><div dir="ltr" style={{ display: "flex", justifyContent: "space-between" }}><span>{fmtV(range[0])}</span><span>{fmtV(range[1])}</span></div></>}
+          {range && <><div style={{ ...small, marginTop: 14, marginBottom: 4 }}>{model.name}{model.property ? ` (${model.property})` : ""}</div><div dir="ltr" style={{ height: 10, borderRadius: 3, background: `linear-gradient(90deg, ${ramp})` }} /><div dir="ltr" style={{ display: "flex", justifyContent: "space-between" }}><span>{fmtV(range[0])}</span><span>{fmtV(range[1])}</span></div>{grey && band && <><div dir="ltr" data-striped-bar="" style={{ height: 10, borderRadius: 3, marginTop: 6, background: stripeCss(bandsOf(band, range)) }} /><div>{tr("Extrapolated")}</div></>}</>}
         </div>
       </div>
     </div>
   );
   const steps = [{ key: "map", label: tr("Map"), render: screen, secondary: { label: tr("Save PNG"), onClick: savePng, disabled: !extent }, primary: { label: tr("Send to Layout"), onClick: sendToLayout, disabled: !shown.length } }];
-  return <StepDialog title={tr("Plan map of surface samples")} onClose={onClose} steps={steps} at={0} onAt={() => {}} inlineHint cancelLabel={tr("Close")} error={msg} width="min(1200px, 95vw)" panelStyle={{ height: "90vh" }} overlayProps={backdropProps(onClose)} help={<DialogHelpCard lines={[tr("The saved picture and the one in Layout have the title and the key inside.")]} />} />;
+  return <StepDialog title={tr("Plan map of surface samples")} onClose={onClose} steps={steps} at={0} onAt={() => {}} inlineHint cancelLabel={tr("Close")} error={msg} width="min(1200px, 95vw)" panelStyle={{ height: "90vh" }} overlayProps={backdropProps(onClose)} help={<DialogHelpCard lines={[tr("The saved picture and the one in Layout include title and key.")]} />} />;
 }
 
 const small = { fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)", lineHeight: 1.45 };

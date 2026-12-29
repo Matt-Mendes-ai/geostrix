@@ -13,6 +13,8 @@ import { sliceImage } from "./sliceMap.js"; // TASKS.csv #4020
 import { buildVoxelLookup } from "../voxelSample.js";
 import { voxelCellShown } from "./geomath.js";
 import { makeVoxelColorResolverRGB } from "../layers.js";
+import { isStriped } from "../stripes.js"; // TASKS.csv #5877
+import { stripeMaterial } from "./stripedMaterial.js";
 
 // planes: slicePlanesRef.current — [keep u <= t/2 (normal -n), keep u >= -t/2 (normal n)] for a slab through c (u = n.(p - c)); camera: a position.
 // -> { n, c (n.c), t, side (+1 | -1: the camera's side) } or null (no slab)
@@ -78,6 +80,7 @@ function faceMesh(img, model, slicePlanesRef) {
     face.position.set(c.x + slab.n.x * u, c.y + slab.n.y * u, c.z + slab.n.z * u);
     face.updateMatrixWorld();
   };
+  if (isStriped(model)) stripeMaterial(face, { image: true });
   return face;
 }
 
@@ -93,7 +96,7 @@ export function applySliceFace({ voxelMeshesRef, slicePlanesRef, voxelModels, on
     if (!on || !slab || mesh.userData?.exposedFaces) { m.visible = true; continue; } // off, a cut with no thickness, or a hollow face mesh (not built with a slice)
     const model = (voxelModels || []).find((v) => String(v.id) === String(id)) || mesh.userData?.srcModel;
     const { cells, lookup } = modelCells(model);
-    const img = sliceImage({ cells, lookup, slab: { n: { x: slab.n.x, y: slab.n.y, z: slab.n.z }, nc: slab.nc, t: slab.t }, origin, rgb: makeVoxelColorResolverRGB(model), discrete: model?.colorMode === "discrete", greyed: model?.unmeasured === "grey" });
+    const img = sliceImage({ cells, lookup, slab: { n: { x: slab.n.x, y: slab.n.y, z: slab.n.z }, nc: slab.nc, t: slab.t }, origin, rgb: makeVoxelColorResolverRGB(model, true), discrete: model?.colorMode === "discrete", greyed: model?.unmeasured === "grey" });
     m.visible = false; // the boxes, clipped, are walls only: the face shows the slab (and nothing when the slab misses the model)
     if (!img) continue;
     const face = faceMesh(img, model, slicePlanesRef);

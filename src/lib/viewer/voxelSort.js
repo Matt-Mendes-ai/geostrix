@@ -19,7 +19,7 @@ export function sortVoxelInstancesBackToFront(mesh, cells, camPos) {
       // compose(position, identity, scale) in column-major order
       mat[m] = c.dx; mat[m + 5] = c.dy; mat[m + 10] = c.dz; mat[m + 12] = c.x; mat[m + 13] = c.y; mat[m + 14] = c.z; mat[m + 15] = 1;
       tmp.setRGB(c.r / 255, c.g / 255, c.b / 255, THREE.SRGBColorSpace);
-      col[i * 3] = tmp.r; col[i * 3 + 1] = tmp.g; col[i * 3 + 2] = tmp.b;
+      col[i * 3] = c.striped ? -1 - tmp.r /* #5877 */ : tmp.r; col[i * 3 + 1] = tmp.g; col[i * 3 + 2] = tmp.b;
     }
     prep = mesh.userData.sortPrep = { n, pos, mat, col, key: new Uint16Array(n), order: new Uint32Array(n), counts: new Uint32Array(65537) };
   }

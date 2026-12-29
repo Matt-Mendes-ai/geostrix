@@ -86,7 +86,7 @@ export function useBlockModelActions() {
     if (evaluatingRef.current) return;
     if (metresBlock()) { setVoxelError({ text: metresBlock() }); return; } // TASKS.csv #5340: the value is looked up where the hole runs
     // TASKS.csv #1791 (review #1646, Kodiak) — with no collars no hole can be placed: 'No drillhole passes through' read as if holes had missed it
-    if (!(collars || []).some((c) => Number.isFinite(c?.x) && Number.isFinite(c?.y) && Number.isFinite(c?.z))) { setVoxelError({ text: tr("No drillholes can be placed: the project has no collar coordinates. Import the collars to evaluate \"{name}\" along the holes.", { name: model.name }) }); return; }
+    if (!(collars || []).some((c) => Number.isFinite(c?.x) && Number.isFinite(c?.y) && Number.isFinite(c?.z))) { setVoxelError({ text: tr("The project has no collar coordinates. Import the collars to evaluate \"{name}\".", { name: model.name }) }); return; }
     evaluatingRef.current = true;
     const nHoles = (collars || []).filter((c) => Number.isFinite(c?.x) && Number.isFinite(c?.y) && Number.isFinite(c?.z)).length;
     setVoxelError({ info: true, text: tr("Evaluating \"{name}\" ({cells} cells) along {holes} hole(s)…", { name: model.name, cells: (model.cells?.length || 0).toLocaleString(), holes: nHoles.toLocaleString() }) });
@@ -99,7 +99,7 @@ export function useBlockModelActions() {
     const onHoles = `On holes: ${model.name}${countedTag(model)}`;
     if (beyond && model.unmeasured !== "colour") { rows = rows.filter((r) => !r.unmeasured); holes = new Set(rows.map((r) => r.hole_id)).size; ground += " " + groundLeftOut(beyond); }
     const secs = (performance.now() - t0) / 1000;
-    if (!rows.length) { setVoxelError({ text: tr("No drillhole passes through \"{name}\".", { name: model.name }) + ground }); return; }
+    if (!rows.length) { setVoxelError({ text: beyond ? tr("\"{name}\": the holes cross only extrapolated ground.", { name: model.name }) /* #5877: they do pass */ : tr("No drillhole passes through \"{name}\".", { name: model.name }) + ground }); return; }
     const discrete = model.colorMode === "discrete";
     const labelOf = (v) => (model.valueLabels && model.valueLabels[v]) || v;
     const out = rows.map(({ unmeasured: _u, ...r }) => ({ ...r, value: discrete ? labelOf(r.value) : r.value, modelled: true, ...(discrete ? {} : { numeric: true }), modelColor: colorForVoxelValue(model, r.value) }));

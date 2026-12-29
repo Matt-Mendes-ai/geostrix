@@ -3,7 +3,7 @@
 import React from "react";
 import { greyClash } from "../lib/layers.js";
 import { t as tr } from "../lib/i18n.js";
-import { groundIncluded } from "../lib/unmeasuredText.js"; // TASKS.csv #5863
+import { groundIncluded, greyWord } from "../lib/unmeasuredText.js"; // TASKS.csv #5863
 import { Segmented } from "./toolParts.jsx";
 
 const LINE_FROM = 0.05; // the share of the area from which the line is said: below it there is next to nothing unmeasured between the lines
@@ -27,7 +27,7 @@ export default function UnmeasuredChoice({ model, onUpdate }) {
     <div style={{ marginTop: 7 }}>
       {/* again: #5911 — Hidden, lit because these colours hold a grey (greyOff), is chosen by pressing it: it then stays when the colours change */}
       <Segmented fill again={!!model.greyOff} label={tr("Extrapolated ground")} value={model.unmeasured} onChange={(v) => onUpdate(model.id, { unmeasured: v, greyOff: undefined })}
-        options={[!clash && ["grey", tr("Grey")], ["hide", tr("Hidden")], ["colour", tr("In colour")]].filter(Boolean)} />
+        options={[!clash && ["grey", greyWord(model)], ["hide", tr("Hidden")], ["colour", tr("In colour")]].filter(Boolean)} />
       {clash && <div style={{ ...small, color: "var(--color-text-muted)" }}>{model.greyOff ? tr("Hidden while the colours hold a grey.") : tr("No grey: these colours hold one.")}</div>}
       {model.unmeasured === "colour" && <div style={{ ...small, color: "var(--color-warn-text)" }}>{groundIncluded()}</div>}
       <ReachLine model={model} />

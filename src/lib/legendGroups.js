@@ -10,7 +10,8 @@ import { fieldRamp, fieldRampLegend } from "./customColour.js"; // TASKS.csv #39
 import { widthScale, widthLegendGroup } from "./widthBy.js"; // TASKS.csv #3942
 import { assayBarScale, mineralBarScale, barLegendGroup, mineralBarColour } from "./traceBarsData.js"; // TASKS.csv #3943
 import { slicesModule } from "./viewer/slicesRegistry.js"; // TASKS.csv #3990 — the slices' module when loaded (it is, while a layer draws in slices)
-import { LAYER_META, CATEGORICAL_SAFE_COLORS, colorForMedium, unmeasuredShown, UNMEASURED_GREY } from "./layers.js";
+import { LAYER_META, CATEGORICAL_SAFE_COLORS, colorForMedium, unmeasuredShown, UNMEASURED_GREY, bandOf } from "./layers.js";
+import { isStriped, stripeSwatch } from "./stripes.js"; // TASKS.csv #5877
 import { STRUCTURE_CLASS_COLORS, STRUCTURE_CLASS_LABELS } from "./mapLayers.js"; // TASKS.csv #1437
 import { legendScale, clippedEnds, distinctBoundFormat } from "./legendScale.js";
 import { t as tr } from "./i18n.js"; // TASKS.csv #3719 (g) — the unsampled group's two words follow the language
@@ -223,6 +224,8 @@ export function voxelLegendLabel(m, base, u) {
   const noUnit = !u && !m.params?.unit && !MADE_HERE.test(String(m.source || "")) ? ` · ${tr("unit not stated")}` : "";
   return named + noUnit;
 }
+// #5877 — a striped model's row: its swatch, and the colours of its stripes for the pictures that draw their own
+const stripedKey = (m, lo, hi) => { const stripes = [0, 0.33, 0.67, 1].map((t) => bandOf(m)(lo + t * (hi - lo))); return { stripes, svg: stripeSwatch(stripes) }; };
 export function voxelLegendGroups(voxelModels, { ground = true } = {}) { // ground: false where no unmeasured block is drawn (a section that crosses none)
   const groups = [];
   (voxelModels || []).forEach((m) => {
@@ -242,7 +245,7 @@ export function voxelLegendGroups(voxelModels, { ground = true } = {}) { // grou
     if (g.ramp && voxelStretch(m)) g.ramp = { ...g.ramp, ...(/^≤ /.test(g.ramp.minLabel) ? { minLabel: `${g.ramp.minLabel} (P2)` } : {}), ...(/^≥ /.test(g.ramp.maxLabel) ? { maxLabel: `${g.ramp.maxLabel} (P98)` } : {}) }; // #3765 — the clipped ends are the 2nd and 98th percentiles
     const seen = ground ? unmeasuredShown(m) : "";
     if (seen === "colour") { g.note = groundIncluded(); g.ground = true; } // TASKS.csv #5863 — In colour: nothing else on a figure tells it from measured ground
-    if (seen === "grey") { const row = [tr("Extrapolated"), UNMEASURED_GREY]; if (g.ramp) g.after = [row]; else g.items = [...g.items, row]; } // TASKS.csv #5863 — after: swatches under a ramp
+    if (seen === "grey") { const row = [tr("Extrapolated"), UNMEASURED_GREY, ...(isStriped(m) ? [stripedKey(m, lo, hi)] : [])]; if (g.ramp) g.after = [row]; else g.items = [...g.items, row]; } // TASKS.csv #5863 — after: swatches under a ramp
     groups.push(g);
   });
   return groups;
