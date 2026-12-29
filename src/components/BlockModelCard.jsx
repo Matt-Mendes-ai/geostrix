@@ -109,7 +109,7 @@ export default function BlockModelCard({ open, onOpen, withSet = false /* #3014 
         <span className="sp-row-more" aria-hidden="true" onClick={() => onOpen(!open)}>{open ? <ChevronDown size={14} /> : <ChevronRight size={14} className="sp-flip" />}</span>
       </div>
       <NarrowRangeNote of={model} />
-      {isOldSgrid(model) && <small data-old-sgrid="" style={{ color: "var(--color-warn-text)" }}>{tr("From an older import, too thick on slopes: import the file again.")}</small>}{/* #5995 */}
+      {isOldSgrid(model) && <small data-old-sgrid="" style={{ color: "var(--color-warn-text)" }}>{tr("Too thick on slopes: import the file again.")}</small>}{/* #5995 */}
       {isTurned(model) && <small data-turned="" style={{ color: "var(--color-warn-text)" }}>{turnedText(model)}</small>}{/* TASKS.csv #5304 */}
       {!open && <SameCells model={model} others={others} onUpdate={onUpdate} />}{/* open: the range says it */}
       {open && <>

@@ -59,7 +59,7 @@ export default function McdAnomalyPanel({ assays, assayElements, surfaceSamples,
     const put = (rows) => rows.map((r) => { const v = byRow.get(r); return v == null ? r : { ...r, values: { ...(r.values || {}), [name]: +v.toFixed(4) } }; });
     if (source === "assays") { setAssays(put(assays)); setAssayElements((prev) => [...prev, element]); }
     else { setSurfaceSamples(put(surfaceSamples)); setSurfaceElements((prev) => [...prev, element]); }
-    onNotice?.(notice("Added {name}: the robust multivariate score of {n} sample(s) on {els}; {k} lie above the 97.5 % line ({cut}). It ranks how unusual each sample's composition is; it is not a probability of mineralization.", { name, n: res.used.toLocaleString(), els: chosen.join(", "), k: res.flagged.toLocaleString(), cut: res.cutoff.toFixed(2) }));
+    onNotice?.(notice("Added {name}: the robust multivariate score of {n} sample(s) on {els}; {k} lie above the 97.5 % line ({cut}). It ranks how unusual each composition is, not the probability of mineralization.", { name, n: res.used.toLocaleString(), els: chosen.join(", "), k: res.flagged.toLocaleString(), cut: res.cutoff.toFixed(2) }));
     onClose();
   };
   const top = useMemo(() => (shown ? shown.pool.map((r, i) => [r, shown.r.scores[i]]).filter(([, v]) => v != null).sort((a, b) => b[1] - a[1]).slice(0, 8) : []), [shown]);
