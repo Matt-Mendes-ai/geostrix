@@ -25,9 +25,12 @@ import { projectTargetEpsg } from "./projectTarget.js"; // TASKS.csv #5417
 // MGA numbers, 6,240 km from the collars, saying 'the project has no coordinate system yet'.
 // source / mineSource (TASKS.csv #2684): a Source CRS chosen in the Boundaries / Claims pane (components/SourceCrsField.jsx) over the file's
 // own: an EPSG code, or "mine" with mineSource = lib/mineGrid.js mineSourceOf(project) ('Local mine grid (no CRS)')
+const epsgOf = (parsed) => Number(parsed.epsg) || (parsed.prjWkt ? guessEpsgFromPrjWkt(parsed.prjWkt) : null) || null;
+export const statesCrs = (parsed) => !!epsgOf(parsed); // TASKS.csv #6051
+export const partsOf = (features) => (features || []).flatMap((f) => (f.parts?.length ? f.parts : [f.geometry || []]));
 export async function vectorToBoundaryPolylines(parsed, projectEpsg, { mineGrid = null, collars = null, tie = null, source = null, mineSource = null } = {}) {
   const dst = Number(projectEpsg) || null;
-  const src = Number(parsed.epsg) || (parsed.prjWkt ? guessEpsgFromPrjWkt(parsed.prjWkt) : null) || null;
+  const src = epsgOf(parsed);
   const box = () => partsBox((parsed.features || []).flatMap((f) => (f.parts?.length ? f.parts : [f.geometry])));
   const { T, note, mineGridUsed } = await boundaryCrsTransform({ src, prjWkt: parsed.prjWkt, dst, box, mineGrid, collars, tie, source, mineSource });
   const closed = parsed.geomType === "polygon";

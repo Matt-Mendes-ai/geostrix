@@ -37,18 +37,23 @@ export async function askCrsForRows({ file, headers, rows, x, y, what = "points"
 // is any of these numbers a place on a map? Not when all could be degrees; `x`, `y`: how far from 0, 0 a file's own distances may reach
 export const isPlace = (points, x = 180, y = 90) => points.some((p) => Math.abs(p.x) > x || Math.abs(p.y) > y);
 let turn = Promise.resolve();
-export function askCrsIfUnset(project, { gone = null, ...file }) {
+const putOff = new WeakSet(); // TASKS.csv #6051 — the picks answered "later": their other files are not asked about again
+export function askCrsIfUnset(project, { gone = null, pick = null, ...file }) { // pick: any object that stands for the files picked together
   const unset = () => project()?.crsSet === false && !project()?.localGrid;
   const mine = turn.then(async () => {
-    if (gone?.(true) || !unset()) return null; // gone: its rows go into its own project as before (#5487), never asked about over another
+    if (gone?.(true) || !unset() || (pick && putOff.has(pick))) return null; // gone: its rows go into its own project as before (#5487), never asked about over another
     const a = await askCrsForRows(file);
     if (a === undefined) return undefined;
+    if (!a && pick) putOff.add(pick);
     for (let i = 0; i < (a ? 50 : 3) && unset(); i++) await new Promise((r) => setTimeout(r, 10)); // the store shows the answer a render later
     return Number(a) || null;
   });
   turn = mine.catch(() => null);
   return mine;
 }
+// TASKS.csv #6051 — for a file that states no CRS, from the coordinates read in it ([{ x, y }]); nothing is asked when they could all be degrees
+export const askCrsOfPoints = (project, { points, ...file }) => (points?.length && isPlace(points) ? askCrsIfUnset(project, { headers: [], rows: [], points, ...file }) : Promise.resolve(null));
+export const boxCorners = ([x0, y0, x1, y1]) => [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x0, y: y1 }, { x: x1, y: y1 }];
 // the four corners in plan, for the window's "where would they be"; null with nothing in it: of a block model's cells ([{ x, y, dx, dy }]),
 export const cellCornersXY = (cells) => importCornersXY({ voxelModels: [{ cells }] });
 // or of all an OMF or .geoh5 holds: its points, lines and surfaces (flat x, y, z from their origin) and its block models
