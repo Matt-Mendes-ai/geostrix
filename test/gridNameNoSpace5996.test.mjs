@@ -41,8 +41,8 @@ test("a column of MGA55 is one frame with its datum open; beside MGA94_55 it is 
 });
 
 test("the import hands that choice to the CRS question, with one short line; Maps > A file takes the project's datum when it is one of the two", () => {
-  const u = read("src/modules/viewer/importPipelineImpl.js");
-  assert.match(u, /const byCols = crsFamilyFromColumns\(\[xc, yc\]\.filter\(Boolean\)\), family = byCols \|\| frame\?\.family \|\| null;/);
+  const u = read("src/modules/viewer/importPipelineCrs.js");
+  assert.match(u, /const byCols = crsFamilyFromColumns\(\[x, y\]\.filter\(Boolean\)\), family = byCols \|\| frame\?\.family \|\| null;/);
   assert.match(u, /: zones\?\.zone \? tr\("\{file\}: \{col\} says \{name\}\."/);
   assert.match(read("src/components/ProjectCrsModal.jsx"), /family\.zone \? `\$\{family\.grid\} \$\{family\.zone\}`/);
   assert.match(read("src/modules/CartographyModule.jsx"), /frame\.family\.codes\.includes\(Number\(project\?\.epsg\)\)/);

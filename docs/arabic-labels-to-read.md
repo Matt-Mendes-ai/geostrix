@@ -161,3 +161,22 @@ take its row out of this list. `test/arabicLabelsToRead5779.test.mjs` fails if a
 | English | Arabic | Where |
 | --- | --- | --- |
 | `{file}: {col} says {name}.` | {file}: يذكر {col} ‏{name}. | the CRS window, over its list |
+
+## The CRS window for any points, not only collars (#6031)
+
+Reworded from the collars' sentences: "points" or "coordinates" for "collars".
+
+| English | Arabic | Where |
+| --- | --- | --- |
+| `— your points land {km} km from here` | — تقع نقاطك على بعد {km} كم من هنا | the CRS window |
+| `— the points do not fit this CRS` | — لا تتوافق النقاط مع نظام الإحداثيات هذا | the CRS window |
+| `The coordinates don't fit this CRS (they land off the globe), so it is the wrong one.` | لا تناسب الإحداثيات هذا النظام (تقع خارج الكرة الأرضية)، لذا هو الخاطئ. | the CRS window |
+| `{file}: which coordinate system are these coordinates in? No conversion is made.` | {file}: في أي نظام إحداثيات كُتبت هذه الإحداثيات؟ لا يجري أي تحويل. | the CRS window |
+| `The {col} column names a local grid ({name}), not a map projection: no CRS here places it on the map.` | يسمّي العمود {col} شبكة محلية ({name})، لا إسقاطًا خرائطيًا: لا يضعها أي نظام إحداثيات هنا على الخريطة. | the CRS window |
+| `{n} of {of} points have eastings {x0}–{x1} and northings {y0}–{y1}, which no UTM / MGA zone has: they look like a local mine grid.` | لدى {n} من أصل {of} نقطة شرقيات {x0}–{x1} وشماليات {y0}–{y1} لا توجد في أي منطقة UTM / MGA: تبدو شبكة منجم محلية. | the CRS window |
+| `{grid} zones (from the column names), with where the points would land` | مناطق {grid} (من أسماء الأعمدة)، مع موقع النقاط في كل منها | the CRS window |
+| `— at {where}` | — عند {where} | the CRS window |
+| `— the points do not fit this zone` | — لا تقع النقاط ضمن هذه المنطقة | the CRS window |
+| `{file}: check EPSG:{code} on the map, then use it: the column names give it. No conversion is made.` | {file}: تحقق من EPSG:{code} على الخريطة ثم استخدمه: أسماء الأعمدة تذكره. لا يجري أي تحويل. | the CRS window |
+| `{file}: pick the zone where these points land: the {cols} column names say {grid}, but not which zone. No conversion is made.` | {file}: اختر النطاق الذي تقع فيه هذه النقاط: تقول أسماء الأعمدة {cols} إنها {grid} دون ذكر النطاق. لا يجري أي تحويل. | the CRS window |
+| `{far} of the {total} points land over 50 km from the others (up to {km} km), so no single CRS places them all.` | {far} من {total} نقطة تقع على بعد يزيد على 50 كم من البقية (حتى {km} كم)، فلا نظام واحد يضعها كلها. | the CRS window |

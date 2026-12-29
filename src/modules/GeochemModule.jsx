@@ -134,7 +134,7 @@ import { axisOf, xyDiagram, xyStats, elementsWithoutValues, ternaryDiagram, TERN
 import { numericSourceChoices, sourceLabel } from "../lib/numericSources.js"; // TASKS.csv #1678
 import { keptMemo } from "../lib/keptMemo.js"; // TASKS.csv #3120 — the derived samples kept across tab visits
 import { surfaceDiagramRows, rockCodeFields, surfaceCodeMap } from "../lib/surfaceDiagramRows.js"; // TASKS.csv #4203 — the diagrams can read the surface samples
-import { requestProjectCrs } from "../lib/projectCrsRequest.js"; // TASKS.csv #1445
+import { askCrsForRows } from "./viewer/importPipelineCrs.js"; // TASKS.csv #1445, #6031
 import { isMineSource, mineSourceOf, mineSourceToProject, mineSourceSentence } from "../lib/mineGrid.js"; // TASKS.csv #2684 — 'Local mine grid' as the samples' Source CRS
 import { flagColumns, flagQualifier, censoredSamples, overAfterFill } from "../lib/assayFlags.js"; // TASKS.csv #2018
 import { groupShapefileParts, parseVectorFile } from "../lib/viewer/importHelpers.js"; // TASKS.csv #2016
@@ -1249,10 +1249,9 @@ export default function GeochemModule() {
     const rowAt = allRows.map((r) => ({ lon: num(r[mapping.x]), lat: num(r[mapping.y]) })).find((q) => Number.isFinite(q.lon) && Number.isFinite(q.lat) && Math.abs(q.lon) <= 180 && Math.abs(q.lat) <= 90) || null;
     // TASKS.csv #1445 (review #1352) — the dialog says 'GeoStrix asks on import' when the project CRS was never chosen, and nothing asked:
     // rocks.csv came in with the project still 'CRS: not set'. Now it asks, as a collar import does, showing where the samples would land
-    // (projected coordinates; latitude / longitude goes through the adopt step below, #1148). 'Decide later' imports them as before.
-    if (project?.crsSet === false && !project?.localGrid /* #2180 */ && !fromEpsg && !rowAt && !mineSrc /* #2684 */) {
-      const pts = allRows.slice(0, 2000).map((r) => ({ x: num(r[mapping.x]), y: num(r[mapping.y]) })).filter((q) => Number.isFinite(q.x) && Number.isFinite(q.y));
-      const picked = await requestProjectCrs(tr("These samples' coordinates need the project's coordinate system: choose the one they are in."), pts);
+    // (latitude / longitude has its Source CRS and goes through the adopt step below, #1148). 'Decide later' imports them as before.
+    if (project?.crsSet === false && !project?.localGrid /* #2180 */ && !fromEpsg && !mineSrc /* #2684 */) { // #6031 — also when a row could be degrees (0, 0; a small grid): the dialog has asked about those (Metres)
+      const picked = await askCrsForRows({ file: modal.fileName, headers: modal.headers, rows: allRows, x: mapping.x, y: mapping.y });
       if (picked === undefined) return; // #5436 taken down
       if (picked) toEpsg = Number(picked);
     }

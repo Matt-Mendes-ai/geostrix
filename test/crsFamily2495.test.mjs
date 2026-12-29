@@ -43,15 +43,15 @@ test("each zone lands the collars somewhere different: zone 50 puts the review's
 });
 
 test("the import passes the mapped columns' family to the CRS dialog, which lists its zones", () => {
-  const u = readFileSync(new URL("../src/modules/viewer/importPipelineImpl.js", import.meta.url), "utf8");
-  assert.match(u, /const byCols = crsFamilyFromColumns\(\[xc, yc\]\.filter\(Boolean\)\), family = byCols/);
+  const u = readFileSync(new URL("../src/modules/viewer/importPipelineCrs.js", import.meta.url), "utf8");
+  assert.match(u, /const byCols = crsFamilyFromColumns\(\[x, y\]\.filter\(Boolean\)\), family = byCols/);
   assert.match(u, /const zones = !named && family && !frame\?\.local && !small \? family : null;/);
-  assert.match(u, /pts, named, \{ family: zones \}\);/);
+  assert.match(u, /pts, named, \{ family: zones, what \}\);/);
   const r = readFileSync(new URL("../src/lib/projectCrsRequest.js", import.meta.url), "utf8");
   assert.match(r, /family: opts\.family \|\| null/);
   const a = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
   assert.match(a, /family=\{crsRequest\.family \|\| null\}/);
   const m = readFileSync(new URL("../src/components/ProjectCrsModal.jsx", import.meta.url), "utf8");
-  assert.match(m, /familyZones\.map\(\(c\) => option\(c, c\.landing \? tr\("— collars at \{where\}"/);
+  assert.match(m, /familyZones\.map\(\(c\) => option\(c, c\.landing \? tr\("— at \{where\}"/);
   assert.match(m, /The file cannot tell \{a\} from \{b\}: choose the datum the coordinates were surveyed in\./);
 });

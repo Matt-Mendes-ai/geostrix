@@ -53,6 +53,7 @@ import { rasterFileSet, ersDataOf, setErsData } from "../../lib/rasterSideFiles.
 import { ersDataName } from "../../lib/erMapper.js";
 import { sideFileCrs } from "../../lib/geosoftXml.js"; // TASKS.csv #2901; sideFileCrs: #4277 (a Geosoft .gi too)
 import { requestProjectCrs } from "../../lib/projectCrsRequest.js"; // TASKS.csv #615
+import { askCrsForRows } from "./importPipelineCrs.js"; // #615; samples and structures ask by it too: #6031
 import { collarAlwaysKept, firstPerHole } from "../../lib/collarAttrs.js"; // TASKS.csv #2492 / #2190; firstPerHole: #2172
 import { surveyAttitudeOf } from "../../lib/collarAttrExport.js"; // TASKS.csv #3875 - the attitude a re-imported table set took from its survey
 import { surveyMethodKey, surveyMethodByHole, foldCaseVariants } from "../../lib/surveyMethod.js"; // TASKS.csv #2494
@@ -1263,29 +1264,7 @@ export function makeImportPipeline(ctx, h) {
   const askCrsForCollars = async (m) => {
     const live = importStateRef.current;
     if (m.target !== "collars" || live.project?.crsSet !== false || live.project?.localGrid || m.sourceEpsg || (m.perRowEpsgCol && (m.allRows || []).some((r) => epsgOfCell(r[m.perRowEpsgCol], crsName, (t) => crsCodeByName(t, listSupportedCrs())))) /* #4148: a column that names no CRS is no answer */ || m.localGridOn) return; // localGrid: #2180 — not asked again
-    const xc = m.mapping?.x, yc = m.mapping?.y;
-    const pts = xc && yc ? (m.allRows || []).map((r) => ({ x: parseFloat(String(r[xc]).replace(",", ".")), y: parseFloat(String(r[yc]).replace(",", ".")) })).filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y)) : null;
-    const { epsgFromColumns, gridFrameFromRows, smallGridCoordinates, crsFamilyFromColumns } = await import("../../lib/crsFromColumns.js"); // #1345 — the headers may name it
-    const hdrs = m.headers || Object.keys((m.allRows || [])[0] || {}), file = String(m.fileName).replace(/ \(\d+ more queued\)$/, "");
-    // TASKS.csv #2155 / #2156 / #2181 — or the rows' own grid name (GRIDNAME = MGA94_51), a local grid, frames mixed in one file, eastings no zone has
-    const frame = gridFrameFromRows(hdrs, m.allRows), small = smallGridCoordinates(pts);
-    // TASKS.csv #2495 — the MAPPED coordinate columns named after a grid family (MGA_E / MGA_N): its zones, each with where the collars land
-    // (one code when the header names the zone and datum, MGA94_50_E: chosen like a named CRS)
-    const byCols = crsFamilyFromColumns([xc, yc].filter(Boolean)), family = byCols || frame?.family || null; // frame: #5996 — "MGA55" in the rows
-    const byHeader = epsgFromColumns(hdrs) || (family?.codes.length === 1 ? family.codes[0] : null), named = byHeader || frame?.epsg || null;
-    const zones = !named && family && !frame?.local && !small ? family : null; // not over a local grid's own warning
-    const fr = (g) => tr("{name}: {n} row(s)", { name: g.name, n: g.rows });
-    const warn = [
-      frame?.mixed ? tr("Import each group as its own file: the {col} column names more than one coordinate system ({list}).", { col: frame.cols.join(" / "), list: frame.groups.slice(0, 4).map(fr).join(", ") }) : "",
-      !frame?.mixed && frame?.local ? tr("The {col} column names a local grid ({name}), not a map projection: no CRS here places these collars on the map.", { col: frame.cols.join(" / "), name: frame.groups[0].name }) : "",
-      small && !frame?.local ? tr("{n} of {of} collars have eastings {x0}–{x1} and northings {y0}–{y1}, which no UTM / MGA zone has: they look like a local mine grid.", { n: small.n, of: small.of, x0: Math.round(small.x[0]).toLocaleString(), x1: Math.round(small.x[1]).toLocaleString(), y0: Math.round(small.y[0]).toLocaleString(), y1: Math.round(small.y[1]).toLocaleString() }) : "",
-    ].filter(Boolean).join(" ");
-    const chosen = await requestProjectCrs((named
-      ? (byHeader ? tr("{file}: check EPSG:{code} on the map, then use it: the column names say these collars are in it. No conversion is made.", { file, code: named })
-        : tr("{file}: the {col} column says {name} (EPSG:{code}), chosen below. Check it on the map, then use it. They are placed as they are, with no conversion.", { file, col: frame.cols.join(" / "), name: frame.groups[0].name, code: named }))
-      : zones?.zone ? tr("{file}: {col} says {name}.", { file, col: (byCols || frame).cols.join(" / "), name: `${zones.grid} ${zones.zone}` }) // #5996
-      : zones ? tr("{file}: pick the zone where these collars land: the {cols} column names say {grid}, but not which zone. No conversion is made.", { file, cols: zones.cols.join(" / "), grid: zones.grid }) // #2495
-      : `${file}: which coordinate system are these collar coordinates in? They are placed as they are, with no conversion.`) + (warn ? ` ${warn}` : ""), pts, named, { family: zones });
+    const chosen = await askCrsForRows({ file: String(m.fileName).replace(/ \(\d+ more queued\)$/, ""), headers: m.headers, rows: m.allRows, x: m.mapping?.x, y: m.mapping?.y, what: "collars" });
     if (chosen) importStateRef.current = { ...importStateRef.current, project: { ...importStateRef.current.project, epsg: chosen, crsSet: true } };
   };
 

@@ -226,7 +226,7 @@ export default function App() {
   // TASKS.csv #615 — one project-CRS dialog for every request (status bar, imports, online fetches); a second request
   // while one is open is answered with the same choice
   const [crsRequest, setCrsRequest] = useState(null); // { reason, resolvers: [] }
-  useEffect(() => onProjectCrsRequest(({ reason, points, suggested, noLocalGrid, family, resolve }) => setCrsRequest((cur) => (cur ? { ...cur, resolvers: [...cur.resolvers, resolve] } : { reason, points, suggested, noLocalGrid, family, resolvers: [resolve] }))), []); // noLocalGrid: #2621; family: #2495
+  useEffect(() => onProjectCrsRequest(({ reason, points, suggested, noLocalGrid, family, what, resolve }) => setCrsRequest((cur) => (cur ? { ...cur, resolvers: [...cur.resolvers, resolve] } : { reason, points, suggested, noLocalGrid, family, what, resolvers: [resolve] }))), []); // noLocalGrid: #2621; family: #2495
   const finishCrsRequest = (epsg) => setCrsRequest((cur) => { cur?.resolvers.forEach((r) => r(epsg)); return null; });
   // TASKS.csv #2177 — a table too large for memory: its columns chosen before the read (lib/tabular.js asks)
   const [subsetRequest, setSubsetRequest] = useState(null);
@@ -820,7 +820,7 @@ export default function App() {
       <StatusBar worldCursor={viewerShown || active === "maps"} /* #3229 — Layout's cursor is in page units */ onEpsg={() => requestProjectCrs()} pyStatus={pyStatus} updater={updater} onHelp={() => openHelp(null) /* TASKS.csv #3534 — the Help button opens Help; shortcuts and About are one click inside it */} onPython={() => setShortcutsTab("python")} onAiAccess={() => setAiAccessOpen(true)} />
       <ExportToast />
       {subsetRequest && <Suspense fallback={null}><TableColumnsModal name={subsetRequest.name} preview={subsetRequest.preview} budget={subsetRequest.budget} onDone={(v) => { subsetRequest.resolve(v); setSubsetRequest(null); }} /></Suspense>}
-      {crsRequest && <Suspense fallback={null}><ProjectCrsModal reason={crsRequest.reason} points={crsRequest.points} suggested={crsRequest.suggested} noLocalGrid={!!crsRequest.noLocalGrid} family={crsRequest.family || null} onDone={finishCrsRequest} /></Suspense>}
+      {crsRequest && <Suspense fallback={null}><ProjectCrsModal reason={crsRequest.reason} points={crsRequest.points} suggested={crsRequest.suggested} noLocalGrid={!!crsRequest.noLocalGrid} family={crsRequest.family || null} what={crsRequest.what} onDone={finishCrsRequest} /></Suspense>}
       {licensesOpen && <Suspense fallback={null}><LicensesModal onClose={() => setLicensesOpen(false)} /></Suspense>}
       {aiAccessOpen && <Suspense fallback={null}><AiAccessModal onClose={() => setAiAccessOpen(false)} /></Suspense>}{/* TASKS.csv #3190 */}
       {(importGate.held > 0 || importGate.lost > 0) && ( /* TASKS.csv #3931 — the files a pane was given while a project was coming forward */

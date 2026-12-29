@@ -24,7 +24,7 @@ export async function runImport(start, act) {
   const { makeImportPipeline } = await pipeline();
   const S = { collars: [], survey: [], layers: {}, customLayers: [], notices: [], asked: [], project: { name: "Synthetic", epsg: 26909, crsSet: true }, queue: [], modal: null, ...start };
   const up = (k) => (f) => { S[k] = typeof f === "function" ? f(S[k]) : f; };
-  const ref = { get current() { return S; } };
+  const ref = { get current() { return S; }, set current(v) { Object.assign(S, v); } };
   const base = { startBatch: () => () => false, importModal: S.modal, project: S.project, collars: S.collars, survey: S.survey, layers: S.layers, customLayers: S.customLayers, importStateRef: ref, layerGroupsRef: { current: {} },
     sceneRef: { current: { getObjectByName: () => ({ add() {} }) } }, setCollars: up("collars"), setSurvey: up("survey"), setLayers: up("layers"), setCustomLayers: up("customLayers"), setNotices: up("notices"),
     setImportModal: (m) => { if (m && typeof m === "object") S.asked.push(m); } };

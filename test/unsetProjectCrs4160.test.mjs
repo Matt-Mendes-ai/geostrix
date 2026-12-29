@@ -66,7 +66,7 @@ test("#4160: the start dialog and the import paths read the project's CRS throug
   assert.match(read("../src/modules/RasterModule.jsx"), /crsUnset: project\?\.crsSet === false/);
   assert.match(read("../src/modules/GeochemModule.jsx"), /let toEpsg = projectTargetEpsg\(project\) \? Number\(project\.epsg\) : null;/, "surface samples");
   const sm = read("../src/components/SurfaceMappingPanel.jsx");
-  assert.match(sm, /let dst = Number\(projectTargetEpsg\(project\)\) \|\| 0/, "structures");
+  assert.match(sm, /let dst = Number\(projectTargetEpsg\(project\)\) \|\| askedEpsg/, "structures");
   assert.equal((sm.match(/sourceEpsg: projectTargetEpsg\(project\) \? String\(project\.epsg\) : ""/g) || []).length, 3, "the structures' Source CRS default");
   assert.match(read("../src/modules/viewer/importPipelineImpl.js"), /if \(!d \|\| !live\.setEpsg\) \{ const t = projectTargetEpsg\(live\.project\); return t == null \? null : Number\(t\); \}/);
 });

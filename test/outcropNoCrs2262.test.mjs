@@ -5,8 +5,8 @@ import { readFileSync } from "node:fs";
 
 const s = readFileSync(new URL("../src/components/SurfaceMappingPanel.jsx", import.meta.url), "utf8");
 
-test("the north conversion tests crsSet, not only the (placeholder) epsg", () => {
-  assert.ok(s.includes("if (!dst || project?.crsSet === false) { setStructMsg({ ok: false, text: tr(\"The project has no coordinate system yet"));
+test("the north conversion tests the CRS the rows go into (#6031: the one just chosen too), never the placeholder", () => {
+  assert.ok(s.includes("if (!dst) { setStructMsg({ ok: false, text: tr(\"The project has no coordinate system yet"));
 });
 
 test("the Map layers and structure CRS defaults say the CRS is not chosen yet", () => {
