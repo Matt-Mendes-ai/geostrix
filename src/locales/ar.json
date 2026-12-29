@@ -18856,5 +18856,6 @@
   "This shows under 2 % of the model.": "يُظهر هذا أقل من 2 % من النموذج.",
   "Older rule: hidden under {p} % of the best-seen cell.": "قاعدة أقدم: يُخفى ما دون {p} % من أفضل خلية رؤية.",
   "Core readings": "قياسات اللب",
-  "No dip from alpha/beta ({n}): {why}.": "لا ميل من ألفا/بيتا ({n}): {why}."
+  "No dip from alpha/beta ({n}): {why}.": "لا ميل من ألفا/بيتا ({n}): {why}.",
+  "\"{label}\": the {n} oriented-core vein measurement(s) at the intercepts average {dip}° / {dipDir}°{spread}, {angle}° from the plane fitted to the midpoints. All are in {hole}: the dip can be typed.": "\"{label}\": متوسط قياسات العروق الـ{n} في اللب الموجّه عند التقاطعات هو {dip}° / {dipDir}°{spread}، على بعد {angle}° من المستوى الملائم للنقاط الوسطى. كلها في {hole}: يمكن كتابة الميل."
 }

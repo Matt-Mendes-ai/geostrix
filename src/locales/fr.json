@@ -18856,5 +18856,6 @@
   "This shows under 2 % of the model.": "Cela montre moins de 2 % du modèle.",
   "Older rule: hidden under {p} % of the best-seen cell.": "Ancienne règle : masqué sous {p} % de la cellule la mieux vue.",
   "Core readings": "Mesures sur carotte",
-  "No dip from alpha/beta ({n}): {why}.": "Pas de pendage d'après alpha/bêta ({n}) : {why}."
+  "No dip from alpha/beta ({n}): {why}.": "Pas de pendage d'après alpha/bêta ({n}) : {why}.",
+  "\"{label}\": the {n} oriented-core vein measurement(s) at the intercepts average {dip}° / {dipDir}°{spread}, {angle}° from the plane fitted to the midpoints. All are in {hole}: the dip can be typed.": "« {label} » : les {n} mesures de veines sur carotte orientée aux intersections donnent en moyenne {dip}° / {dipDir}°{spread}, à {angle}° du plan ajusté aux points milieux. Toutes sont dans {hole} : le pendage peut être saisi."
 }

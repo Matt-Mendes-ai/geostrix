@@ -313,7 +313,7 @@ test("#6011 core on one side of a fault leaves the other side on its own plane, 
     const r = await sided({ drop, structure: coreAt(W, 65, 2) }), { steep, flat } = bySide(r);
     assert.deepEqual(r.sheets.map((s) => s.holes), [8, 7]); assert.equal(r.sheets[0] === steep, drop[0] === "CS-1150-3");
     assert.deepEqual([steep.dip, flat.dip], [65, 10]); assert.deepEqual([steep.from, flat.from], [FIT, FIT]); assert.equal(flat.over, undefined); assert.equal(flat.core, undefined);
-    assert.equal(says(r.x, /oriented-core vein measurement/).length, 1, "the check is said of the side that has the core");
+    assert.equal(says(r.x, /measurement\(s\) at the intercepts average/).length, 1, "the check is said of the side that has the core");
   }
 });
 
@@ -357,4 +357,12 @@ test("#6011 three blocks, a typed dip, and no fault", async () => {
   } finally { SIDED.length = 16; }
   const typed = await sided({ structure: coreAt(W, 65, 2), over: { veinDip: "40", veinDipDir: "90" } }); assert.ok(typed.sheets.length >= 2 && typed.sheets.every((s) => s.dip === 40 && s.from === "user-supplied" && s.core === undefined));
   const whole = await sided({ faults: [], structure: coreAt(W, 65, 2) }); assert.ok(whole.sheets.every((s) => s.from.startsWith("oriented-core override: mean of 4 measurement(s), "))); assert.deepEqual(whole.sheets[0].core, ["CS-1000-0 (2)", "CS-1050-1 (2)"]);
+});
+
+test("#6013 core in one hole only: the walls stay on the plane through the holes, and the notice names the hole, how far off it is and that the dip can be typed", async () => {
+  const top = (c) => 60 + tan(10) * (c.x - 1000), core = (id, n) => coreAt([id], 70, n).map((r, k) => ({ ...r, dip: 70, depth: top(SIDED.find((c) => c.hole_id === id)) + 0.3 + k * 0.4 }));
+  const one = await sided({ faults: [], structure: core("CS-1100-0", 3), top }), s = one.sheets[0]; assert.deepEqual([one.sheets.length, s.dip, s.from, s.over, s.core], [1, 10, FIT, undefined, undefined]);
+  const [n] = says(one.x, /average 70° \/ 90°/); assert.match(n.text, /60° from the plane/); assert.match(n.text, / All are in CS-1100-0: the dip can be typed\.$/);
+  const two = await sided({ faults: [], structure: [...core("CS-1100-0", 2), ...core("CS-1000-1", 2)], top }); assert.ok(two.sheets.every((q) => q.over === 4));
+  assert.equal(says(two.x, /can be typed/).length, 0);
 });

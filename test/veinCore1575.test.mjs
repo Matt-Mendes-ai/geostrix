@@ -15,7 +15,7 @@ test("the angle between two attitudes' poles", () => {
 
 test("the core wins only with a well-defined mean and a real disagreement", () => {
   const fitted = { dip: 1.7, dipDir: 255.5 };
-  const vn1a = { n: 109, meanDip: 81, meanDipDir: 228, k: 3.1, alpha95: 9 };
+  const vn1a = { n: 109, holes: 40, /* many: #6013 */ meanDip: 81, meanDipDir: 228, k: 3.1, alpha95: 9 };
   const w = coreAttitudeWins(fitted, vn1a);
   assert.ok(w && w.angle > 70 && w.dip === 81 && w.dipDir === 228 && w.n === 109);
   assert.equal(coreAttitudeWins(fitted, { ...vn1a, alpha95: 20 }), null, "a loose mean (α95 20°) does not overrule the fit");

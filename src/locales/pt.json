@@ -18856,5 +18856,6 @@
   "This shows under 2 % of the model.": "Isto mostra menos de 2 % do modelo.",
   "Older rule: hidden under {p} % of the best-seen cell.": "Regra anterior: oculto abaixo de {p} % da célula mais bem vista.",
   "Core readings": "Medições do testemunho",
-  "No dip from alpha/beta ({n}): {why}.": "Sem mergulho a partir de alfa/beta ({n}): {why}."
+  "No dip from alpha/beta ({n}): {why}.": "Sem mergulho a partir de alfa/beta ({n}): {why}.",
+  "\"{label}\": the {n} oriented-core vein measurement(s) at the intercepts average {dip}° / {dipDir}°{spread}, {angle}° from the plane fitted to the midpoints. All are in {hole}: the dip can be typed.": "\"{label}\": as {n} medições de veios em testemunho orientado nas interseções têm média {dip}° / {dipDir}°{spread}, a {angle}° do plano ajustado aos pontos médios. Todas estão em {hole}: o mergulho pode ser digitado."
 }

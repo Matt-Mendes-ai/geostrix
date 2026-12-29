@@ -2802,7 +2802,7 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
         // TASKS.csv #1415 — the oriented-core vein measurements at the intercepts: the attitude when the midpoints cannot fix
         // one, a check beside the fitted plane when they can
         const { loggedVeinAttitude, loggedMeanUsable } = await import("../../lib/veinOrientations.js");
-        const { coreAttitudeWins, coreOverrideSource, coreHolesText } = await import("../../lib/veinOrientations.js"); // coreOverrideSource: #5008
+        const { coreAttitudeWins, coreOverrideSource, coreHolesText, coreInOneHole } = await import("../../lib/veinOrientations.js"); // coreOverrideSource: #5008
         const coreOf = (list) => { // TASKS.csv #6011 — the core at these intercepts: the whole vein's, or one side's of a fault
           const logged = typed ? null : loggedVeinAttitude(list, layers.structure, { veinValue }), usable = loggedMeanUsable(logged); // #5002 — not a mean with no preferred orientation
           return { logged, usable, fromLogs: usable ? `mean of ${logged.n} oriented-core vein measurement(s) at the intercepts` : null };
@@ -2998,8 +2998,9 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
           else if (pl.attitudeSource === "fitted to intercept midpoints") {
             const toN = (d, dd) => { const a = (d * Math.PI) / 180, b = (dd * Math.PI) / 180; return [Math.sin(b) * Math.sin(a), Math.cos(b) * Math.sin(a), Math.cos(a)]; };
             const [n1, n2] = [toN(pl.dip, pl.dipDir), toN(logged.meanDip, logged.meanDipDir)];
-            const angle = (Math.acos(Math.min(1, Math.abs(n1[0] * n2[0] + n1[1] * n2[1] + n1[2] * n2[2]))) * 180) / Math.PI;
-            setNotices((p) => [...p, notice("\"{label}\": the {n} oriented-core vein measurement(s) at the intercepts average {dip}° / {dipDir}°{spread}, {angle}° from the plane fitted to the midpoints.", { label, n: logged.n, dip: fmt(logged.meanDip, 0), dipDir: fmt(logged.meanDipDir, 0), spread, angle: fmt(angle, 0) })]);
+            const angle = (Math.acos(Math.min(1, Math.abs(n1[0] * n2[0] + n1[1] * n2[1] + n1[2] * n2[2]))) * 180) / Math.PI, only = coreInOneHole(pl, logged); // only: #6013
+            const said = { label, n: logged.n, dip: fmt(logged.meanDip, 0), dipDir: fmt(logged.meanDipDir, 0), spread, angle: fmt(angle, 0) };
+            setNotices((p) => [...p, only ? notice("\"{label}\": the {n} oriented-core vein measurement(s) at the intercepts average {dip}° / {dipDir}°{spread}, {angle}° from the plane fitted to the midpoints. All are in {hole}: the dip can be typed.", { ...said, hole: only.hole }) : notice("\"{label}\": the {n} oriented-core vein measurement(s) at the intercepts average {dip}° / {dipDir}°{spread}, {angle}° from the plane fitted to the midpoints.", said)]);
           }
           if (logged.noPreferred) setNotices((p) => [...p, notice("Warning: the {n} \"{name}\" picks show no preferred orientation (k = {k}, at the level of random planes), so their dips do not define one surface. Check them on the Stereonet, or give each structure its own name/ID.", { n: logged.n, name: logged.types.join(", "), k: logged.k.toFixed(1) })]);
         }
