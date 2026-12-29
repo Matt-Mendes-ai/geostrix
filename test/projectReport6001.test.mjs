@@ -81,9 +81,9 @@ test("each model's own checks, its limit, and 'Not checked' where none was run; 
     ["Au estimate", "Block model", "6,451 composites of 2 m · cap 4.76 g/t · IDW² · search 60 m · blocks 10 m", "The cap takes 31 % of the samples' metal", false],
     ["Second", "Block model", "6,451 composites of 2 m · IDW² · search 60 m · blocks 10 m", "", true]]);
   assert.deepEqual(models.map((m) => T.checkLines(m).map((c) => [c.check, c.result, c.of])), [
-    [["Composites ≥ 1 g/t inside it", "156", "285 composites ≥ 1 g/t"], ["Surface with samples on every side", "96 %", "its surface"], ["Volume that rests on one hole", "22 %", "its volume"]],
+    [["Composites ≥ 1 g/t inside it", "156", "285 composites ≥ 1 g/t"], ["Surface with samples on every side", "96 %", "Its surface"], ["Volume that rests on one hole", "22 %", "Its volume"]],
     [["SCH samples inside it", "3,894", "5,258 SCH samples"]],
-    [["Hole-out check, typical error", "0.615 g/t", "1,184 of 6,451 composites, 40 of 62 holes"], ["Plain average of the other holes", "0.655 g/t", "the same composites"]],
+    [["Hole-out check, typical error", "0.615 g/t", "1,184 of 6,451 composites, 40 of 62 holes"], ["Plain average of the other holes", "0.655 g/t", "The same composites"]],
     [["Not checked", "", ""]]]);
   const html = tab({ tab: "models", models, earlier: 1, holes: [], ctx: {} });
   assert.ok(html.indexOf("Not a resource estimate") < html.indexOf("Au &gt; 1 g/t shell"), "said at the top"); assert.match(html, /156 of 285/); assert.match(html, /1 earlier run is not listed\./); assert.match(html, /Assays changed since/); assert.match(html, />Not checked</);
@@ -147,4 +147,30 @@ test("every way to plan a hole writes its origin", () => {
   for (const [f, re] of [["components/UndrilledZonesPane.jsx", /origin: undrilledOrigin\(/], ["components/EndInOreList.jsx", /origin: endInOreOrigin\(/], ["components/DrillProgramSection.jsx", /origin: programOrigin\(/], ["lib/drillPlanner/mcpPlanner.js", /origin: programOrigin\(/], ["components/PlannedHoleDeciding.jsx", /origin: decidingOrigin\(/],
     ["components/PlannedHolePattern.jsx", /origin: handOrigin\(\)/], ["components/SectionWindow.jsx", /origin: handOrigin\(\)/], ["components/PlannedHoleParts.jsx", /origin: from \|\| handOrigin\(\)/]]) assert.match(src(f), re, f);
   assert.equal((src("modules/ViewerModule.jsx").match(/setPlanTarget\(\{ x: c\.x, y: c\.y, z: c\.z, origin: c\.origin \}\)/g) || []).length, 2);
+});
+
+test("one form in the whole report, in five languages: every cell and line starts with a capital, and a percentage is written '96 %'", () => {
+  const stack = (id, unit, tool = "stratigraphic stack (GemPy)", runId = "r") => ({ id, name: `Top ${unit}`, params: { tool, surface: unit, runId, stack: runId, sourcePoints: 20, contactFit: { typicalMissM: 1.5 } } });
+  const g = withLogsMatch([shell(), envelope, stack("a", "A"), stack("b", "B"), stack("c", "C", "stratigraphic stack (layer-cake)", "q")], "r", [{ unit: "A", logged: 100, matched: 46, called: 90, loggedAs: 46 }, { unit: "B", logged: 0, matched: 0, called: 0, loggedAs: 0 }]);
+  const older = estimate({ samplePoints: null, holeOutCheck: undefined }); older.id = "v2"; older.name = "Older";
+  const { models } = M.reportModels({ generatedSurfaces: g, voxelModels: [estimate(), older], stamp: "9:aa" });
+  const holes = [hole({ origin: O.handOrigin(), target: { x: 1, y: 2, z: 3 } }), hole({ id: "h2", origin: O.undrilledOrigin(shell(), { number: 3, count: 8, distance: 10, date: LATER }), target: { x: 1, y: 2, z: 3 } })];
+  for (const code of ["en", "es", "pt", "fr", "ar"]) {
+    try {
+      useDictionary(code, code === "en" ? null : JSON.parse(readFileSync(path.join(root, `src/locales/${code}.json`), "utf8")));
+      const cells = [...models.map(T.kindText), ...T.reportTables({ models, holes: holes.map((h) => said(h)) }).flatMap((t) => [t.title, ...t.columns, ...t.rows.flat()])];
+      const html = tab({ tab: "models", models, earlier: 1, holes: [], ctx: {} }) + tab({ tab: "planned", models: [], holes, ctx: { holes } }), lines = html.replace(/<(b|bdi|small|span)\b[^>]*>|<\/(b|bdi|small|span)>/g, "\n").replace(/<[^>]*>/g, "\n").split("\n").map((s) => s.trim()).filter(Boolean);
+      for (const s of [...cells, ...lines]) { assert.doesNotMatch(s, /^[⁦-⁩]?\p{Ll}/u, `${code}: ${s}`); assert.doesNotMatch(s, /\d%/, `${code}: ${s}`); }
+      assert.ok(lines.some((s) => /46\s%/.test(s)), `${code}: the match with the logs`); assert.ok(cells.some((s) => /96\s%/.test(s)), code);
+    } finally { useDictionary("en", null); }
+  }
+  assert.deepEqual(models.map(T.kindText).slice(2, 4), ["Stratigraphic stack", "Stratigraphic stack (layer-cake)"]);
+});
+
+test("the match's metres are whole in the table and the CSV, thousands too, in five languages; none is '0 m'", () => {
+  const checks = (match) => T.checkLines({ checks: [{ id: "match", match }] }), big = [{ unit: "A", logged: 1450, matched: 667, called: 12300, loggedAs: 667 }];
+  for (const code of ["en", "es", "pt", "fr", "ar"]) try { useDictionary(code, code === "en" ? null : JSON.parse(readFileSync(path.join(root, `src/locales/${code}.json`), "utf8"))); assert.deepEqual(checks(big).map((c) => [c.value, c.of.replace(/\D/g, "")]), [[46, "1450"], [5, "12300"]], code); } finally { useDictionary("en", null); }
+  assert.deepEqual(checks(big).map((c) => c.of), ["1,450 m", "12,300 m"]);
+  assert.deepEqual(checks([{ unit: "A", logged: 0, matched: 0, called: 50, loggedAs: 0 }]).map((c) => [c.check, c.result, c.of]), [["Logged as A", "", "0 m"]]);
+  const row = T.reportCsvRows({ models: [{ name: "Top A", kind: "stack", made: {}, checks: [{ id: "match", match: big }], limit: null }], holes: [] }).find((r) => r[1] === "Logged as A"); assert.deepEqual(row, ["Top A", "Logged as A", 46, "%", "1450 m"]);
 });

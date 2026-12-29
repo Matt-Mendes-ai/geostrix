@@ -23,7 +23,7 @@ const Checks = ({ checks }) => checks.map((c) => {
   if (c.id === "code") return <Figure key={c.id} value={tr("{n} of {m}", { n: count(c.n), m: count(c.of) })} share={c.share}>{tr("{code} samples that are inside it", { code: c.code })}</Figure>;
   if (c.id === "holeOut") return <React.Fragment key={c.id}><div style={{ fontSize: "var(--font-size-sm)", fontWeight: 600, marginBottom: -4 }}>{tr("Hole-out check: typical error")}</div><Figure value={`${figure(c.value)} ${c.unit}`} share={c.share} tone="grey">{tr("This model")}</Figure></React.Fragment>;
   if (c.id === "average") return <Figure key={c.id} value={`${figure(c.value)} ${c.unit}`} share={c.share} tone="grey">{tr("Plain average of the other holes")}</Figure>;
-  if (c.id === "match") return matchLines(c).lines.map((l) => <div key={l.text} style={sm}>{l.text}{l.share != null && <div className="tl-bar"><i style={{ width: `${l.share}%` }} /></div>}</div>);
+  if (c.id === "match") return matchLines(c).lines.map((l) => <div key={l.text} style={sm}>{l.text.replace(`${l.share}%`, `${l.share} %`) /* as the report's other figures */}{l.share != null && <div className="tl-bar"><i style={{ width: `${l.share}%` }} /></div>}</div>);
   return <Figure key={c.id} value={figure(c.m)}>{missText(c)}</Figure>;
 });
 const swatch = (color) => ({ width: 11, height: 11, borderRadius: 3, flexShrink: 0, border: "1px solid rgba(0,0,0,.25)", background: color === "blocks" ? "linear-gradient(135deg,#b9c6e8 50%,#69a35f 50%)" : color || "var(--color-bg-subtle)" });
