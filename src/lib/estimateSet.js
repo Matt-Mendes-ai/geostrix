@@ -68,12 +68,16 @@ export function memberSummary(element, unit, cells, points) {
   return { element, unit, blocks: cells.length, composites: points, mean: v > 0 ? m / v : null };
 }
 
+// TASKS.csv #5304 — the lattice a set's members are joined on. A turned model's blocks lie on none, but its members were turned with it, block for block: they meet
+// on a lattice of single points (a centimetre)
+export const joinLattice = (model) => blockModelLattice(model) || (model?.turnedDeg > 0 && model.cells?.length ? { dx: 0.01, dy: 0.01, dz: 0.01, ox: 0, oy: 0, oz: 0 } : null);
+
 // the other members of a model's set present in `models`, on its lattice (a member removed, or a model replaced on another grid, drops out)
 export function setMembersOf(model, models) {
   const id = model?.params?.set?.id;
   if (!id) return [];
-  const lat = blockModelLattice(model);
-  return (models || []).filter((m) => m !== model && m.params?.set?.id === id && sameLattice(lat, blockModelLattice(m)));
+  const lat = joinLattice(model);
+  return (models || []).filter((m) => m !== model && m.params?.set?.id === id && sameLattice(lat, joinLattice(m)));
 }
 
 // the primary's params that belong to its element, not to the set's shared grid and search: a member drops them and records its own
@@ -90,7 +94,7 @@ export const MEMBER_OWN_KEYS = ["capValue", "capUnit", "capAudit", "capByDomain"
 export function withSetColumns(model, models) {
   const others = setMembersOf(model, models);
   if (!others.length) return model;
-  const lat = blockModelLattice(model);
+  const lat = joinLattice(model);
   const key = latticeKeyer(lat); // #4863 — the packed key overflowed 2,300 blocks from the origin
   const own = valueColumnName(model), used = new Set([own]);
   const extra = others.map((m) => {

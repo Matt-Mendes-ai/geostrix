@@ -32,8 +32,8 @@ export function localGridName(project) { return String(project?.localGrid?.name 
 function localGridFirst(project, reason) {
   if (!isLocalGrid(project)) return reason;
   const lead = localGridName(project)
-    ? tr("This project is on the local mine grid \"{name}\", with no coordinate system: this needs real-world coordinates, so it is not available. Keep the local grid, or choose the CRS the coordinates are really in.", { name: localGridName(project) })
-    : tr("This project is on a local mine grid, with no coordinate system: this needs real-world coordinates, so it is not available. Keep the local grid, or choose the CRS the coordinates are really in.");
+    ? tr("This needs real-world coordinates, and this project is on the local mine grid \"{name}\". Keep it, or choose the CRS the coordinates are really in.", { name: localGridName(project) })
+    : tr("This needs real-world coordinates, and this project is on a local mine grid. Keep it, or choose the CRS the coordinates are really in.");
   return reason ? `${lead} ${reason}` : lead;
 }
 
@@ -45,5 +45,5 @@ export async function ensureExportCrs(project) {
   if (project?.crsSet && project?.epsg) return Number(project.epsg);
   if (project?.crsSet !== false && project?.epsg) return Number(project.epsg); // a project from before #615 counts as chosen
   if (isLocalGrid(project)) return requestProjectCrs(localGridFirst(project, "")); // #2180
-  return requestProjectCrs(tr("Choose the project's coordinate system first: this export places your data on Earth (latitude / longitude, a .prj, a GeoTIFF's coordinate system), and with only a placeholder set it would put your data in the wrong place."));
+  return requestProjectCrs(tr("Choose the project's coordinate system first: this export places your data on Earth, and a placeholder would put it in the wrong place."));
 }

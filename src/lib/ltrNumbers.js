@@ -26,7 +26,7 @@ export function markRun(texts) {
 
 // TASKS.csv #5867 — app.css gives a name cut with "…", and an option, the direction of its first letter. A text that goes on in Arabic after a Latin word ("Pearson على …") is
 // an Arabic one, and an Arabic name in a <bdi> gives the box around it no letter: data-stays-rtl on the page keeps both right to left. The same places as in app.css.
-export const CUT_NAMES = '[style*="ellipsis"], .ge-status-name, .ge-status-crs, .ge-credit, .tl-pick > span, .tl-chip > span, .tl-ticks label > span, .tl-head small, .cp-head b, .tl-in, .tl-lrow > input, .tl-item > button, .sp-row-name > span, .sp-two > small, .mc-name, .lg-name, .gs-mapcard-row > span:nth-child(2)';
+export const CUT_NAMES = '[style*="ellipsis"], .ge-status-name, .ge-status-crs, .ge-credit, .tl-pick > span, .tl-chip > span, .tl-ticks label > span, .tl-head small, .cp-head b, .tl-in, .tl-lrow > input, .tl-item > button, .sp-row-name > span, .sp-two > small, .mc-name, .lg-name, .mg-cap, .gs-mapcard-row > span:nth-child(2)';
 const CUT = "option, " + CUT_NAMES, LETTER = /\p{L}/u, ARABIC = /^[^\p{L}]*\p{Script=Arabic}/u, MIXED = /^[^\p{L}]*\p{Script=Latin}.*\p{Script=Arabic}/su;
 export const staysRtl = (text, inBdi = false) => MIXED.test(text) || (inBdi && ARABIC.test(text));
 function markStays(el) {

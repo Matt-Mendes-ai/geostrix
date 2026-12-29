@@ -125,16 +125,17 @@ export function ClaimsPane({ project, terrain, list, boundarySource, setBoundary
   );
 }
 
-export function WebLayersPane({ onAdd, onMacrostrat }) {
+export function WebLayersPane({ onAdd, onMacrostrat, no = null }) { // no: why it cannot be used here (TASKS.csv #5304)
   return (
     <div data-tiles="" className="tl-bare">
       <div className="tl-card">
         <div className="mp-beside">
-          <button className="gs-btn gs-btn--primary" style={{ flex: 1, justifyContent: "center" }} onClick={onAdd}><Globe size={16} /> {tr("Add web layer (WMS / WFS)…")}</button>
+          <button className="gs-btn gs-btn--primary" style={{ flex: 1, justifyContent: "center" }} disabled={!!no} aria-describedby={no ? "web-layers-no" : undefined} onClick={onAdd}><Globe size={16} /> {tr("Add web layer (WMS / WFS)…")}</button>
           <InfoButton title={tr("Web layers")} text={tr("Add a layer from an OGC service URL, as in QGIS: a WMS layer (bedrock geology, airborne mag) as a raster drape, a WFS layer (claims) as a Map layer or boundary lines.")} />
         </div>
         {/* TASKS.csv #2005 — Macrostrat's world geologic map (CC BY 4.0) for the project area, and the units at its centre */}
-        <button className="gs-btn gs-btn--block tl-btn" onClick={onMacrostrat} title={tr("Macrostrat's compilation of geologic maps (CC BY 4.0) for the project area, and the map units at its centre with their original maps")}><Globe size={14} /> {tr("Macrostrat geology…")}</button>
+        <button className="gs-btn gs-btn--block tl-btn" onClick={onMacrostrat} title={tr("Macrostrat's compilation of geologic maps (CC BY 4.0) for the project area, and the map units at its centre with their original maps")} disabled={!!no} aria-describedby={no ? "web-layers-no" : undefined}><Globe size={14} /> {tr("Macrostrat geology…")}</button>
+        {no && <div id="web-layers-no" className="cp-warn">{no}</div>}
       </div>
     </div>
   );

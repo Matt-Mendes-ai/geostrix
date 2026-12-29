@@ -28,11 +28,12 @@ import { orientFromAlphaBeta, reorientAlphaBetaPicks } from "../../lib/coreOrien
 import { fitSimilarity, parseControlPoints, transformImportRows } from "../../lib/localGrid.js";
 import { importUnitPlan, readUnitRow, hasFeet, feetNames, convertedNote, askLine, unitRowNote } from "../../lib/headerUnits.js"; // TASKS.csv #5400
 import { throughTieNote, untiedNote } from "../../lib/gridImport.js"; // TASKS.csv #5304
+import { tieReaches } from "../../lib/rasterTie.js"; // TASKS.csv #5304
 import { tieOf, fileToLocal, fileBearingToLocal } from "../../lib/localGridTie.js"; // TASKS.csv #2288; fileBearingToLocal: #4691
 import { localGridAzimuthOffset } from "../../lib/localGridNorth.js"; // TASKS.csv #2491
 import { untiedNorthOf, trueToUntiedGrid } from "../../lib/localGridDatum.js"; // TASKS.csv #2661
 import { depthUnitOf } from "../../lib/depthUnitHint.js"; // TASKS.csv #3692
-import { mineGridOf, isMineSource, mineSourceOf, collarsOnMineGrid, partsBox, mineBearingToProject, projectToMine } from "../../lib/mineGrid.js"; // mineBearingToProject, projectToMine: #4691; // TASKS.csv #2586; the mine-grid Source CRS: #2811
+import { mineGridOf, isMineSource, mineSourceOf, collarsOnMineGrid, partsBox, mineBearingToProject, mineToProject, projectToMine } from "../../lib/mineGrid.js"; // mineBearingToProject, projectToMine: #4691; // TASKS.csv #2586; the mine-grid Source CRS: #2811
 import { dipConventionFields, upwardHoles, statesNegativeDown, isDipMark } from "../../lib/dipSign.js"; // TASKS.csv #2886, #5739
 import { codeColumnGuess } from "../../lib/valueGuess.js"; // TASKS.csv #2889
 import { codeOverlap, otherCodeSystem } from "../../lib/codeOverlap.js"; // TASKS.csv #2893
@@ -559,6 +560,7 @@ export function makeImportPipeline(ctx, h) {
             + (failed.size ? tr(" {size} hole(s) could not be converted (no collar location) and were left as-is: {v}.", { size: failed.size, v: [...failed].slice(0, 6).join(", ") }) : "");
           return { rows: out, note, converted: fixed > 0 };
         }
+        if (tie && (!azimuthRef || azimuthRef === "grid")) return applyGridOf(rows, locate, tie); // TASKS.csv #5304
         if (live?.localGrid) return { rows, note: tr(" Tie the local grid (Maps > Coordinates) and import this file again: its north is not known, so the azimuths were left as in the file, from {north}.", { north: azimuthRef === "magnetic" ? tr("magnetic north") : azimuthRef === "true" ? tr("true north") : tr("another grid's north") }), crsUnset: true }; // #2491
         return { rows, note: tr(" Choose the project CRS (status bar) and import this file again: the azimuths were left as in the file, not turned to grid north."), crsUnset: true };
       }
@@ -584,7 +586,7 @@ export function makeImportPipeline(ctx, h) {
     // TASKS.csv #490 — survey / structure azimuths measured from the grid north of ANOTHER CRS (e.g. a survey
     // file from a contractor working in the neighbouring UTM zone). These files have no coordinates, so each
     // hole's collar (project CRS) is taken back into that CRS and the bearing is rebuilt in the project grid.
-    function applyGridOf(rows, locate) {
+    function applyGridOf(rows, locate, tie = null) { // tie: TASKS.csv #5304 — the project is a local grid tied to a CRS, and the bearings come onto it through the tie
       const projEpsg = (importStateRef.current.project || project)?.epsg;
       const noCollarAzNote = (failed) => { const note = failed.size ? tr(" {size} hole(s) have no collar yet, so their azimuths were left as they are: {v}.", { size: failed.size, v: [...failed].slice(0, 6).join(", ") }) : ""; return note; }; // #4691: both paths (a notice)
       // TASKS.csv #2811 — 'Grid of' the local mine grid: a grid bearing is turned by the grid's rotation (as Surface Geology's structures, #2684); on
@@ -609,9 +611,9 @@ export function makeImportPipeline(ctx, h) {
         });
         return { rows: out, note: (fixed ? tr(" {fixed} azimuth(s) turned from the mine grid's north to the project grid ({deg}°).", { fixed, deg: deg.toFixed(2) }) : "") + noCollarAzNote(failed) };
       }
-      if (target === "collars" || !azimuthGridEpsg || !projEpsg || Number(azimuthGridEpsg) === Number(projEpsg)) return { rows, note: "" };
-      const fwd = pointTransform(azimuthGridEpsg, projEpsg), inv = pointTransform(projEpsg, azimuthGridEpsg);
-      if (!fwd || !inv) return { rows, note: tr(" Azimuths left as they are: EPSG:{azimuthGridEpsg} isn't a CRS GeoStrix can convert.", { azimuthGridEpsg }) };
+      if (target === "collars" || !azimuthGridEpsg || !projEpsg || (!tie && Number(azimuthGridEpsg) === Number(projEpsg))) return { rows, note: "" };
+      const known = !tie || tieReaches(tie, azimuthGridEpsg), fwd = tie ? projectToMine({ tie }, azimuthGridEpsg) : pointTransform(azimuthGridEpsg, projEpsg), inv = tie ? mineToProject({ tie }, azimuthGridEpsg) : pointTransform(projEpsg, azimuthGridEpsg);
+      if (!known || !fwd || !inv) return { rows, note: tr(" Azimuths left as they are: EPSG:{azimuthGridEpsg} isn't a CRS GeoStrix can convert.", { azimuthGridEpsg }) };
       let fixed = 0, maxTurn = 0; const failed = new Set();
       const out = rows.map((r) => {
         if (!Number.isFinite(r.azimuth)) return r;
@@ -1218,6 +1220,7 @@ export function makeImportPipeline(ctx, h) {
     if (!feet && !gridOn && !zShift) return out;
     const live = () => importStateRef.current.project || project;
     let grid = null, from = null; // from: the CRS the control points' map coordinates are in
+    const tie = gridOn && live()?.crsSet === false ? tieOf(live()) : null; // TASKS.csv #5304 — a tied local grid: from that CRS they go on through the tie
     if (gridOn) {
       try { grid = fitSimilarity(parseControlPoints(data.localGridText)); }
       catch (e) { setNotices((p) => [...p, describeError({ what: tr("Couldn't use the local grid."), affected: tr("Nothing was imported."), next: tr("Check the control points."), details: { file: data.fileName, message: e.message } })]); return null; } // #739
@@ -1229,7 +1232,7 @@ export function makeImportPipeline(ctx, h) {
       // TASKS.csv #2489 (review #2486, WA lithium) — the control points' map side is in some CRS, and on a project with none chosen (a
       // local-grid project, #2180) the notice said the collars moved 'to EPSG:3156', the placeholder, and nothing asked. Ask which CRS the
       // control points are in, with the collars where they would land as the check; none chosen, nothing is imported (as the tick says).
-      if (live()?.crsSet === false) {
+      if (live()?.crsSet === false && !(tie && (data.gridEpsg || (data.sourceEpsg && !isMineSource(data.sourceEpsg))))) {
         const xc = data.mapping?.x, yc = data.mapping?.y;
         const landed = transformImportRows(out.allRows, data.mapping, { units: plan.units, grid, zShift: 0 }).rows;
         const pts = xc && yc ? landed.map((r) => ({ x: parseFloat(String(r[xc])), y: parseFloat(String(r[yc])) })).filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y)) : null;
@@ -1250,7 +1253,7 @@ export function makeImportPipeline(ctx, h) {
     }
     setNotices((p) => [...p, `${data.fileName}:${feet ? " " + convertedNote(feetNames(plan)) : ""}${grid ? tr(" {moved} collar(s) moved from the local grid to EPSG:{v} (scale {scale}, rotation {rotationDeg}° counter-clockwise from the local grid to the map, RMS {rmsM} m over {n} control points){v2}.", { moved: t.moved, v: from ?? live()?.epsg /* #2489: the CRS just chosen, never a placeholder */, scale: grid.scale.toFixed(6), rotationDeg: grid.rotationDeg.toFixed(3), rmsM: grid.rmsM.toFixed(2), n: grid.n, v2: t.turned ? tr("; {turned} azimuth(s) turned with the grid ({v}°)", { turned: t.turned, v: (-grid.rotationDeg).toFixed(3) }) : "" }) : ""}${zShift ? tr(" Elevations shifted by {zShift} m.", { zShift }) : ""}`]);
     // a project whose CRS changed since: the commit converts from the control points' own, as for any file with a Source CRS
-    const moved = from && from !== Number(live()?.epsg) ? { sourceEpsg: String(from) } : {};
+    const moved = from && (from !== Number(live()?.epsg) || (tie && live()?.crsSet === false)) ? { sourceEpsg: String(from) } : {};
     return { ...out, allRows: t.rows, ...(grid ? { gridEpsg: from, ...moved } : {}) };
   };
   // converted from feet, but added under rows already loaded: those may be feet read as metres, so the holes are named

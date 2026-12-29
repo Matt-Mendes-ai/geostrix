@@ -59,7 +59,7 @@ test("#5516 the tools that expect a grade leave it out and say so", () => {
   const v = model(load(grid(4, (i) => ({ CODE: i })))[0]), isUnits = (x) => categoricalModels([v]).includes(x);
   assert.deepEqual(categoricalModels([v]), [v]);
   assert.equal(gradeCandidate(v, isUnits), false);
-  assert.deepEqual(notOfferedGrades([v], isUnits), { units: [], other: [v.name] }, "pits, nested pits and stopes print this");
+  assert.deepEqual(notOfferedGrades([v], isUnits), { units: [], other: [v.name], turned: [] }, "pits, nested pits and stopes print this");
   assert.equal(offersGradeTonnage(v, { categorical: !!v.valueLabels }), false);
   assert.deepEqual(tonnageModels([v]), []);
   assert.deepEqual(estimateSources([v]), []);

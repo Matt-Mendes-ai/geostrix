@@ -69,3 +69,12 @@ test("#5516 an imported model: its unit column, a density each, air by a click, 
   await press(p, /^Use the values of mine/); await press(p, /^Air\?$/);
   assert.equal(go(p).disabled, false);
 });
+
+test("#5304 a model turned onto a mine grid keeps its units and is not forward-modelled: its blocks leave gaps and overlaps", async () => {
+  const p = await pane(705);
+  p.v.s.addTerrain(terrain); p.v.s.addVoxelModel({ ...imported("mine (AU)"), turnedDeg: 24.3 }); await wait(); await p.choose("grav.csv"); await wait();
+  await press(p, /^Forward/); await until(() => all(p, (n) => n.type === "button" && n.props["data-square"]).length === 4, "the squares");
+  await press(p, /^Geology$/);
+  assert.match(text(p), /A rotated block model cannot be forward-modelled/);
+  assert.equal(pick(p, "Rock units from"), undefined); assert.equal(go(p).disabled, true);
+});

@@ -1649,9 +1649,55 @@ figure[role="img"]:not([data-help-picture]) svg { overflow: visible; }
 /* TASKS.csv #5867 — right to left, a name cut to one line ("…") takes its direction from itself: "Fold axes (CGM 71)" lost its START, as Arabic text loses its end. It still
    stands on the right, so a list is not ragged. Every inline style with an ellipsis is meant, and the classes here (lib/ltrNumbers.js has the same list). A text that holds
    Arabic after its first Latin word ("Pearson على …") keeps the page's direction (data-stays-rtl, lib/ltrNumbers.js). A closed drop-down list reads the direction of its option. */
-:is([style*="ellipsis"], .ge-status-name, .ge-status-crs, .ge-credit, .tl-pick > span, .tl-chip > span, .tl-ticks label > span, .tl-head small, .cp-head b, .tl-in, .tl-lrow > input, .tl-item > button, .sp-row-name > span, .sp-two > small, .mc-name, .lg-name, .gs-mapcard-row > span:nth-child(2)):dir(rtl):not([data-stays-rtl]) { unicode-bidi: plaintext; }
-:is([style*="ellipsis"]:not(button), .ge-status-name, .ge-status-crs, .ge-credit, .tl-pick > span, .tl-chip > span, .tl-ticks label > span, .tl-head small, .cp-head b, .tl-in, .tl-lrow > input, .tl-item > button, .sp-row-name > span, .sp-two > small, .mc-name, .lg-name, .gs-mapcard-row > span:nth-child(2)):dir(rtl) { text-align: right; }
+:is([style*="ellipsis"], .ge-status-name, .ge-status-crs, .ge-credit, .tl-pick > span, .tl-chip > span, .tl-ticks label > span, .tl-head small, .cp-head b, .tl-in, .tl-lrow > input, .tl-item > button, .sp-row-name > span, .sp-two > small, .mc-name, .lg-name, .mg-cap, .gs-mapcard-row > span:nth-child(2)):dir(rtl):not([data-stays-rtl]) { unicode-bidi: plaintext; }
+:is([style*="ellipsis"]:not(button), .ge-status-name, .ge-status-crs, .ge-credit, .tl-pick > span, .tl-chip > span, .tl-ticks label > span, .tl-head small, .cp-head b, .tl-in, .tl-lrow > input, .tl-item > button, .sp-row-name > span, .sp-two > small, .mc-name, .lg-name, .mg-cap, .gs-mapcard-row > span:nth-child(2)):dir(rtl) { text-align: right; }
 [style*="ellipsis"][style*="text-align: start"]:dir(rtl) { text-align: right !important; }
 option:dir(rtl):not([data-stays-rtl]) { unicode-bidi: plaintext; }
 select:dir(rtl) { text-align: right; }
 :dir(rtl) > [data-middle-name]:dir(ltr) { justify-content: flex-end; } /* a short English name in a list of MiddleName.jsx: on the right as well */
+
+/* TASKS.csv #5304 — "Work on the mine grid": the window of the copy (components/MineGridCopyDialog.jsx) */
+.mg { flex: 1; min-width: 0; font-size: var(--font-size-base); }
+.mg-top { display: grid; grid-template-columns: minmax(0, 1fr) 54px minmax(0, 1fr) 190px; gap: 10px; align-items: center; }
+.mg-top svg[role="img"] { display: block; box-sizing: border-box; width: 100%; border: 1px solid var(--color-border-light); border-radius: 10px; background: var(--color-bg-subtle); }
+.mg-cap { margin-bottom: 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--font-size-sm); color: var(--color-text-secondary); }
+.mg-cap b { color: var(--color-text); }
+.mg-arrow { justify-self: center; }
+[dir="rtl"] .mg-arrow { transform: scaleX(-1); }
+.mg-side { display: flex; flex-direction: column; gap: 11px; font-size: var(--font-size-xs); color: var(--color-text-secondary); }
+.mg-side b { display: block; font-size: var(--font-size-lg); color: var(--color-text); }
+.mg-kinds { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-top: 14px; }
+.mg-kinds > div { display: flex; align-items: center; gap: 9px; min-width: 0; padding: 9px 10px; border-radius: 10px; background: var(--color-bg-subtle); font-size: var(--font-size-sm); color: var(--color-text-secondary); }
+.mg-kinds svg { flex-shrink: 0; }
+.mg-kinds b { display: block; font-size: var(--font-size-lg); line-height: 1.15; color: var(--color-text); }
+.mg-warn { display: flex; gap: 10px; margin-top: 12px; padding: 9px 11px; border: 1px solid var(--color-warn-border); border-radius: 10px; background: var(--color-warn-bg); color: var(--color-warn-text); line-height: 1.4; }
+.mg-warn svg { flex-shrink: 0; margin-top: 1px; }
+.mg-more { margin-top: 12px; font-size: var(--font-size-sm); }
+.mg-more summary { color: var(--color-link); cursor: pointer; }
+.mg-more dl { display: grid; grid-template-columns: auto 1fr; gap: 5px 14px; margin: 8px 0 0; line-height: 1.4; }
+.mg-more dt { font-weight: 600; }
+.mg-more dd { margin: 0; color: var(--color-text-secondary); }
+.mg-aside { align-self: center; font-size: var(--font-size-sm); color: var(--color-text-secondary); }
+.mg-bar { height: 8px; margin: 2px 0 14px; overflow: hidden; border-radius: 4px; background: var(--color-border-subtle); }
+.mg-bar i { display: block; height: 100%; background: var(--btn-primary-bg); }
+.mg-steps { display: flex; flex-direction: column; gap: 9px; margin: 0; padding: 0; list-style: none; }
+.mg-steps li { display: flex; align-items: center; gap: 10px; color: var(--color-text-muted); }
+.mg-steps i { display: grid; place-items: center; box-sizing: border-box; width: 18px; height: 18px; border: 1px solid var(--color-border-light); border-radius: 50%; font-style: normal; font-size: var(--font-size-sm); color: var(--color-success-fg); }
+.mg-steps [data-at] { color: var(--color-text); }
+.mg-steps [data-at="now"] { font-weight: 600; }
+.mg-steps [data-at="now"] i { border: 2px solid var(--btn-primary-border); }
+.mg-said { display: flex; gap: 11px; align-items: flex-start; }
+.mg-said > i { display: grid; place-items: center; flex-shrink: 0; width: 30px; height: 30px; border-radius: 50%; background: var(--color-danger-bg-soft); color: var(--color-danger-fg); font-style: normal; font-weight: 700; }
+.mg-said > i[data-ok] { background: var(--color-tile-bg); color: var(--color-success-fg); }
+.mg-said b, .mg-said small { display: block; font-size: var(--font-size-lg); }
+.mg-said small { font-size: var(--font-size-sm); color: var(--color-text-secondary); }
+.mg-said p { margin: 5px 0 0; line-height: 1.45; }
+.tl-card.mg-hole { margin-top: 14px; border: 1px solid var(--color-border-light); box-shadow: none; }
+.mg-hole > .tl-field { flex-direction: row; align-items: center; gap: 9px; font-size: var(--font-size-base); font-weight: 600; color: var(--color-text); }
+.mg-hole .tl-box { flex: 1; min-width: 0; }
+.mg-hole table { width: 100%; border-collapse: collapse; }
+.mg-hole th { padding: 3px 0 5px; text-align: end; font-size: var(--font-size-sm); font-weight: 400; color: var(--color-text-secondary); }
+.mg-hole tbody th, .mg-hole tbody td { padding: 6px 0; border-top: 1px solid var(--color-border-subtle); text-align: end; font-size: var(--font-size-base); font-variant-numeric: tabular-nums; }
+.mg-hole tbody th { text-align: start; }
+.mg-hole tbody td:last-child { font-weight: 600; }
+.mg-note { margin-top: 10px; font-size: var(--font-size-sm); color: var(--color-text-secondary); line-height: 1.45; }
