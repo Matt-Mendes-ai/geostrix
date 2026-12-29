@@ -9,6 +9,7 @@ import { buildSync } from "esbuild";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createElement } from "react";
 import { degreesState } from "../src/lib/degreeCoords.js";
+import { surveyDegrees, surveySource } from "../src/lib/surveyDegrees.js";
 import { rowsOntoGrid, untiedPlace } from "../src/lib/gridImport.js";
 import { tieFromOrigin, localToWorld } from "../src/lib/localGridTie.js";
 import { reprojectXY } from "../src/lib/reproject.js";
@@ -66,12 +67,29 @@ test("the line under the columns: one sentence, and with no tie only 'Metres' to
   assert.equal(degreesText("set"), ""); assert.equal(degreesText(null), "");
 });
 
+test("longitude / latitude columns with the mine grid chosen as the source: asked, on a local grid and beside a CRS; X / Y there are the grid's own numbers", () => {
+  const beside = { epsg: 28351, crsSet: true, mineGrid: { name: "Mine", tie } }, at = (project, o) => surveyDegrees({ project, rows: deg, x: "Longitude", y: "Latitude", source: "mine", ...o });
+  const plain = deg.map((r) => ({ Longitude: r.x, Latitude: r.y, X: r.x, Y: r.y }));
+  for (const [project, first] of [[beside, "ask"], [tied, "ask"], [untied, "untied"]]) {
+    assert.equal(at(project, { rows: plain }), first);
+    assert.equal(at(project, { rows: plain, answer: "metres" }), null);
+    assert.equal(at(project, { rows: plain, x: "X", y: "Y" }), null, "the source was chosen for such a file");
+  }
+  for (const project of [beside, tied]) {
+    assert.equal(at(project, { rows: plain, answer: "wgs84" }), "set");
+    assert.equal(at(project, { rows: plain, source: "" }), "set", "with no source the columns say it");
+  }
+  assert.equal(at(beside, { rows: plain, source: "32751" }), null);
+  assert.equal(surveySource("mine", "set"), "", "WGS 84 answered: this file is not read on the grid"); assert.equal(surveySource("mine", null), "mine"); assert.equal(surveySource("28351", null), "28351");
+});
+
 test("every import waits for it", () => {
   const src = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8");
   const g = src("modules/GeophysicsModule.jsx");
-  assert.match(g, /degreesState\(\{ project, rows: res\.data, mapping: cols, sourceEpsg: geophysSourceEpsg \|\| \(cols\.geographic \? 4326 : ""\) \|\| geosoftHeaderEpsg\(head\) \}\);\r?\n\s*if \(degreesText\(degrees\)\) \{ openPicker/);
+  assert.match(g, /surveyDegrees\(\{ project, rows: res\.data, x: cols\.x, y: cols\.y, source: geophysSourceEpsg, header: geosoftHeaderEpsg\(head\) \}\);\r?\n\s*if \(degreesText\(degrees\)\) \{ openPicker/);
   assert.equal((g.match(/const degrees = pickerDegreesState\(\), unread = degreesText\(degrees\);\r?\n\s*if \(unread\) \{ setXyzError/g) || []).length, 2, "one file, and several at once");
   assert.match(g, /gemHeaderEpsg\(text\) \|\| \(degrees === "set" \? 4326 : null\)/);
+  assert.equal((g.match(/surveySource\(geophysSourceEpsg, degrees\)/g) || []).length, 2, "and the answer goes before the source");
   assert.match(src("components/ImportMappingModal.jsx"), /if \(degreesText\(degrees\)\) importPrimary\.disabled = true;/);
   assert.match(src("components/SurfaceImportModal.jsx"), /disabled: [^\n]*!!askDegrees/);
   assert.match(src("components/SurfaceMappingPanel.jsx"), /if \(degreesText\(degrees\)\) return setStructMsg/);

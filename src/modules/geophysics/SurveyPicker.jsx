@@ -15,6 +15,7 @@ import { batchDiurnalPlan } from "../../lib/diurnal.js"; // TASKS.csv #1585
 import { looksLikeLocalGrid } from "../../lib/gridFromStations.js"; // TASKS.csv #1326
 import { waitingNames, nextPick } from "../../lib/surveyPicks.js"; // TASKS.csv #5666
 import { crsName } from "../../lib/reproject.js";
+import { isMineSource } from "../../lib/mineGrid.js"; // TASKS.csv #5994
 
 export default function SurveyPicker({ g, crs }) {
   const { xyzPending: p, setXyzPending, xyzRanges, setXyzError, setError, confirmImportXYZ, surveysOf, pickerDegreesState, geophysSourceEpsg, addBatchBases, batchBaseInput, gridGpsInput, placeLocalGrid, setGeophysSourceEpsg } = g;
@@ -66,8 +67,8 @@ export default function SurveyPicker({ g, crs }) {
         {keep("batch", (n) => Math.round(p.batch.estimate / n), between())}
         {p.batch.timeCol && magnetic && <BatchBases batch={p.batch} onFiles={addBatchBases} input={batchBaseInput} />}
       </>}
-      <DegreesLine state={pickerDegreesState()} epsg={4326} onDegrees={() => { setXyzError(null); set({ degrees: "wgs84" }); }} onMetres={() => { setXyzError(null); if (pickerDegreesState() === "untied") { set({ headerEpsg: null }); setGeophysSourceEpsg(""); } /* #5994 */ set({ degrees: "metres" }); }} />{/* TASKS.csv #2832, asked: #5611 */}
-      {crs}
+      <DegreesLine state={pickerDegreesState()} epsg={4326} onDegrees={() => { setXyzError(null); set({ degrees: "wgs84" }); }} onMetres={() => { setXyzError(null); if (pickerDegreesState() === "untied") { set({ headerEpsg: null }); if (!isMineSource(geophysSourceEpsg)) setGeophysSourceEpsg(""); } /* #5994 */ set({ degrees: "metres" }); }} />{/* TASKS.csv #2832, asked: #5611 */}
+      {pickerDegreesState() === "set" && isMineSource(geophysSourceEpsg) ? null /* #5994 — this file is not on the mine grid chosen there */ : crs}
       {p.headerEpsg && !geophysSourceEpsg && ( /* TASKS.csv #2832 — said before Import, not only after */
         <div className="cp-note">{tr("The file's header names {crs} (EPSG:{epsg}): its X / Y are read in it.", { crs: crsName(p.headerEpsg) || `EPSG:${p.headerEpsg}`, epsg: p.headerEpsg })}</div>
       )}
