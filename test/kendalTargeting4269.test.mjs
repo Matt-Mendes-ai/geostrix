@@ -75,7 +75,7 @@ test("#4271 a handed-over target opens the Direction step and says what arrived;
   assert.match(s, /requestStep\("plan", "direction"\);/);
   assert.match(s, /requestStep\("plan", "collar"\); \/\/ #4271/);
   assert.match(s, /Target: E \{x\}, N \{y\}\. Type its Elev\./);
-  assert.match(s, /\{handNote && <Note data-hand-note=""/);
+  assert.match(s, /\{handNote && [^\n]*?<Note data-hand-note=""/);
   assert.match(s, /Needs the target's E, N and Elev\./);
   assert.match(s, /Needs the target, azimuth and dip\./);
 });

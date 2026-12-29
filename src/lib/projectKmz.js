@@ -369,7 +369,7 @@ export function buildProjectKml(ctx, opts) {
       // holePlanning.plannedTrace: a planned hole's dip is stored NEGATIVE downward (the user's convention, unlike a collar's), and its lift /
       // drift curve it — the one trace builder the 3D View and the other exports use (passing the dip to desurveyHole drew it upward)
       const pts = plannedTrace({ ...p, x: num(p.x), y: num(p.y), z: num(p.z), azimuth: num(p.azimuth), dip: num(p.dip), length: num(p.length) });
-      if (pts.length >= 2) w.placemark(p.name || "planned", st, w.line3d(pts), { data: { azimuth: ang(p.azimuth), dip: ang(p.dip), length: num(p.length), angles: "azimuth from GRID north (clockwise); dip in degrees from horizontal, negative down (a planned hole)" /* #3353 (10) */, notes: p.notes || "" } });
+      if (pts.length >= 2) w.placemark(p.name || "planned", st, w.line3d(pts), { data: { azimuth: ang(p.azimuth), dip: ang(p.dip), length: num(p.length), angles: "azimuth from GRID north (clockwise); dip in degrees from horizontal, negative down (a planned hole)" /* #3353 (10) */, notes: p.notes || "", ...(p.reason ? { reason: p.reason } : {}) /* #6001 */ } });
     }
     w.close();
   }

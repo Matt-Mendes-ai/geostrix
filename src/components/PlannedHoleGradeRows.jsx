@@ -9,6 +9,7 @@ import { gtBar, gtScale } from "../lib/targetingRows.js";
 import { shownDay } from "../lib/localDate.js"; // TASKS.csv #2702
 import { metresBlock } from "../lib/metresBlock.js";
 import { MetresNote } from "./MetresOnly.jsx";
+const barsAre = () => tr("Bars: grade × metres, low / middle / high"), beyondText = () => tr("Beyond the drilling: no prediction."); // written once (#6001)
 
 // always in view (design.md 5); the whole sentences are in Help
 export const Caution = () => <div role="note" className="tl-caution">{tr("Predicted from nearby holes, not measured. The range covers hole spacing and variogram only, not wrong geology.")}</div>;
@@ -38,14 +39,14 @@ export function HoleChances({ holes }) {
             {ok && <GtBar p={p} end={ends[kindOf(p)]} />}
             {some && <div className="tl-line"><small><bdi>{p.hitLength ? tr("{m} m at {g} {unit}", { m: fmt(p.hitLength[1]), g: fmt(p.hitGrade[1]), unit }) : ""}</bdi></small><small dir="ltr">{lowMidHigh(p)}</small></div>}
             {ok && mixed && <small><bdi>{p.element} ≥ {fmt(p.rules.cutoff)} {unit}</bdi></small>}
-            {p?.beyond && <small>{tr("Beyond the drilling: no prediction.")}</small>}
+            {p?.beyond && <small>{beyondText()}</small>}
             {state === "moved" && <small style={amber}>{tr("Moved since: predict again.")}</small>}
             {ok && coverageNote(p) && <small style={amber}>{coverageNote(p)}</small>}
           </div>
         );
       })}
     </div>
-    <small>{tr("Bars: grade × metres, low / middle / high")}</small>
+    <small>{barsAre()}</small>
   </>);
 }
 
@@ -57,13 +58,13 @@ export function HoleChance({ hole, ends, whole = false }) {
   const state = predictionState(hole), unit = p.unit ? gradeUnitLabel(p.element, p.unit) : "" /* #5860 */, a = p.beyond ? null : activeActual(hole), some = Math.round((p.pHit || 0) * 100) > 0;
   return (
     <div data-prediction="" className="tl-grades"><div>
-      {p.beyond ? <small>{tr("Beyond the drilling: no prediction.")}</small> : (<>
+      {p.beyond ? <small>{beyondText()}</small> : (<>
         {metresBlock() && <MetresNote />}{/* TASKS.csv #5362: kept as made, but its depths are along a path that is wrong in feet */}
         <div className="tl-line" title={tr("At {c} {unit}: a {p} % chance of an intercept.", { c: fmt(p.rules.cutoff), unit, p: Math.round((p.pHit || 0) * 100) })}><span>{tr("Chance of an intercept")}</span><b><bdi>{chance(p)}</bdi></b></div>
         <GtBar p={p} end={ends?.[kindOf(p)] ?? gtScale([p])} />
         <div className="tl-line"><small><bdi>{some && p.hitLength ? tr("{m} m at {g} {unit}", { m: fmt(p.hitLength[1]), g: fmt(p.hitGrade[1]), unit }) : ""}</bdi></small>{some && <small dir="ltr">{lowMidHigh(p)}</small>}</div>
         <small><bdi>{p.element} ≥ {fmt(p.rules.cutoff)} {unit}</bdi></small>
-        {whole && <small>{tr("Bars: grade × metres, low / middle / high")}</small>}
+        {whole && <small>{barsAre()}</small>}
         {coverageNote(p) && <small data-prediction-coverage="" style={amber}>{coverageNote(p)}</small>}
       </>)}
       {state === "moved" && <small style={amber}>{tr("Moved since: predict again.")}</small>}
@@ -90,7 +91,7 @@ export function ProgramRows({ rows, above, padOf, whole, why }) {
             </button>
             {on && <div className="tl-why">
               <div>{whole(h)}</div>
-              <div>{ok ? tr("Grade × metres, low / middle / high: {a} / {b} / {c}", { a: fmt(pred.gt[0]), b: fmt(pred.gt[1]), c: fmt(pred.gt[2]) }) : tr("Beyond the drilling: no prediction.")}</div>
+              <div>{ok ? tr("Grade × metres, low / middle / high: {a} / {b} / {c}", { a: fmt(pred.gt[0]), b: fmt(pred.gt[1]), c: fmt(pred.gt[2]) }) : beyondText()}</div>
               <div>{why(h)}</div>
             </div>}
             {ok && coverageNote(pred) && <small style={amber}>{coverageNote(pred)}</small>}{/* #4270 */}
@@ -98,7 +99,7 @@ export function ProgramRows({ rows, above, padOf, whole, why }) {
         </React.Fragment>);
       })}
     </ol>
-    {end > 0 && <small>{tr("Bars: grade × metres, low / middle / high")}</small>}
+    {end > 0 && <small>{barsAre()}</small>}
   </>);
 }
 

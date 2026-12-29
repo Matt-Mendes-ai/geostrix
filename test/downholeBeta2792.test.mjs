@@ -21,6 +21,6 @@ test("the note is shown in True dip mode only, from this hole's shown picks, wit
   assert.match(src, /const betaRefs = useMemo\(\(\) => betaReferenceCounts\(holePicks\.filter\(\(p\) => p\.oriented\)\), \[holePicks\]\);/);
   assert.match(src, /\{effectiveMode === "dip" && betaRefs\.top \+ betaRefs\.bottom > 0 && <div role="note"/);
   const key = 'tr("{n} of these picks were oriented from alpha / beta, beta from the {ref}-of-hole line, as chosen on import. From the other line each would plot elsewhere, by tens of degrees for some."';
-  assert.equal(src.split(key).length - 1, 2, "the bottom- and top-line sentences");
+  assert.equal(src.split(key).length - 1, 1, "written once (#6001)"); assert.match(src, /betaFrom\(betaRefs\.bottom, tr\("bottom"\)\), betaRefs\.top && betaFrom\(betaRefs\.top, tr\("top"\)\)/);
   assert.ok(readFileSync(new URL("../src/components/StereonetModal.jsx", import.meta.url), "utf8").includes(key), "the same key as the Stereonet (already translated)");
 });

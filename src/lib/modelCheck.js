@@ -186,3 +186,14 @@ export function matchBothWays(chk, tally, names = []) {
   const L = new Map(chk.units.map((u) => [u.unit, u])), C = new Map(tally.units.map((u) => [u.unit, u]));
   return [...new Set([...names, ...L.keys(), ...C.keys()])].map((unit) => ({ unit, logged: L.get(unit)?.logged || 0, matched: L.get(unit)?.matched || 0, called: C.get(unit)?.called || 0, loggedAs: C.get(unit)?.loggedAs || 0 }));
 }
+
+// TASKS.csv #6001 — the match (above) kept with the model: each surface of the run `runId` takes its own unit's entry as params.logsMatch { unit, logged, matched, called, loggedAs }, in whole
+// metres. A surface whose unit has no entry, and every surface of another run, stays the same object. -> the surfaces
+export function withLogsMatch(surfaces, runId, match) {
+  const of = new Map((match || []).map((u) => [u.unit, u]));
+  if (!runId || !of.size) return surfaces;
+  return surfaces.map((s) => {
+    const u = s.params?.runId === runId ? of.get(s.params.surface) : null;
+    return u ? { ...s, params: { ...s.params, logsMatch: { unit: u.unit, ...Object.fromEntries(["logged", "matched", "called", "loggedAs"].map((k) => [k, Math.round(u[k] || 0)])) } } } : s;
+  });
+}

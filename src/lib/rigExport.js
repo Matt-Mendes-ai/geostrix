@@ -56,7 +56,7 @@ export function rigRows(holes, epsg, isoDate, traceOf) {
       target_depth_m: hit ? r2(hit.md) : "", past_target_m: hit ? r2((Number(h.length) || 0) - hit.md) : "", target_miss_m: hit ? r2(hit.distance) : "",
       toe_x: toe ? r2(toe.x) : "", toe_y: toe ? r2(toe.y) : "", toe_z: toe ? r2(toe.z) : "",
       toe_lat: r7(tll?.y), toe_lon: r7(tll?.x),
-      notes: h.notes || "",
+      notes: h.notes || "", reason: h.reason || "", // reason: #6001, the geologist's own
     };
   }).map((row, i) => {
     // #1017 — the trace in lon / lat, kept off the CSV columns (non-enumerable: Papa.unparse and Object.keys skip it)
@@ -68,6 +68,7 @@ export function rigRows(holes, epsg, isoDate, traceOf) {
   });
 }
 
+const said = (r) => `${r.notes ? ` ${r.notes}` : ""}${r.reason ? ` Reason: ${r.reason}` : ""}`; // #6001
 // #1459 — the lift / drift the aim allows for and the target, in words for the KML / GPX description (English: export text)
 function devText(r) {
   const dev = r.lift_deg_per_100m || r.drift_deg_per_100m ? ` Aimed off for lift ${r.lift_deg_per_100m}°/100 m and drift ${r.drift_deg_per_100m}°/100 m.` : "";
@@ -85,7 +86,7 @@ const KML_PLANNED = `ff${colors.planned.slice(5, 7)}${colors.planned.slice(3, 5)
 const planPoint = (r) => { const t = r.traceLonLat?.length > 1 ? r.traceLonLat : [[r.lon, r.lat], [r.toe_lon, r.toe_lat]]; return t.every(([lo, la]) => Math.abs(lo - t[0][0]) < 1e-7 && Math.abs(la - t[0][1]) < 1e-7); };
 export function rigKML(rows, docName) {
   const marks = rows.filter((r) => r.lat !== "" && r.lon !== "").map((r) => {
-    const desc = r.vertical ? `Vertical (dip ${dipPrinted(r.dip)}°). Length ${r.length} m.${devText(r)}${r.notes ? ` ${r.notes}` : ""}` /* #2454 */ : `Azimuth: ${r.azimuth_true !== "" ? `${r.azimuth_true}° true, ` : ""}${r.azimuth_magnetic !== "" ? `${r.azimuth_magnetic}° magnetic (${r.declination_date}), ` : ""}${r.azimuth_grid}° grid. Dip ${dipPrinted(r.dip)}°. Length ${r.length} m.${devText(r)}${r.notes ? ` ${r.notes}` : ""}`;
+    const desc = r.vertical ? `Vertical (dip ${dipPrinted(r.dip)}°). Length ${r.length} m.${devText(r)}${said(r)}` /* #2454 */ : `Azimuth: ${r.azimuth_true !== "" ? `${r.azimuth_true}° true, ` : ""}${r.azimuth_magnetic !== "" ? `${r.azimuth_magnetic}° magnetic (${r.declination_date}), ` : ""}${r.azimuth_grid}° grid. Dip ${dipPrinted(r.dip)}°. Length ${r.length} m.${devText(r)}${said(r)}`;
     const line = r.toe_lat !== "" && !planPoint(r) ? `
     <Placemark><name>${esc(r.name)} trace (plan)</name><styleUrl>#trace</styleUrl><LineString><tessellate>1</tessellate><coordinates>${(r.traceLonLat?.length > 1 ? r.traceLonLat : [[r.lon, r.lat], [r.toe_lon, r.toe_lat]]).map(([lo, la]) => `${lo},${la},0`).join(" ")}</coordinates></LineString></Placemark>` : "";
     return `
@@ -104,7 +105,7 @@ export function rigKML(rows, docName) {
 
 export function rigGPX(rows) {
   const wpts = rows.filter((r) => r.lat !== "" && r.lon !== "").map((r) =>
-    `  <wpt lat="${r.lat}" lon="${r.lon}"><ele>${r2(r.z)}</ele><name>${esc(r.name)}</name><desc>${esc(r.vertical ? `Vertical, dip ${dipPrinted(r.dip)}, ${r.length} m${devText(r) ? `.${devText(r)}` : ""}` /* #2454 */ : `Az ${r.azimuth_true !== "" ? `${r.azimuth_true} T / ` : ""}${r.azimuth_magnetic !== "" ? `${r.azimuth_magnetic} M / ` : ""}${r.azimuth_grid} G, dip ${dipPrinted(r.dip)}, ${r.length} m${devText(r) ? `.${devText(r)}` : ""}`)}</desc><sym>Flag</sym></wpt>`).join("\n");
+    `  <wpt lat="${r.lat}" lon="${r.lon}"><ele>${r2(r.z)}</ele><name>${esc(r.name)}</name><desc>${esc(r.vertical ? `Vertical, dip ${dipPrinted(r.dip)}, ${r.length} m${devText(r) ? `.${devText(r)}` : ""}` /* #2454 */ : `Az ${r.azimuth_true !== "" ? `${r.azimuth_true} T / ` : ""}${r.azimuth_magnetic !== "" ? `${r.azimuth_magnetic} M / ` : ""}${r.azimuth_grid} G, dip ${dipPrinted(r.dip)}, ${r.length} m${devText(r) ? `.${devText(r)}` : ""}`)}${r.reason ? esc(`${devText(r) ? "" : "."} Reason: ${r.reason}`) : ""}</desc><sym>Flag</sym></wpt>`).join("\n");
   // #1017 — each hole's planned trace in plan as a track, beside its collar waypoint
   const trks = rows.filter((r) => r.traceLonLat?.length > 1 && !planPoint(r)).map((r) => `  <trk><name>${esc(`${r.name} trace (plan)`)}</name><trkseg>${r.traceLonLat.map(([lo, la]) => `<trkpt lat="${la}" lon="${lo}"/>`).join("")}</trkseg></trk>`).join("\n");
   return `<?xml version="1.0" encoding="UTF-8"?>

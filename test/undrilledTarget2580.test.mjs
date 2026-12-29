@@ -8,7 +8,7 @@ test("the zone row prints the point handed over, and an artificially closed unit
   const p = readFileSync(new URL("../src/components/UndrilledZonesPane.jsx", import.meta.url), "utf8");
   assert.match(p, /z\.aimed \? tr\("\{i\}\. \{v\}: a hole aims at E \{x\}, N \{y\}, elevation \{z\} \(the zone's point farthest from the drilling\)\."/);
   assert.match(p, /x: Math\.round\(z\.at\.x\)/ /* #5779 */);
-  assert.match(p, /onPlanTo\(z\.to\)/);
+  assert.match(p, /onPlanTo\(\{ \.\.\.z\.to, origin:/);
   assert.match(p, /\{\(unit\?\.closure === "artificial" \|\| unit\?\.params\?\.closure === "artificial"\) && <div/); // the solids carry it in params
   // the cover default from the drilling stays (#2452)
   assert.match(p, /useState\(\(\) => was\?\.coverM \?\? defaultCoverM\(spacing\)\)/ /* #1732: a restored result\'s own cover first */);

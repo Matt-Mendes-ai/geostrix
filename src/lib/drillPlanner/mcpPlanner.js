@@ -15,6 +15,7 @@ import { drilledCollars } from "../collarStatus.js";
 import { t as tr } from "../i18n.js"; // the toast in GeoStrix (the answer to the app stays English)
 import { metresBlock } from "../metresBlock.js"; // TASKS.csv #5362
 import { mapUnitMetres } from "../metreUnits.js"; // TASKS.csv #5362
+import { programOrigin } from "../plannedOrigin.js"; // TASKS.csv #6001
 import { shownDay } from "../localDate.js"; // TASKS.csv #5871
 
 export const PLANNER_CAUTIONS = [
@@ -151,7 +152,8 @@ export function add_program_holes(a, s) {
   const names = programNames(want, s.collars, s.plannedHoles);
   const added = want.map((h, k) => {
     const np = (p.inputs?.newPads || []).find((q) => q.zSource && Math.hypot(q.x - h.x, q.y - h.y) < 1e-6); // TASKS.csv #4274 — a hole from a new pad carries how the pad's Elev was found (z_source)
-    const hole = { name: names[k], x: h.x, y: h.y, z: h.z, azimuth: h.azimuth, dip: h.dip, length: h.length, type: p.inputs?.type || "", programId: p.id, status: "proposed", ...(np ? { zSource: np.zSource } : {}), notes: `Suggested by the drill program (${p.rule}, #${h.order}, via ${p.by || "an AI app"}): ${h.why}` };
+    const hole = { name: names[k], x: h.x, y: h.y, z: h.z, azimuth: h.azimuth, dip: h.dip, length: h.length, type: p.inputs?.type || "", programId: p.id, status: "proposed", ...(np ? { zSource: np.zSource } : {}), notes: `Suggested by the drill program (${p.rule}, #${h.order}, via ${p.by || "an AI app"}): ${h.why}`,
+      origin: programOrigin({ name: h.prediction?.source, element: p.element, cutoff: p.inputs?.rules?.cutoff ?? h.prediction?.rules?.cutoff, unit: p.unit, number: h.order, count: v.holes.length }) }; // #6001
     // the prediction made with the suggestion, for this geometry (frozen with it)
     const pred = h.prediction ? { ...h.prediction, geometry: holeGeometryKey(hole) } : null;
     return { plannedId: s.addPlannedHole({ ...hole, ...(pred ? { prediction: pred } : {}) }), order: h.order, name: names[k] };

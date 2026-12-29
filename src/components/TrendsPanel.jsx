@@ -20,6 +20,7 @@ import { parseDecimal } from "../lib/parseDecimal.js"; // TASKS.csv #3926
 import { askConfirm } from "../lib/confirmDialog.js"; // TASKS.csv #3957
 import { inMetresXY } from "../lib/metreUnits.js"; // TASKS.csv #5367
 import { metresBlock } from "../lib/metresBlock.js";
+const offPlane = (rough) => ` (${tr("RMS off the plane {pct}% of its extent", { pct: (rough * 100).toFixed(0) })}${rough > 0.25 ? " — " + tr("far from planar: this surface is not well described by one plane") : ""})`; // written once (#6001)
 // TASKS.csv #3926 — these boxes keep their own draft (applied on blur / Enter, Escape cancels: #670, #3683), so they are not the shared NumberInput:
 // text boxes whose text is read with parseDecimal, so '0,05' is 0.05 as there; a text it cannot read is not applied (NaN)
 const numOf = (x) => { const r = parseDecimal(String(x ?? "")); return r.ok && !r.empty ? r.value : NaN; };
@@ -189,7 +190,7 @@ export default function TrendsPanel({ structuralTrends, setStructuralTrends, str
       if (!plane) why = tr("{code} has {n} top(s) here and a plane needs at least {min}. A unit has a top only where a younger unit lies above it in the Modelling codes order: the youngest has none.", { code, n: pts.length, min: MIN_TOP_HOLES });
       const rough = fit && Number.isFinite(fit.planarity) ? fit.planarity : null;
       what = tr("the best-fit plane of {n} logged tops of {code}", { code, n: pts.length })
-        + (rough != null ? ` (${tr("RMS off the plane {pct}% of its extent", { pct: (rough * 100).toFixed(0) })}${rough > 0.25 ? " — " + tr("far from planar: this surface is not well described by one plane") : ""})` : "");
+        + (rough != null ? offPlane(rough) : "");
       // TASKS.csv #3769 — tops logged in holes that lie in their plane: said, as a caution (the tops are geology, not grades)
       short = rough > 0.25 ? tr("Plane of {n} logged tops, far from planar.", { n: pts.length }) : tr("Plane of {n} logged tops.", { n: pts.length }); calm = !(rough > 0.25);
       const dvt = plane && drillingPoints ? planeVsDrilling({ ...plane, ratios: samplesTrend(pts)?.ratios }, drillingPoints() || [], pts.length, { usedPts: pts }) : null;
@@ -208,7 +209,7 @@ export default function TrendsPanel({ structuralTrends, setStructuralTrends, str
       const rough = fit && Number.isFinite(fit.planarity) ? fit.planarity : null;
       short = closed ? tr("Flattening plane of {name}, a closed shell.", { name: s?.name || tr("the surface") }) : rough > 0.25 ? tr("Plane of {name}, far from planar.", { name: s?.name || tr("the surface") }) : tr("Plane of {name}.", { name: s?.name || tr("the surface") }); calm = !closed && !(rough > 0.25);
       what = tr("the best-fit plane of {name}", { name: s?.name || tr("the surface") })
-        + (rough != null ? ` (${tr("RMS off the plane {pct}% of its extent", { pct: (rough * 100).toFixed(0) })}${rough > 0.25 ? " — " + tr("far from planar: this surface is not well described by one plane") : ""})` : "")
+        + (rough != null ? offPlane(rough) : "")
         + (closed ? " — " + tr("a closed shell: this is its flattening plane, not a contact") : "");
     }
     if (!plane) { setNote({ id: t.id, text: why ? tr("Not enough data to fit a plane: {why}", { why }) : tr("Not enough data to fit a plane.") }); return; }

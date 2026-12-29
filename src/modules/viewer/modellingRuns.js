@@ -39,7 +39,7 @@ import { desurveyHole } from "../../lib/desurvey.js";
 import { missOverHalfCell, restrictRowsToHoles, checkedHoleCount } from "../../lib/modelArea.js"; // TASKS.csv #1546; restrictRowsToHoles, checkedHoleCount: #2059
 import { sanitizeMesh } from "../../lib/meshSanitize.js";
 import { niceNumber } from "../../lib/auto/autoCommon.js"; // TASKS.csv #3876
-import { checkAgainstLogs, unitVolumes, resampleWarpedBlock, capBlockAtGround, modelledAsTally /* #3262 */, matchBothWays /* #5958 */ } from "../../lib/modelCheck.js";
+import { checkAgainstLogs, unitVolumes, resampleWarpedBlock, capBlockAtGround, modelledAsTally /* #3262 */, matchBothWays, withLogsMatch /* #5958 */ } from "../../lib/modelCheck.js";
 import { problemReportInfo } from "../../lib/desktop.js"; // problemReportInfo: #3215 (the total memory)
 import { pythonImplicitModel } from "../../lib/desktopJobs.js"; // TASKS.csv #4712: out of desktop.js, not in the startup bundle
 import { makeRng, perturbPoints, perturbOrientation, pointsToMeshDistance, spreadSummary, spreadColor, SPREAD_NOT_REPRODUCED } from "../../lib/surfaceSpread.js";
@@ -1024,6 +1024,7 @@ export function createModellingRuns(ctx, mcRef) {
       // TASKS.csv #3262, #5958 — the logged metres of other rock, and the match both ways: one tally for the notices and the Result block
       const others = evalRows.filter((q) => unitOfRow(q.row) == null).map((q) => ({ x: q.x, y: q.y, z: q.z, metres: q.row.to - q.row.from, ...("modelled" in q ? { modelled: q.modelled } : {}) }));
       const tally = modelledAsTally(res.block, samples, others), match = matchBothWays(chk, tally, unitSpecs.map((sp) => sp.meshName));
+      setImplicitSurfaces((p) => withLogsMatch(p, runId, match)); // TASKS.csv #6001 — each unit's own match goes with its surface: the project report reads it
       setLastLithBlock({ ...(lowestOpen ? { openBelow: lowestOpen } : {}) /* #2917 — for 'Add unit volumes' */, ...(baseRun ? { belowBase: topSpec.meshName } : {}) /* #5498 */, ...(youngest ? { youngest } : {}) /* #5524 */, interp: owner.id() /* #5322 */, ...(runSlabs ? { slabs: runSlabs } : {}) /* #5231, #5524 */, ...(Object.keys(secResults).length ? { sections: secResults, aboveLabel: aboveText } : {}), ...(exact ? { intervals: evalRows.filter((q) => "modelled" in q).map((q) => ({ hole_id: q.hole_id, from: q.row.from, to: q.row.to, logged: q.row.value, modelled: q.modelled })) } : {}), block: lbBlock, ...(clipTerrain ? { cutAtTerrain: clipTerrain.name || "terrain" } : {}), units: specs.map((sp) => ({ name: sp.meshName, label: sp.meshName, color: sp.color })), origin: { ...originRef.current }, when: new Date().toLocaleTimeString(), title: `${unitSpecs.length > 1 ? `stack ${unitSpecs.map((sp) => sp.meshName).join(" over ")}` : unitSpecs[0]?.label || unitSpecs[0]?.meshName || ""}${unitSpecs.length < specs.length ? `, ${specs.length - unitSpecs.length} fault(s)` : ""}`, structural: trendTool === "structural", /* #1554 — "stack" only for several units; a structure run offers no unit volumes */ matchedPct: chk.total ? Math.round((100 * chk.matched) / chk.total) : null, match });
       // TASKS.csv #679 — the trend's scales multiply to 1 (trendScales: iso / max * iso / int * iso / min), so a warped
       // cell has the volume of its real-space parallelepiped; dividing by the product keeps that true if it ever isn't

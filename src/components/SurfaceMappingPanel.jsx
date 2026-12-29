@@ -70,6 +70,7 @@ import { describeError } from "../lib/describeError.js"; // TASKS.csv #5214 / #5
 import { readFailure, joinMore } from "../lib/importErrors.js"; // TASKS.csv #5285 — a file that could not be read: what, what to do, the file and message behind More
 import { isFootCrs, acrossLabel } from "../lib/metreUnits.js"; // TASKS.csv #5334
 import { useProjectDraft } from "../lib/leaveGuard.js"; // TASKS.csv #5436
+const noDbf = (name) => tr("{name}.shp: no matching .dbf selected — imported without attributes, so it can't be styled by unit", { name }); // written once (#6001)
 
 // TASKS.csv #2093 / #1826 — the structure import's skipped rows, one reason each (parseStructureRows' skipWhy)
 export function skipReasons(w = {}, names = {}) { // names: the rows skipped for no direction (#2958)
@@ -304,7 +305,7 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
             if (!r.ok) { failed.push(tr("{name}.TAB is a MapInfo wrapper around a shapefile: select {name}.shp with its .dbf and .prj too.", { name: g.name })); continue; }
             const txt = (u) => (u ? new TextDecoder().decode(u) : null);
             const p = parseShapefileParts({ shp: r.parts.shp, dbf: r.parts.dbf || null, cpg: txt(r.parts.cpg) }, 0, txt(r.parts.prj));
-            if (!r.parts.dbf) failed.push(tr("{name}.shp: no matching .dbf selected — imported without attributes, so it can't be styled by unit", { name: g.name }));
+            if (!r.parts.dbf) failed.push(noDbf(g.name));
             addParsed({ ...p, name: null, epsg: guessEpsgFromPrjWkt(p.prjWkt) }, g.name);
             continue;
           }
@@ -344,7 +345,7 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
           dbf: parts.dbf ? new Uint8Array(await parts.dbf.arrayBuffer()) : null,
           cpg: parts.cpg ? await parts.cpg.text() : null,
         }, 0, parts.prj ? await parts.prj.text() : null);
-        if (!parts.dbf) failed.push(tr("{name}.shp: no matching .dbf selected — imported without attributes, so it can't be styled by unit", { name: b }));
+        if (!parts.dbf) failed.push(noDbf(b));
         addParsed({ ...p, name: null, epsg: guessEpsgFromPrjWkt(p.prjWkt) }, b);
       } catch (err) {
         readErrs.push({ file: `${b}.shp`, error: err });

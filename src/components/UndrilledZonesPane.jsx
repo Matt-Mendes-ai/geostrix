@@ -32,6 +32,7 @@ import StepPane from "./StepPane.jsx"; // TASKS.csv #4070 part 3
 import { StepBox, UnitBox, PanelFigures, Squares, NotedBox } from "./tileParts.jsx"; // TASKS.csv #5779 (Matt, 2026-12-26: "as drawn"): style A, one column
 import PlaceRows, { PlanButton, DetailsIcon, FindIcon } from "./TargetRows.jsx";
 import { zoneRows } from "../lib/targetingRows.js";
+import { undrilledOrigin } from "../lib/plannedOrigin.js"; // TASKS.csv #6001
 import { undrilledNumbers, volumeWithheld /* #5540 */, inheritWithheld /* TASKS.csv #5720 */ } from "../lib/paneSteps.js";
 
 const amber = { color: "var(--color-warn-text)" }, pair = { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 6.2em), 1fr))", gap: 8, alignItems: "end" };
@@ -225,7 +226,7 @@ export default function UndrilledZonesPane({ solids = [], onAdd, onClose, onPlan
             {result.cellM > result.coverM && <div style={{ ...note, ...amber }}>{tr("Type a smaller block size if the box allows: {b} m blocks are coarser than the {c} m coverage distance, so coverage shifts with the grid.", { b: +result.cellM.toFixed(2), c: result.coverM })}</div>}{/* #1568 */}
           </>), after: result && nums && (<>
             {rows.length > 0 && <div className="tl-card">
-              <PlaceRows action={onPlanTo && ((z) => <PlanButton n={z.n} onClick={() => onPlanTo(z.to)} title={tr("The zone's point farthest from the drilling; choose a collar, then Solve")} />)} rows={rows.map((z) => {
+              <PlaceRows action={onPlanTo && ((z) => <PlanButton n={z.n} onClick={() => onPlanTo({ ...z.to, origin: undrilledOrigin(solids.find((s) => s.id === result.inputs?.unitId), { number: z.n, count: result.zones.length, distance: result.coverM, name: result.unitName }) /* #6001 */ })} title={tr("The zone's point farthest from the drilling; choose a collar, then Solve")} />)} rows={rows.map((z) => {
                 const at = { x: Math.round(z.at.x).toLocaleString(), y: Math.round(z.at.y).toLocaleString(), z: Math.round(z.at.z).toLocaleString() }, v = part(z.volumeM3);
                 return { n: z.n, figure: v, bar: z.bar, place: tr("E {x} N {y} Elev {z}", at), to: z.at, tip: z.aimed ? tr("{i}. {v}: a hole aims at E {x}, N {y}, elevation {z} (the zone's point farthest from the drilling).", { i: z.n, v, ...at }) /* #2580 — the point handed over, not the centroid */ : tr("{i}. {v} around E {x}, N {y}, elevation {z}", { i: z.n, v, ...at }) };
               })} />

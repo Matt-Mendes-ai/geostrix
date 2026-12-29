@@ -12,6 +12,7 @@ const ALIASES = {
   length: ["length", "depth", "eoh", "max_depth", "total_depth", "planned_depth", "length_m"],
   type: ["hole_type", "type", "rig"],
   notes: ["notes", "note", "comment", "comments"],
+  reason: ["reason"], // TASKS.csv #6001
   tx: ["target_x"], ty: ["target_y"], tz: ["target_z"],
   zsource: ["z_source"], // TASKS.csv #3612 (6) — where the elevation came from, as GeoStrix's own rig sheet writes it: kept on a round trip
   lift: ["lift_deg_per_100m", "lift"], drift: ["drift_deg_per_100m", "drift"],
@@ -73,6 +74,7 @@ export function plannedHolesFromRows(rows, headers, { fallback = null, groundAt 
     if (cols.type && String(r[cols.type] ?? "").trim()) h.type = String(r[cols.type]).trim();
     if (!fromGround && cols.zsource && String(r[cols.zsource] ?? "").trim()) h.zSourceFile = String(r[cols.zsource]).trim(); // #3612 (6)
     if (cols.notes && String(r[cols.notes] ?? "").trim()) h.notes = String(r[cols.notes]).trim();
+    if (cols.reason && String(r[cols.reason] ?? "").trim()) h.reason = String(r[cols.reason]).trim(); // #6001
     const t = cols.tx && cols.ty && cols.tz ? { x: num(r[cols.tx]), y: num(r[cols.ty]), z: num(r[cols.tz]) } : null;
     if (t && [t.x, t.y, t.z].every(Number.isFinite)) h.target = t;
     for (const k of ["lift", "drift"]) if (cols[k] && Number.isFinite(num(r[cols[k]])) && num(r[cols[k]]) !== 0) h[k] = num(r[cols[k]]);

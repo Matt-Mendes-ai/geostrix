@@ -7,6 +7,7 @@ import { useStore } from "../lib/store.jsx";
 import { holeSeries, namedHoles } from "../lib/holeSeries.js"; // TASKS.csv #3433
 import { holePattern, nextPatternNumber, MAX_PATTERN_HOLES } from "../lib/plannedPattern.js";
 import { NumField, Note, TextField, BackLine } from "./plannedHoleFields.jsx"; // TASKS.csv #5946
+import { handOrigin } from "../lib/plannedOrigin.js"; // TASKS.csv #6001
 import { acrossLabel } from "../lib/metreUnits.js"; // TASKS.csv #5592
 
 const Field = ({ value, onChange, ...box }) => <NumField value={value} onChange={(v) => onChange(v === "" ? "" : String(v)) /* the state is text: empty is 'not set' (#3926) */} {...box} />;
@@ -33,7 +34,7 @@ export default function PlannedHolePattern({ start, startSource = "typed (the pa
   const ready = !pat.error && placed.length > 0 && !noZ && !!orient;
   const add = () => {
     if (!ready) return;
-    placed.forEach((h) => onAdd({ name: h.name, x: h.x, y: h.y, z: h.z, azimuth: orient.azimuth, dip: orient.dip, length: orient.length, zSource: h.zSource, notes: `pattern: line ${h.line}, hole ${h.station}`, ...(p.type.trim() ? { type: p.type.trim() } : {}) /* #2978 (3) */ }));
+    placed.forEach((h) => onAdd({ name: h.name, x: h.x, y: h.y, z: h.z, azimuth: orient.azimuth, dip: orient.dip, length: orient.length, zSource: h.zSource, notes: `pattern: line ${h.line}, hole ${h.station}`, origin: handOrigin() /* #6001 */, ...(p.type.trim() ? { type: p.type.trim() } : {}) /* #2978 (3) */ }));
     setDone(tr("{n} planned hole(s) added: {first} to {last}.", { n: placed.length, first: placed[0].name, last: placed[placed.length - 1].name }));
   };
   return (

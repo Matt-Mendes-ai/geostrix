@@ -42,6 +42,7 @@ import { Download, Plus } from "./icons.js";
 import { ProgramRows, ruleOptions } from "./PlannedHoleGradeRows.jsx";
 import { metresBlock } from "../lib/metresBlock.js"; // TASKS.csv #5362
 import { acrossLabel } from "../lib/metreUnits.js"; // TASKS.csv #5592
+import { programOrigin } from "../lib/plannedOrigin.js"; // TASKS.csv #6001
 import { shownDay } from "../lib/localDate.js"; // TASKS.csv #5871
 
 const small = { fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)", lineHeight: 1.4 };
@@ -205,7 +206,7 @@ export default function DrillProgramSection({ source, unit, step, prepare, rules
     try { undoCheckpoint?.(); } catch { /* no history */ }
     const ids = [];
     pick.forEach(({ h, pred }, k) => {
-      const hole = { name: names[k], x: h.x, y: h.y, z: h.z, azimuth: h.azimuth, dip: h.dip, length: h.length, type: result.type || "", programId, status: "proposed", ...(result.padZSource?.[h.pad] ? { zSource: result.padZSource[h.pad] } : {}) /* #4274 */, notes: english("Suggested by the drill program ({rule}, #{n}): {why}", { rule: ruleName(result.rule, english), n: h.order, why: why(h, english) }) };
+      const hole = { name: names[k], x: h.x, y: h.y, z: h.z, azimuth: h.azimuth, dip: h.dip, length: h.length, type: result.type || "", programId, status: "proposed", ...(result.padZSource?.[h.pad] ? { zSource: result.padZSource[h.pad] } : {}) /* #4274 */, notes: english("Suggested by the drill program ({rule}, #{n}): {why}", { rule: ruleName(result.rule, english), n: h.order, why: why(h, english) }), origin: programOrigin({ model: (storeAll.voxelModels || []).find((m) => m.id === result.src.id), name: result.src.name, element: result.src.element, cutoff: result.rules.cutoff, unit: result.unit, number: h.order, count: rows.length }, date) /* #6001 */ };
       ids.push(addPlannedHole({ ...hole, ...(pred ? { prediction: predictionRecord(pred, { source: result.src, model: result.model, rules: result.rules, hole, stamp, date }) } : {}) }));
     });
     // TASKS.csv #3962 (P3) — the program kept with the project: its inputs and its versions (the holes chosen, the data stamp), so it can be re-run

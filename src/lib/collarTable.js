@@ -210,6 +210,25 @@ export function tableTextFit({ columns = [], parts = [], fsPx, widthPx, gap = 14
   return { fs, shrunk: true, fits: needS(fs) <= widthPx + 0.5 };
 }
 
+// TASKS.csv #6001 (Matt, 2026-12-29: long reasons wrap) — a table whose columns `wrapCols` (indexes) may wrap onto more lines: the other columns take what their text needs, these share the rest, each no more than it needs
+// while another still wraps. The text shrinks only when the longest WORD of a wrapping column has no room. Used by the page's planner (lib/reportSheet.js) and by the page, so both see the same lines.
+// -> { fs, shrunk, fits, widths: px per column }
+export function wrappedTable({ columns = [], rows = [], wrapCols = [], fsPx, widthPx, minPx = printPx(5), measure }) {
+  const wraps = new Set(wrapCols), longest = (s) => String(s ?? "").split(/\s+/).reduce((a, b) => (b.length > a.length ? b : a), "").slice(0, 24);
+  const fit = tableTextFit({ columns: columns.map((h, j) => (wraps.has(j) ? longest(h) : h)), parts: [rows.map((r) => r.map((v, j) => (wraps.has(j) ? longest(v) : v)))], fsPx, widthPx, minPx, measure });
+  const need = columns.map((h, j) => columnNeedPx(h, rows.map((r) => r[j]), fit.fs, measure)), least = columns.map((h, j) => columnNeedPx(longest(h), rows.map((r) => longest(r[j])), fit.fs, measure));
+  let left = widthPx - need.reduce((n, w, j) => n + (wraps.has(j) ? 0 : w), 0), open = [...wraps];
+  const widths = need.map((w, j) => (wraps.has(j) ? 0 : w)), total = open.reduce((n, j) => n + need[j], 0);
+  if (total <= left) for (const j of open) widths[j] = (need[j] * left) / total;
+  else while (open.length) { // the ones that fit in an equal share keep what they need; the rest share what is left
+    const even = left / open.length, small = open.filter((j) => need[j] <= even || least[j] > even);
+    if (!small.length) { for (const j of open) widths[j] = even; break; }
+    for (const j of small) { widths[j] = need[j] <= even ? need[j] : least[j]; left -= widths[j]; }
+    open = open.filter((j) => !small.includes(j));
+  }
+  return { ...fit, widths };
+}
+
 // TASKS.csv #4302 (Kendal review: one Best intercepts table printed 6.52 pt on its first two pages and 7.00 on its third; design note docs/ideas/layout-sheet-fitting.md 1.1) — a table's text
 // size is decided ONCE over every row of every piece (each piece sized itself, and the pieces' widest cells differ), and the pieces copy it. Nominal size first; narrower down to the 6 pt floor;
 // then the headings may wrap onto two lines; below that it does not fit and says so (the pane: drop a column). rows: every piece's rows, 'carries on' lines left out (a tail row spans the table).
