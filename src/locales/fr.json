@@ -18854,5 +18854,6 @@
   "A cut-off over 100 %: no block can pay at these inputs. Check the price unit and the grade's basis (element or oxide).": "Une teneur de coupure au-dessus de 100 % : aucun bloc ne peut payer avec ces données. Vérifiez l'unité du prix et la base de la teneur (élément ou oxyde).",
   "This needs the project in {crs}, not on a mine grid.": "Ceci demande le projet en {crs}, pas sur une grille minière.",
   "This shows under 2 % of the model.": "Cela montre moins de 2 % du modèle.",
-  "Older rule: hidden under {p} % of the best-seen cell.": "Ancienne règle : masqué sous {p} % de la cellule la mieux vue."
+  "Older rule: hidden under {p} % of the best-seen cell.": "Ancienne règle : masqué sous {p} % de la cellule la mieux vue.",
+  "Core readings": "Mesures sur carotte"
 }

@@ -22,7 +22,7 @@ test("three orthogonal readings are no usable mean; a coherent set and a single 
 
 test("wired: the vein run offers the logs as the fallback only when their mean is usable, and says so when not", () => {
   const src = readFileSync(new URL("../src/modules/viewer/modellingRuns.js", import.meta.url), "utf8");
-  assert.match(src, /loggedUsable = loggedMeanUsable\(logged\);[^\n]*\n\s*const fromLogs = loggedUsable \?/);
+  assert.match(src, /usable = loggedMeanUsable\(logged\);[^\n]*\n[^\n]*fromLogs: usable \?/);
   assert.match(src, /e\?\.attitude && logged\?\.n && !loggedUsable \?/);
   assert.match(src, /let logged = null, loggedUsable = false;/); // declared outside the try: the catch reads it
 });

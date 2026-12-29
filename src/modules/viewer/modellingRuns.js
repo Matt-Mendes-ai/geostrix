@@ -2802,27 +2802,29 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
         // TASKS.csv #1415 — the oriented-core vein measurements at the intercepts: the attitude when the midpoints cannot fix
         // one, a check beside the fitted plane when they can
         const { loggedVeinAttitude, loggedMeanUsable } = await import("../../lib/veinOrientations.js");
-        logged = typed ? null : loggedVeinAttitude(used, layers.structure, { veinValue });
-        loggedUsable = loggedMeanUsable(logged); // #5002 — not a mean with no preferred orientation
-        const fromLogs = loggedUsable ? `mean of ${logged.n} oriented-core vein measurement(s) at the intercepts` : null;
-        const { coreAttitudeWins, coreOverrideSource } = await import("../../lib/veinOrientations.js"); // coreOverrideSource: #5008
+        const { coreAttitudeWins, coreOverrideSource, coreHolesText } = await import("../../lib/veinOrientations.js"); // coreOverrideSource: #5008
+        const coreOf = (list) => { // TASKS.csv #6011 — the core at these intercepts: the whole vein's, or one side's of a fault
+          const logged = typed ? null : loggedVeinAttitude(list, layers.structure, { veinValue }), usable = loggedMeanUsable(logged); // #5002 — not a mean with no preferred orientation
+          return { logged, usable, fromLogs: usable ? `mean of ${logged.n} oriented-core vein measurement(s) at the intercepts` : null };
+        };
+        ({ logged, usable: loggedUsable } = coreOf(used));
         // one list's own model: the whole vein's, and each side's when built faults cut it (#5586; grid: the whole vein's Search and cells, lead:
         // the attitude a side takes when its own holes cannot fix one)
         const fitOf = (list, grid, lead) => {
-          const size = grid || { cellSize: veinCellSize > 0 ? veinCellSize : 0, searchRadius: veinSearchRadius > 0 ? veinSearchRadius : 0 };
+          const { logged, fromLogs } = coreOf(list), size = grid || { cellSize: veinCellSize > 0 ? veinCellSize : 0, searchRadius: veinSearchRadius > 0 ? veinSearchRadius : 0 };
           let model;
           try {
             model = buildVeinModel(list, { ...size, ...(typed ? { dip, dipDir } : {}), ...(fromLogs ? { fallbackAttitude: { dip: logged.meanDip, dipDir: logged.meanDipDir, source: fromLogs } } : {}) });
           } catch (e) {
             if (!e.attitude || !lead) throw e;
-            model = buildVeinModel(list, { ...size, dip: lead.dip, dipDir: lead.dipDir, attitudeSource: lead.attitudeSource });
+            model = buildVeinModel(list, { ...size, dip: lead.dip, dipDir: lead.dipDir, attitudeSource: `${lead.attitudeSource}, across the fault` }); // #6011: not this side's own fit
           }
           // TASKS.csv #1575 (review #1497, Lawyers) — a well-defined core attitude more than 30° from the midpoint plane wins: the
           // walls are rebuilt on it and the notice says so (Vn1a: 81° / 228° from 109 measurements against a 1.7° / 255.5° midplane)
           const fitted0 = model.plane ? { dip: model.plane.dip, dipDir: model.plane.dipDir } : null;
           const coreWins = !typed && model.plane?.attitudeSource === "fitted to intercept midpoints" ? coreAttitudeWins(fitted0, logged) : null;
           if (coreWins) model = buildVeinModel(list, { ...size, dip: coreWins.dip, dipDir: coreWins.dipDir, attitudeSource: coreOverrideSource(coreWins, fitted0) });
-          return { model, coreWins, fitted0 };
+          return { model, coreWins, fitted0, logged, fromLogs, coreHoles: coreWins || (fromLogs && model.plane.attitudeSource === fromLogs) ? coreHolesText(logged) : null };
         };
         const whole = fitOf(used), model = whole.model;
 
@@ -2873,19 +2875,24 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
         }
         let pieces;
         if (cut) {
-          let lead = null;
-          pieces = cut.flatMap((b) => {
-            const list = b.ids.map((i) => used[i]), own = fitOf(list, { cellSize: model.grid.cellSize, searchRadius: model.grid.searchRadius }, lead || model.plane);
-            lead = lead || own.model.plane;
-            return askTwo(sheetsOf(own, list), list, own.model).map((p) => ({ ...p, model: veinFaults.cutVein(p.model, b.keep, b.by) }));
+          // TASKS.csv #6011 — each side on its own intercepts and the core at them; one that has neither takes the largest side's that has (none: the whole
+          // vein's), and its record names it. The core of the whole vein was held against every side, so one side's core turned the other
+          const grid = { cellSize: model.grid.cellSize, searchRadius: model.grid.searchRadius }, lists = cut.map((b) => b.ids.map((i) => used[i]));
+          const alone = lists.map((list) => { try { return fitOf(list, grid); } catch (e) { if (!e.attitude) throw e; return null; } });
+          const lead = alone.findIndex(Boolean), from = alone[lead] || whole;
+          pieces = cut.flatMap((b, k) => {
+            const list = lists[k], own = alone[k] || { ...fitOf(list, grid, from.model.plane), coreHoles: from.coreHoles };
+            return askTwo(sheetsOf(own, list), list, own.model).map((p) => ({ ...p, side: k, logged: own.logged, fromLogs: own.fromLogs, coreHoles: own.coreHoles, model: veinFaults.cutVein(p.model, b.keep, b.by) }));
           });
+          const at = pieces.flatMap((p, k) => (p.side === lead ? [k + 1] : [])), whose = at.length ? `sheet ${at.join(" and ")}` : "the whole vein";
+          for (const p of pieces) if (!alone[p.side]) p.model = { ...p.model, plane: { ...p.model.plane, attitudeSource: `${from.model.plane.attitudeSource} of ${whose}, across the fault` } };
         } else {
-          pieces = askTwo(sheetsOf(whole, used), used, model);
+          pieces = askTwo(sheetsOf(whole, used), used, model).map((p) => ({ ...p, logged, fromLogs: whole.fromLogs, coreHoles: whole.coreHoles }));
         }
         const runs = pieces.map((p, k) => ({ ...p, label: pieces.length > 1 ? `${label} · ${sheetName(k + 1)}` : label, ...(pieces.length > 1 ? { sheetOf: [k + 1, pieces.length] } : {}) }));
         for (const r of runs) if (r.folded) jobNotices((q) => [...q, notice("\"{label}\" reads as folded: its walls follow the fold.", { label: r.label })]);
         if (runs.length > 1 && !runs.some((r) => r.folded)) jobNotices((q) => [...q, runs.some((r) => r.byRock) ? notice("\"{label}\": most holes cut it more than once with other rock between: {n} flat sheets.", { label, n: runs.length }) : notice("\"{label}\": {n} flat sheets.", { label, n: runs.length })]);
-        const landOne = async ({ model, label, used, coreWins, fitted0, two, twice, sheetOf }) => { // one sheet: its own model, label and intercepts (the names shadow the whole run's)
+        const landOne = async ({ model, label, used, coreWins, fitted0, two, twice, sheetOf, logged, fromLogs, coreHoles }) => { // one sheet: its own model, label and intercepts (the names shadow the whole run's)
         const th = model.thickness, ck = model.checks, pl = model.plane, usualM = model.grid.usualSearch ?? wholeUsualM;
         const { coreAngleThickness } = await import("../../lib/veinCoreAngle.js"); // #1739
         const tca = coreAngleThickness(used, veinValue, [{ name: tr("Vein / dyke"), rows: layers.vein }, ...(customLayers || []).map((c) => ({ name: c.name, rows: c.rows }))]);
@@ -2903,6 +2910,7 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
           construction: "one midplane surface plus an interpolated TRUE-thickness field, offset by ±t/2 along the reference pole — the hangingwall and footwall are the same structure, so they cannot cross",
           attitudeSource: pl.attitudeSource, dip: pl.dip, dipDir: pl.dipDir, shape: pl.planar ? "planar" : "curved", // shape: #4014
           ...(coreWins ? { coreOverride: { measurements: coreWins.n, angleDeg: coreWins.angle, alpha95: coreWins.alpha95, fittedDip: fitted0.dip, fittedDipDir: fitted0.dipDir } } : {}), // #5008 — was stamped user-supplied
+          ...(coreHoles ? { coreHoles } : {}), // #6011 — the holes whose core gave the attitude, with their counts
           rmsOffReferencePlaneM: pl.rmsOffPlane, planarityRatio: pl.planarity,
           intercepts: model.intercepts.length,
           trueThicknessMinM: th.trueMin, trueThicknessMaxM: th.trueMax, trueThicknessMeanM: th.trueMean,

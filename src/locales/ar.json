@@ -18854,5 +18854,6 @@
   "A cut-off over 100 %: no block can pay at these inputs. Check the price unit and the grade's basis (element or oxide).": "محتوى حدي فوق 100 %: لا تستطيع أي كتلة أن تدفع بهذه المدخلات. تحقق من وحدة السعر وأساس المحتوى (العنصر أم أكسيده).",
   "This needs the project in {crs}, not on a mine grid.": "يحتاج هذا إلى المشروع في {crs}، لا على شبكة منجم.",
   "This shows under 2 % of the model.": "يُظهر هذا أقل من 2 % من النموذج.",
-  "Older rule: hidden under {p} % of the best-seen cell.": "قاعدة أقدم: يُخفى ما دون {p} % من أفضل خلية رؤية."
+  "Older rule: hidden under {p} % of the best-seen cell.": "قاعدة أقدم: يُخفى ما دون {p} % من أفضل خلية رؤية.",
+  "Core readings": "قياسات اللب"
 }

@@ -289,3 +289,72 @@ test("#5985 a dyke logged in the lithology goes the same way: two sheets with ot
   const log = (between) => TWO.flatMap((c) => [[0, 60, "AND"], [60, 70, "DIAB"], [70, 80, between], [80, 90, "DIAB"], [90, 150, "AND"]].filter((r) => r[2]).map(([from, to, value]) => ({ hole_id: c.hole_id, from, to, value })));
   for (const [between, n] of [["AND", 2], ["Not logged", 1], [null, 1]]) assert.equal((await twoRun([], log(between), "litho:DIAB")).solids.length, n, String(between));
 });
+
+// TASKS.csv #6011 — each side of a fault takes only the core at its own intercepts. 16 vertical holes on 50 m; west of the fault the vein dips `west` east, east of it
+// 10°. The mean of all the core was held against each side's plane, so a side with no core of its own was turned to the dip measured across the fault.
+const DIPS = { west: 65, east: 10 }, tan = (d) => Math.tan((d * Math.PI) / 180);
+const SIDED = []; for (const x of [1000, 1050, 1100, 1150]) for (let j = 0; j < 4; j++) SIDED.push({ hole_id: `CS-${x}-${j}`, x, y: 2000 + j * 50, z: TOP, azimuth: 0, dip: 90, length: 300 });
+const topOf = (c) => (c.x < 1075 ? 40 + tan(DIPS.west) * (c.x - 1000) : 90 + tan(DIPS.east) * (c.x - 1100));
+const coreAt = (holes, dip, n = 1) => holes.flatMap((id) => { const c = SIDED.find((q) => q.hole_id === id); return Array.from({ length: n }, (_, k) => ({ hole_id: id, depth: topOf(c) + 0.3 + k * 0.4, value: "Vein", dip: dip + (k % 2) * 0.5, azimuth: 90 })); });
+async function sided({ drop = [], structure = [], faults = [1075], over = {}, top = topOf, again = () => false } = {}) { // again: the holes that cut it a second time, 40 m deeper
+  const cs = SIDED.filter((c) => !drop.includes(c.hole_id)), ids = faults.map((_, k) => `F${k}`);
+  const x = harness({ collars: cs, survey: [], layers: { litho: [], alt: [], structure, vein: cs.flatMap((c) => (again(c) ? [0, 40] : [0]).map((d) => ({ hole_id: c.hole_id, from: top(c) + d, to: top(c) + d + 1.5, value: "Vein A" }))) }, tracesRef: { current: cs.map((c) => traceOf(c, [])) },
+    implicitSurfacesRef: { current: ids.map((id, k) => ({ id, type: "fault", name: `Fault: F${k}` })) }, implicitMeshesRef: { current: Object.fromEntries(ids.map((id, k) => [id, faultMesh(faults[k])])) }, ...over });
+  const r = await drive(x, () => x.runs.runVeinModel("Vein A"));
+  for (let i = 0, n = -1; i < 40 && n !== x.got.surfaces.length; i++) { n = x.got.surfaces.length; await wait(300); }
+  assert.deepEqual(r.failed, []);
+  return { x, sheets: x.got.surfaces.filter((s) => s.type === "vein_solid").map((s) => ({ name: s.name, holes: s.params.intercepts, dip: Math.round(s.params.dip * 10) / 10, from: s.params.attitudeSource, core: s.params.coreHoles, over: s.params.coreOverride?.measurements })) };
+}
+const FIT = "fitted to intercept midpoints", W = ["CS-1000-0", "CS-1050-1"], E = ["CS-1100-0", "CS-1150-1"];
+const bySide = (r) => Object.fromEntries(r.sheets.map((s) => [s.dip > 30 ? "steep" : "flat", s]));
+
+test("#6011 core on one side of a fault leaves the other side on its own plane, whichever side comes first", async () => {
+  for (const drop of [["CS-1150-3"], ["CS-1000-3"]]) { // the larger side is made first: the west one, then the east one
+    const r = await sided({ drop, structure: coreAt(W, 65, 2) }), { steep, flat } = bySide(r);
+    assert.deepEqual(r.sheets.map((s) => s.holes), [8, 7]); assert.equal(r.sheets[0] === steep, drop[0] === "CS-1150-3");
+    assert.deepEqual([steep.dip, flat.dip], [65, 10]); assert.deepEqual([steep.from, flat.from], [FIT, FIT]); assert.equal(flat.over, undefined); assert.equal(flat.core, undefined);
+    assert.equal(says(r.x, /oriented-core vein measurement/).length, 1, "the check is said of the side that has the core");
+  }
+});
+
+test("#6011 core on the other side, on both and on none", async () => {
+  const west = bySide(await sided({ structure: coreAt(E, 10, 2) })); assert.deepEqual([west.steep.dip, west.flat.dip], [65, 10]); assert.equal(west.steep.from, FIT);
+  const both = await sided({ structure: [...coreAt(W, 65, 2), ...coreAt(E, 55, 2)] }), own = both.sheets.filter((s) => s.over); // the holes there fit 10°, the core says 55°: overruled as without a fault, by its own four
+  assert.deepEqual([...new Set(both.sheets.map((s) => s.dip))].sort(), [55.3, 65]); assert.ok(own.length && own.every((s) => s.dip === 55.3 && s.over === 4)); assert.deepEqual(own[0].core, ["CS-1100-0 (2)", "CS-1150-1 (2)"]);
+  assert.deepEqual(bySide(await sided()).flat.from, FIT);
+});
+
+test("#6011 a side that cannot fix its own dip: its own core first, else the side that can, and the record and the notice name it", async () => {
+  const line = SIDED.filter((c) => c.x === 1150).map((c) => c.hole_id); // east: one line of holes
+  const none = await sided({ drop: line, structure: coreAt(W, 65, 2) }); assert.deepEqual(none.sheets.map((s) => [s.holes, s.dip, s.from]), [[8, 65, FIT], [4, 65, `${FIT} of sheet 1, across the fault`]]);
+  assert.equal(says(none.x, /sheet 2".*fitted to intercept midpoints of sheet 1, across the fault/).length, 1);
+  const has = await sided({ drop: line, structure: [...coreAt(W, 65, 2), ...coreAt(["CS-1100-0"], 12)] }); assert.equal(has.sheets[1].dip, 12); assert.deepEqual(has.sheets[1].core, ["CS-1100-0 (1)"]); assert.match(has.sheets[1].from, /^mean of 1 oriented-core vein measurement\(s\) at the intercepts$/);
+  // the larger side is the one that cannot: it takes the smaller one's
+  const big = await sided({ drop: [...SIDED.filter((c) => c.x === 1050).map((c) => c.hole_id), "CS-1100-3", "CS-1150-3", "CS-1150-2", "CS-1100-2", "CS-1150-1"] }); assert.deepEqual(big.sheets.map((s) => [s.holes, s.dip, s.from]), [[4, 10, `${FIT} of sheet 2, across the fault`], [3, 10, FIT]]);
+  // neither can, and one has core: the other takes that core, and says whose it is
+  const two = await sided({ drop: [...SIDED.filter((c) => c.x === 1050).map((c) => c.hole_id), ...line], structure: coreAt(E.slice(0, 1), 20) }); const [a, b] = two.sheets;
+  assert.deepEqual([a.dip, b.dip], [20, 20]); assert.ok(two.sheets.some((s) => /^mean of 1 oriented-core .* of sheet [12], across the fault$/.test(s.from))); assert.deepEqual([a.core, b.core], [["CS-1100-0 (1)"], ["CS-1100-0 (1)"]]);
+});
+
+test("#6011 two sheets, or a fold, on one side only: the side across the fault keeps its own plane", async () => {
+  for (const [side, core, dip] of [["west", W, 65], ["east", E, 10]]) {
+    const r = await sided({ again: (c) => (c.x < 1075) === (side === "west"), structure: coreAt(core, side === "west" ? 65 : 10, 2) }), mine = r.sheets.filter((s) => s.dip === dip), other = r.sheets.filter((s) => s.dip !== dip);
+    assert.equal(mine.length, 2, side); assert.deepEqual(other.map((s) => [s.holes, s.dip, s.from, s.over, s.core]), [[8, side === "west" ? 10 : 65, FIT, undefined, undefined]]); assert.ok(mine.every((s) => s.holes === 8 && s.from === FIT));
+  }
+  // a fold in the west (a third row of holes: a curved surface needs one), a steep side with the core in the east: the fold is not turned to the core across the fault
+  SIDED.push(...[0, 1, 2, 3].map((j) => ({ hole_id: `CS-950-${j}`, x: 950, y: 2000 + j * 50, z: TOP, azimuth: 0, dip: 90, length: 300 })));
+  try {
+  const top = (c) => (c.x < 1075 ? 60 + Math.abs(c.y - 2075) * 0.5 : 40 + tan(65) * (c.x - 1100)), r = await sided({ top, structure: E.flatMap((id) => { const c = SIDED.find((q) => q.hole_id === id); return [0.3, 0.7].map((d) => ({ hole_id: id, depth: top(c) + d, value: "Vein", dip: 65, azimuth: 90 })); }) });
+  assert.equal(says(r.x, /reads as folded/).length, 1); const fold = r.sheets.filter((s) => s.dip < 30); assert.deepEqual(fold.map((s) => [s.holes, s.from, s.over, s.core]), [[12, FIT, undefined, undefined]]); assert.equal(r.sheets.filter((s) => s.dip === 65).length, 1);
+  } finally { SIDED.length = 16; }
+});
+
+test("#6011 three blocks, a typed dip, and no fault", async () => {
+  const more = [1200, 1250].flatMap((x) => [0, 1, 2, 3].map((j) => ({ hole_id: `CS-${x}-${j}`, x, y: 2000 + j * 50, z: TOP, azimuth: 0, dip: 90, length: 300 }))); SIDED.push(...more);
+  try {
+    const top = (c) => (c.x < 1075 ? topOf(c) : c.x < 1175 ? topOf(c) : 60 + tan(30) * (c.x - 1200));
+    const r = await sided({ faults: [1075, 1175], structure: coreAt(W, 65, 2), top }); assert.deepEqual(r.sheets.map((s) => s.dip).sort((p, q) => p - q), [10, 30, 65]); assert.ok(r.sheets.every((s) => s.from === FIT && !s.over));
+  } finally { SIDED.length = 16; }
+  const typed = await sided({ structure: coreAt(W, 65, 2), over: { veinDip: "40", veinDipDir: "90" } }); assert.ok(typed.sheets.length >= 2 && typed.sheets.every((s) => s.dip === 40 && s.from === "user-supplied" && s.core === undefined));
+  const whole = await sided({ faults: [], structure: coreAt(W, 65, 2) }); assert.ok(whole.sheets.every((s) => s.from.startsWith("oriented-core override: mean of 4 measurement(s), "))); assert.deepEqual(whole.sheets[0].core, ["CS-1000-0 (2)", "CS-1050-1 (2)"]);
+});

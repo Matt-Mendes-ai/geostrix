@@ -50,6 +50,13 @@ export const coreOverrideSource = (win, fitted) =>
 // defined cone. Three orthogonal readings (noPreferred, alpha95 180) built a vein dipping 90.
 export const loggedMeanUsable = (l) => !!l?.n && Number.isFinite(l.meanDip) && Number.isFinite(l.meanDipDir) && (l.n === 1 || (!l.noPreferred && Number.isFinite(l.alpha95) && l.alpha95 < 90));
 
+// TASKS.csv #6011 — the holes a mean was made from, each with its number of measurements. Project metadata, so English.
+export function coreHolesText(logged) {
+  const n = new Map();
+  for (const p of logged?.picks || []) n.set(p.hole_id, (n.get(p.hole_id) || 0) + 1);
+  return [...n].map(([id, k]) => `${id} (${k})`);
+}
+
 export function loggedVeinAttitude(intercepts, structures, { tolM = VEIN_PICK_TOL_M, veinValue = null, codeClasses = null } = {}) {
   const byHole = new Map();
   for (const i of intercepts || []) { if (!byHole.has(i.holeId)) byHole.set(i.holeId, []); byHole.get(i.holeId).push(i); }

@@ -18854,5 +18854,6 @@
   "A cut-off over 100 %: no block can pay at these inputs. Check the price unit and the grade's basis (element or oxide).": "Una ley de corte sobre 100 %: ningún bloque puede pagar con estos datos. Revise la unidad del precio y la base de la ley (elemento u óxido).",
   "This needs the project in {crs}, not on a mine grid.": "Esto necesita el proyecto en {crs}, no en una grilla de mina.",
   "This shows under 2 % of the model.": "Esto muestra menos del 2 % del modelo.",
-  "Older rule: hidden under {p} % of the best-seen cell.": "Regla anterior: oculto bajo el {p} % de la celda mejor vista."
+  "Older rule: hidden under {p} % of the best-seen cell.": "Regla anterior: oculto bajo el {p} % de la celda mejor vista.",
+  "Core readings": "Mediciones del testigo"
 }
