@@ -54,11 +54,11 @@ test("#5779 a result is on screen with its own method only, a forward model's an
   const at = { stations: [[500000, 6200000, 800], [500050, 6200000, 800]], observed: [0.1, 0.3] };
   const forward = { result: { kind: "forward", method: "grav", body: "plate", rmsObserved: 0.3, runs: [{ dip: 60, rmsResidual: 0.21, baseLevel: 0.1, plateCells: 40, predicted: [0.1, 0.2] }] }, prepared: at, meta: {} };
   const p = await pane(), shown = () => p.v.root.findAll((n) => Array.isArray(n.props?.steps) && "result" in n.props)[0].props.result;
-  await p.choose("grav.csv"); await press(p, /^Forward model$/); p.kept.set("inversion.lastResult", forward); await press(p, /^Grid$/); await press(p, /^Body$/);
+  await p.choose("grav.csv"); await press(p, /^Forward model$/); p.keepResult("grav.csv", forward); await press(p, /^Grid$/); await press(p, /^Body$/);
   await until(shown, "the gravity result"); assert.match(words(p.v.root), /Forward model result/);
   await p.choose("mag.csv"); assert.equal(!!shown(), false, "not as the magnetic one"); assert.equal(/Forward model result/.test(words(p.v.root)), false);
   await p.choose("grav.csv"); await until(shown, "back with its method");
   const inversion = { result: { kind: "inversion", method: "grav", rmsNormalized: 1, chiFactor: 1, iterations: 7, predicted: [0.1, 0.3], observedUsed: [0.1, 0.3], uncertainty: [0.02, 0.02], history: [] }, prepared: at, verdict: null };
-  await press(p, /^Inversion$/); assert.equal(!!shown(), false, "a forward model is not an inversion"); p.kept.set("inversion.lastResult", inversion);
+  await press(p, /^Inversion$/); assert.equal(!!shown(), false, "a forward model is not an inversion"); p.keepResult("grav.csv", inversion);
   await p.choose("mag.csv"); assert.equal(!!shown(), false, "nor the gravity inversion"); await p.choose("grav.csv"); await until(shown, "the gravity inversion is back");
 });

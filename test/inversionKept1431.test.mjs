@@ -8,9 +8,9 @@ import { keptIn } from "../src/lib/keptState.js";
 const src = readFileSync(new URL("../src/components/InversionPanel.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 
 test("the last result is kept state, not the panel's own", () => {
-  assert.match(src, /const lastResult = useKeptResult\(keptScope, "inversion\.lastResult"\);/);
+  assert.match(src, /const lastResult = useKeptResult\(keptScope, resultKey\);/);
   assert.ok(!/const \[lastResult, setLastResult\] = useState\(/.test(src));
-  assert.match(src, /const setLastResult = \(v, scope = keptScope\) => setKept\(scope, "inversion\.lastResult", v\);/);
+  assert.match(src, /const setLastResult = .+ => setKept\(keptScope, resultKey, /);
 });
 
 test("a pane opened again picks up a run that finished while it was closed", () => {

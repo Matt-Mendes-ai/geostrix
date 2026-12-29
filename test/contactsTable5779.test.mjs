@@ -94,7 +94,7 @@ const press = async (p, re) => { const b = p.v.root.findAll((n) => n.type === "b
 test("with Contacts open only the points table is in the main area; the forward model's own result is back when it is left", async () => {
   const p = await pane(); await p.choose("grav.csv");
   p.v.s.setLastImplicitRequest({ ...record(), extent: [0, 2000, 0, 2000, -1000, 0], resolution: [24, 24, 24], relation: "erode" }); await wait();
-  p.kept.set("inversion.lastResult", { result: { kind: "forward", method: "grav", body: "plate", rmsObserved: 0.3, runs: [{ dip: 60, rmsResidual: 0.21, baseLevel: 0.1, plateCells: 40, predicted: [0.1, 0.2] }] }, prepared: { stations: [[500000, 6200000, 800], [500050, 6200000, 800]], observed: [0.1, 0.3] }, meta: {} });
+  p.keepResult("grav.csv", { result: { kind: "forward", method: "grav", body: "plate", rmsObserved: 0.3, runs: [{ dip: 60, rmsResidual: 0.21, baseLevel: 0.1, plateCells: 40, predicted: [0.1, 0.2] }] }, prepared: { stations: [[500000, 6200000, 800], [500050, 6200000, 800]], observed: [0.1, 0.3] }, meta: {} });
   await press(p, /^Forward model$/); await until(() => has(p, /Forward model result/), "the forward model's result");
   assert.equal(tables(p).length, 0);
   await press(p, /^Contacts$/); await until(() => tables(p).length === 1, "the points table");

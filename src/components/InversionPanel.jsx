@@ -166,7 +166,8 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
   const meshAsked = useMemo(() => !(num(mesh.coreCell) > 0 && num(mesh.depth) > 0), [forward, sub]); // a forward model asks for the core cell and the depth in its card when they are empty on arrival; set already, they are under Fine-tune
   const [planOpen, setPlanOpen] = useState(null); // the chip whose sentence is open
   useEffect(() => { if (forward && sub === "grid" && !planned.open) setPlanned((p) => ({ ...p, open: true, ...fitPlannedSpacing(plannedExtent, p) })); }, [forward, sub, planned.open, plannedExtent]); // #2969 — opened on the default spacing, a spacing its cap accepts
-  const [plan, setPlan] = useState(null);
+  const resultKey = `inversion.lastResult|${surveyKey}|${method}`; // #6040: the survey a run was started for, also when it ends under another
+  const [estimate, setEstimate] = useState(null), plan = estimate?.of === resultKey ? estimate : null, setPlan = (p) => setEstimate(p && { ...p, of: resultKey });
   const [planBusy, setPlanBusy] = useState(false);
   const [msg, setMsg] = useState(null);
   const [forwardRun, setForwardRun] = useState(false); // whose words `msg` and the job are: an inversion's go above Fine-tune…, a forward model's above its fold
@@ -174,8 +175,8 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
   const [job, setJob] = useState(null);
   // { result, prepared, verdict } — TASKS.csv #1431: kept per project, so leaving the pane (or the tab) and coming back shows the
   // fit again. The run's own scope is written even when this pane closed before the run finished; a pane open again picks it up below.
-  const lastResult = useKeptResult(keptScope, "inversion.lastResult"); // #5476 — hears the write, whenever and from wherever it comes
-  const setLastResult = (v, scope = keptScope) => setKept(scope, "inversion.lastResult", v);
+  const lastResult = useKeptResult(keptScope, resultKey); // #5476 — hears the write, whenever and from wherever it comes
+  const setLastResult = ({ result: { cells, ...result }, prepared: { stations, observed, meta }, ...v }) => setKept(keptScope, resultKey, { ...v, result, prepared: { stations, observed, meta } }); // #6040: one per survey, so without the model's cells (the block model has them)
 
   useEffect(() => subscribeInversionJob((j) => setJob(j ? { ...j } : null)), []);
   useEffect(() => {
@@ -922,7 +923,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
               {planShown && (forward || cautions.length > 0) && <div className="cp-chips">{forward && chip("plan", tr("{n} cells", { n: plan.nActiveEst.toLocaleString() }), sizeName)}{cautions}</div>}
               {said && <div className="cp-note" role="status">{said}</div>}
             </>) } : null} />}
-          {fits && <InResultArea slot={resultSlot} wide><FitView last={lastResult} method={method} mapSize={resultSlot ? 330 : 78} /></InResultArea>}
+          {fits && <InResultArea slot={resultSlot} wide><FitView key={resultKey} last={lastResult} method={method} mapSize={resultSlot ? 330 : 78} /></InResultArea>}
         </div>
       )}
     </>
