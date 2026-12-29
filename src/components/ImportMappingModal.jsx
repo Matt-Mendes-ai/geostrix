@@ -318,7 +318,7 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
           {/* TASKS.csv #2338 — a custom layer's name: two columns of one file were two layers both called after the file */}
           {modal.target === "custom" && (
             <label style={{ display: "flex", alignItems: "center", gap: 8, margin: 0, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>{tr("Layer name")}
-              <input aria-label={tr("Custom layer name")} value={modal.customName ?? ""} placeholder={`${String(modal.fileName || "").replace(/\.csv$/i, "")}${modal.mapping?.value ? `: ${modal.mapping.value}` : ""}`} onChange={(e) => onChange({ ...modal, customName: e.target.value })} style={{ ...sel, flex: 1, minWidth: 0 }} />
+              <input aria-label={tr("Custom layer name")} value={modal.customName ?? ""} placeholder={`${String(modal.fileName || "").replace(/\.(csv|tsv|txt)$/i, "")}${modal.mapping?.value ? `: ${modal.mapping.value}` : ""}`} onChange={(e) => onChange({ ...modal, customName: e.target.value })} style={{ ...sel, flex: 1, minWidth: 0 }} />
             </label>
           )}
           {replaceInfo && (

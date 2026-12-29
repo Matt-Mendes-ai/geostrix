@@ -24,6 +24,7 @@ import CartographyModule from "./CartographyModule.jsx";
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786 — messages in the interface language
 import { groupShapefileParts, parseVectorFile } from "../lib/viewer/importHelpers.js"; // TASKS.csv #2019
 import { buildLayer, sameMapLayer, mapsDropRoutes } from "../lib/mapLayerBuild.js"; // TASKS.csv #2019
+import { textTables } from "../lib/dropFormats.js"; // TASKS.csv #5999
 import { guessEpsgFromPrjWkt } from "../lib/reprojectMore.js"; // TASKS.csv #3590
 import { featureCountText } from "../lib/featureCount.js";
 import { projectTargetEpsg } from "../lib/projectTarget.js"; // TASKS.csv #2287 — no reprojection INTO the placeholder CRS
@@ -60,7 +61,8 @@ export default function MapsModule() {
       const side = grouped0.unmatched.filter((f) => /\.(prj|xml)$/i.test(f.name)), grouped = { files: [...grouped0.files, ...side], unmatched: grouped0.unmatched.filter((f) => !side.includes(f)) };
       const all = grouped.files;
       if (!all.length) return;
-      const routes = mapsDropRoutes(all.map((f) => f.name)), byName = new Map(all.map((f) => [f.name, f]));
+      const texts = await textTables(all); // #5999
+      const routes = mapsDropRoutes(all.map((f) => f.name), [...texts].map((f) => f.name)), byName = new Map(all.map((f) => [f.name, f]));
       const gone = startBatch(); // TASKS.csv #5436 — nothing of this drop goes into a project opened meanwhile
       // TASKS.csv #3852 (#3833) — an .xyz point file (a survey's points, a loop) was named as not imported: the Geophysics tab reads it (a column picker), as a drop on the 3D View hands it there
       const xyzFiles = all.filter((f) => /\.xyz$/i.test(f.name));
@@ -78,7 +80,7 @@ export default function MapsModule() {
       for (const n of routes.table) {
         if (gone()) return;
         const f = byName.get(n);
-        if (!crsReady || !/\.(csv|txt)$/i.test(n) || f.size > 50e6) { toViewer.push(f); continue; }
+        if (!crsReady || !/\.(csv|tsv|txt)$/i.test(n) || f.size > 50e6) { toViewer.push(f); continue; }
         const [{ default: Papa }, { pointTableColumns, pointTableLayer }] = await Promise.all([import("papaparse"), import("../lib/planSurveys.js")]);
         const text = await f.text();
         if (gone()) return; // #5436

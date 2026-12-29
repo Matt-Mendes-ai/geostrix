@@ -8,7 +8,8 @@ import { rowsOf } from "./rowTable.js";
 import { rasterFileSet } from "./rasterSideFiles.js";
 import { projectTargetEpsg, onLocalGrid } from "./projectTarget.js";
 import { tieOf } from "./localGridTie.js";
-import { DROP_KNOWN } from "./dropFormats.js"; // TASKS.csv #5652
+import { DROP_KNOWN, textTables } from "./dropFormats.js"; // TASKS.csv #5652; textTables: #5999
+export { textTables };
 import { isMarkedQcRow } from "./qaqcCore.js";
 import { unreadableFormatAdvice } from "./unreadableFormats.js"; // TASKS.csv #3918 — a format GeoStrix knows it cannot read says so, with what to do // a layer or the assays can be a columnar Table (#3424): its length, and rows built on demand
 
@@ -148,7 +149,7 @@ export function whatIsThis(name) {
   if (advice) return { text: advice, where: null };
   const reads = tr("Here GeoStrix reads tables (CSV, Excel .xlsx), maps (a zipped shapefile, GeoPackage, KML, DXF), grids (GeoTIFF, GXF), lidar (LAS) and 3D shapes (OBJ, GOCAD).");
   let where;
-  if (/\.(txt|tsv|asc|xls|ods)$/i.test(n)) where = tr("Save another table format as CSV or .xlsx and drop it again. A text survey: Geophysics > Point survey.");
+  if (/\.(txt|asc|xls|ods)$/i.test(n)) where = tr("Save another table format as CSV or .xlsx and drop it again. A text survey: Geophysics > Point survey.");
   else if (/\.(png|jpe?g|bmp|gif|webp|pdf)$/i.test(n)) where = tr("A picture: Layout puts pictures on a page; a scanned map goes through Georeference on Maps.");
   else if (/\.(geostrix|json)$/i.test(n) || /\.geostrix\.json$/i.test(n)) where = tr("A saved project: open it with Open, not here.");
   else if (/\.(gdb|grd|ers|nc|hdr|img)$/i.test(n)) where = tr("Geophysics data: try the Geophysics tab, which reads more survey formats.");
@@ -159,7 +160,8 @@ export function whatIsThis(name) {
 // TASKS.csv #5651 — one drop, split by file SET: a raster with its world file, an ER Mapper header with its data file, a Surpac .dtm with its
 // .str, a shapefile or GOCAD voxet with the files named after it go in together. -> { send: [files], ask: [{ files, text, where, needs }] };
 // needs: a file waiting for a named companion (dropped later, the two go in together)
-export function startDropSplit(list) {
+// tables: the .txt files that read as tables (textTables, #5999)
+export function startDropSplit(list, tables = new Set()) {
   const all = Array.from(list || []), stem = (f) => String(f.name).replace(/\.[^.]+$/, "").toLowerCase();
   const together = new Set(), ask = [];
   const waits = (f, text) => ask.push({ files: [f], text, where: null, needs: true });
@@ -176,7 +178,7 @@ export function startDropSplit(list) {
   const held = new Set(ask.flatMap((a) => a.files)), send = [];
   for (const file of all) {
     if (held.has(file)) continue;
-    const odd = together.has(file) ? null : whatIsThis(file.name);
+    const odd = together.has(file) || tables.has(file) ? null : whatIsThis(file.name);
     if (odd) ask.push({ files: [file], ...odd }); else send.push(file);
   }
   return { send, ask };

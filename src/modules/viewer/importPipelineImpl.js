@@ -47,7 +47,7 @@ const isXlsxName = (name) => /\.xlsx$/i.test(String(name || "")); // TASKS.csv #
 import { buildLayer, sameMapLayer } from "../../lib/mapLayerBuild.js"; // TASKS.csv #609; sameMapLayer: #2019
 import { LONLAT_MAP_FILE, lonLatSourceName, lonLatMapLayers } from "../../lib/lonLatMapFile.js"; // TASKS.csv #4107 — a KML / GPX / GeoJSON as map layers
 import { askAdoptCrs, metricCrsForExtent, placeIn, unsetProjectCrs } from "../../lib/adoptCrs.js"; // TASKS.csv #607; metricCrsForExtent: #4096
-import { DROP_TABLE, DROP_DIRECT, DROP_LONLAT } from "../../lib/dropFormats.js"; // TASKS.csv #5652
+import { DROP_TABLE, DROP_DIRECT, DROP_LONLAT, DELIMITED, TEXT_FILE, textTables } from "../../lib/dropFormats.js"; // TASKS.csv #5652
 import { rasterFileSet, ersDataOf, setErsData } from "../../lib/rasterSideFiles.js"; // TASKS.csv #2901 — a world file / .prj / Geosoft .xml dropped with its raster; #4066 — an ER Mapper header's data file
 import { ersDataName } from "../../lib/erMapper.js";
 import { sideFileCrs } from "../../lib/geosoftXml.js"; // TASKS.csv #2901; sideFileCrs: #4277 (a Geosoft .gi too)
@@ -1114,7 +1114,7 @@ export function makeImportPipeline(ctx, h) {
         if (Number.isFinite(row.from) && Number.isFinite(row.to) && row.to < row.from) { cDropped.push({ reason: "reversed", example: `${row.hole_id} ${row.from}-${row.to}` }); continue; }
         rows.push(row);
       }
-      const layerName = String(data.customName || "").trim() || (mapping.value ? `${String(fileName).replace(/\.csv$/i, "")}: ${mapping.value}` : String(fileName).replace(/\.csv$/i, "")); // #2338
+      const layerName = String(data.customName || "").trim() || (mapping.value ? `${String(fileName).replace(DELIMITED, "")}: ${mapping.value}` : String(fileName).replace(DELIMITED, "")); // #2338
       if (!rows.length) {
         setNotices((p) => [...p, describeError({ what: tr("{fileName}: nothing added: no row has both a value and an interval (From and To) or a Depth to draw down the holes.{v}", { fileName, v: "" }), next: tr("Match From and To (or Depth) and the value column, then import it again."), details: { message: skippedRowsText(cDropped, allRows.length).trim() || null } })]);
       } else {
@@ -1577,7 +1577,7 @@ export function makeImportPipeline(ctx, h) {
   };
   const pickFiles = (files, as) => {
     const grouped = groupShapefileParts(files).files;
-    if (grouped.length > 1) return handleDrop({ preventDefault() {}, dataTransfer: { files } }, as);
+    if (grouped.length > 1 || TEXT_FILE.test(grouped[0]?.name || "")) return handleDrop( /* .txt: #5999 */{ preventDefault() {}, dataTransfer: { files } }, as);
     if (grouped[0]) openImportModal(grouped[0], as);
   };
   const handleDrop = async (e, as) => { // as: #5759, that button's layer
@@ -1589,7 +1589,8 @@ export function makeImportPipeline(ctx, h) {
     const dropped = Array.from(e.dataTransfer.files || []), zips = dropped.some((f) => /\.zip$|^provenance\.txt$/i.test(f.name)) ? await expandTableZips(dropped) : null; // #5755: a .zip of CSV tables is its tables
     if (zips?.errors.length) setNotices((p) => [...p, ...zips.errors.map(({ file, error }) => unreadNotice(file, error))]);
     const grouped = groupShapefileParts(zips ? zips.files : dropped); // #600: loose .shp + .dbf/.prj
-    gone.expect?.(grouped.files.filter((f) => DROP_DIRECT.test(f.name) || DROP_TABLE.test(f.name) || DROP_LONLAT.test(f.name) || /\.(vo|omf)$/i.test(f.name)).length); // #5436
+    const texts = grouped.files.some((f) => TEXT_FILE.test(f.name)) ? await textTables(grouped.files) : null, isTable = (f) => DROP_TABLE.test(f.name) || !!texts?.has(f); // TASKS.csv #5999 — a .txt that is a table goes in as a .csv does
+    gone.expect?.(grouped.files.filter((f) => DROP_DIRECT.test(f.name) || isTable(f) || DROP_LONLAT.test(f.name) || /\.(vo|omf)$/i.test(f.name)).length); // #5436
     // TASKS.csv #2632 — GOCAD Voxets with their side files, read first; their side files are not 'unrecognized'
     const voFiles = grouped.files.filter((f) => /\.vo$/i.test(f.name)), voSide = new Set();
     for (const f of voFiles) { if (gone()) return; const used = await importVoxet(f, grouped.files, false, true); if (used) { used.forEach((name) => voSide.add(name)); gone.took?.(); } if (gone()) return; }
@@ -1636,7 +1637,7 @@ export function makeImportPipeline(ctx, h) {
     if (!ubcPaired.size) for (const f of ubcModels) { try { const a = ubcLoneAdvice(f.name, await f.slice(0, 4096).text()); if (a) { mshAdvice.push(notice(a)); loneNamed.add(f); } } catch { /* unreadable: left as skipped */ } }
     const ubcPairedN = ubcPaired.size;
     const mshCount = grouped.files.filter((x) => UBC_MESH_NAME.test(x.name)).length;
-    let files = grouped.files.filter((f) => DROP_TABLE.test(f.name)); // kml/kmz: #424, xlsx: #605, las: #492
+    let files = grouped.files.filter(isTable); // kml/kmz: #424, xlsx: #605, las: #492
     // TASKS.csv #603 — a closed format (Geosoft .gdb / .grd, .dwg, Access) gets the way out, not "unrecognized"
     const advised = grouped.files.map((f) => unreadableFormatAdvice(f.name)).filter(Boolean);
     advised.push(...mshAdvice);
@@ -1690,7 +1691,7 @@ export function makeImportPipeline(ctx, h) {
     const skippedNames = [...grouped.files.filter((f) => !handledName(f)), ...grouped.unmatched].map((f) => f.name);
     { // TASKS.csv #3737 — a skipped file that reads as a text table (.sur, .tx ...) is named as one, with the way in
       const tableLike = [];
-      for (const f of grouped.files.filter((x) => !handledName(x) && !/\.(csv|xlsx|zip|shp|gpkg|kml|kmz|las|tiff?|gxf|grd|dxf|obj|ts|gp|pl|str)$/i.test(x.name))) { try { if (looksLikeTextTable(await f.slice(0, 4000).text())) tableLike.push(f.name); } catch { /* unreadable: left as skipped */ } }
+      for (const f of grouped.files.filter((x) => !handledName(x) && !/\.(csv|tsv|xlsx|zip|shp|gpkg|kml|kmz|las|tiff?|gxf|grd|dxf|obj|ts|gp|pl|str)$/i.test(x.name))) { try { if (looksLikeTextTable(await f.slice(0, 4000).text())) tableLike.push(f.name); } catch { /* unreadable: left as skipped */ } }
       if (tableLike.length) setNotices((p) => [...p, asFailure(notice("{names}: looks like a text table. Rename it to .csv (comma, tab, semicolon or space separated) to import it here.", { names: tableLike.slice(0, 4).join(", ") + (tableLike.length > 4 ? " …" : "") }))]);
     }
     const skippedNotice = () => (skippedNames.length ? asFailure(notice("{skipped} unrecognized file(s) skipped: {names}.", { skipped: skippedNames.length, names: skippedNames.slice(0, 4).join(", ") + (skippedNames.length > 4 ? " …" : "") })) : asFailure(notice("{skipped} unrecognized file(s) skipped.", { skipped })));

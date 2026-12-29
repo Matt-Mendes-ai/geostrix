@@ -19,6 +19,6 @@ test("Geochem reads parsed rows, or a GIS file itself; lines / polygons are refu
   assert.match(m, /modal\.sourceEpsgFrom === "\(own CRS\)"/);
 });
 test("Geochem's drop and Surface samples input take shapefiles (grouped with their parts), GeoPackages and KML", () => {
-  assert.match(g, /SHP_GROUP\(Array\.from\(e\.dataTransfer\.files \|\| \[\]\)\)\.filter\(\(f\) => f\.name\.toLowerCase\(\)\.endsWith\("\.csv"\) \|\| isXlsxName\(f\.name\) \|\| VECTOR_FILE\.test\(f\.name\)\)/);
-  assert.match(g, /accept="\.csv,\.xlsx,\.shp,\.dbf,\.prj,\.cpg,\.shx,\.zip,\.gpkg,\.kml,\.kmz"/);
+  assert.match(g, /SHP_GROUP\(dropped\)\.filter\(\(f\) => \/\\\.\[ct\]sv\$\/i\.test\(f\.name\) \|\| texts\.has\(f\) \|\| isXlsxName\(f\.name\) \|\| VECTOR_FILE\.test\(f\.name\)\)/);
+  assert.match(g, /accept="\.csv,\.tsv,\.txt,\.xlsx,\.shp,\.dbf,\.prj,\.cpg,\.shx,\.zip,\.gpkg,\.kml,\.kmz"/);
 });

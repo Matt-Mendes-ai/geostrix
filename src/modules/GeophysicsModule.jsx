@@ -30,6 +30,7 @@ import { useKeptState, useKeptPane, keptRef, scopeOf, shownScope } from "../lib/
 import { landed, noJob } from "../lib/projectJobs.js"; // TASKS.csv #3953 — a long job delivers only into the project it started in
 import { rangeText /* #2402 */ } from "../lib/layers.js";
 import { parseDEMFiles, buildRasterImport, terrainToGeoTIFFArrayBuffer, parseWorldFile } from "../lib/raster.js"; // parseWorldFile: #2901
+import { textTables } from "../lib/dropFormats.js"; // TASKS.csv #5999
 import { rasterFileSet } from "../lib/rasterSideFiles.js"; // TASKS.csv #2901 — a world file / .prj / Geosoft .xml dropped with its raster
 import { sideFileCrs } from "../lib/geosoftXml.js"; // TASKS.csv #2901; sideFileCrs: #4277 (a Geosoft .gi too)
 import { saveFile, safeFileName, isCancelledError } from "../lib/desktop.js"; // isCancelledError: #3976 // safeFileName: #1114; runPfieldsJob: #2846 (the spline)
@@ -1907,7 +1908,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         // notice — process every matching file instead. Only one terrain is supported at a time (see
         // importTerrain's own confirm-to-replace prompt), so multiple DEM-looking tifs still only end
         // up as one terrain, but every raster/CSV dropped together now actually imports.
-        const csvs = files.filter((f) => f.name.toLowerCase().endsWith(".csv"));
+        const texts = await textTables(files); // TASKS.csv #5999
         const rasterSides = rasterFileSet(files); // #2901 — world files, .prj and Geosoft .xml with the raster of the same name; ones with none are named below
         const tifs = files.filter((f) => /\.tiff?$/i.test(f.name));
         const gxfs = files.filter((f) => /\.(gxf|grd|ers)$/i.test(f.name)); // ers: #4066 (its data file is paired by rasterFileSet) // grd: #2855 — a Geosoft / Surfer grid, read as Maps and the 3D View read it
@@ -1919,7 +1920,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         // TASKS.csv #4064 — downhole EM (a .tem / .pem table, a Crone .chn, or a .txt / .dat / .xyz whose head says so) goes to the Borehole EM pane, not to the point importer
         const bhems = [];
         { const { downholeEmKind } = await import("../lib/downholeEm.js"); for (const f of files) if (/\.(tem|pem|chn|txt|dat|xyz)$/i.test(f.name) && downholeEmKind(await f.slice(0, 8000).text().catch(() => ""), f.name)) bhems.push(f); }
-        const xyzs = xyzAll.filter((f) => !wbs.includes(f) && !bhems.includes(f));
+        const xyzs = xyzAll.filter((f) => !wbs.includes(f) && !bhems.includes(f)), csvs = files.filter((f) => /\.[ct]sv$/i.test(f.name) || (texts.has(f) && !bhems.includes(f)));
         if (wbs.length) { setFdemDrop(wbs); setGeoPane("fdem"); }
         if (bhems.length) { setBhemDrop(bhems); setGeoPane("bhem"); }
         const doors = surveyDoors(files), gdfs = doors.pairs.flatMap((p) => [p.dfn, p.dat]), points = [...gdfs, ...doors.vsets, ...xyzs]; // #1990, #1992; all of them: #5666
@@ -1934,7 +1935,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         lidarFiles.push(...clouds); // #5298
         if (lidarFiles.length) { if (geoPane === "terrain") openLidar(lidarFiles[0]); else { goToModule("maps"); requestModuleAction("maps-lidar", { file: lidarFiles[0] }); } if (lidarFiles.length > 1) advice.push(tr("Opened \"{name}\". Lidar files are imported one at a time: import it, then drop the next.", { name: lidarFiles[0].name })); }
         const sideUsed = new Set(rasterSides.images.flatMap((i) => [i.world, i.xml, i.prj, i.gi, i.data].filter(Boolean))); // gi: #4277 // #2901 — read with their raster; data: an ER Mapper data file, #4066
-        const other = files.filter((f) => !sideUsed.has(f) && !bhems.includes(f) && !/\.(csv|tiff?|gxf|grd|ers|ply|dxf|xyz|edi|las|laz|vs)$/i.test(f.name) && !gdfs.includes(f) /* read below */ && !unreadableFormatAdvice(f.name)).map((f) => f.name);
+        const other = files.filter((f) => !sideUsed.has(f) && !bhems.includes(f) && !texts.has(f) && !/\.(csv|tsv|tiff?|gxf|grd|ers|ply|dxf|xyz|edi|las|laz|vs)$/i.test(f.name) && !gdfs.includes(f) /* read below */ && !unreadableFormatAdvice(f.name)).map((f) => f.name);
         if (other.length) advice.push(tr("Not imported from this drop: {names}. This tab reads CSV, GeoTIFF, GXF, .grd, XYZ, PLY / DXF, EDI and LAS / LAZ. UBC meshes go to Block models.", { names: other.slice(0, 6).join(", ") + (other.length > 6 ? " …" : "") }));
         // TASKS.csv #1989 — MT / AMT soundings go to their own pane, which reads them
         const edis = files.filter((f) => /\.edi$/i.test(f.name));
