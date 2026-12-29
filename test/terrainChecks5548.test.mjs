@@ -12,7 +12,7 @@ const { createSeenFiles } = createRequire(import.meta.url)("../electron/fileSafe
 const b64 = (n) => Buffer.alloc(n, 1).toString("base64");
 
 test("terrain: elevations and mask are counted, old forms kept", () => {
-  const t = (extra) => withoutBadCounts({ terrain: { gridW: 4, gridH: 4, ...extra } }).terrain !== false;
+  const t = (extra) => withoutBadCounts({ terrain: { gridW: 4, gridH: 4, ...extra } }).terrain !== null; // null and named since #6004
   const z = Array(16).fill(1);
   assert.equal(t({ elevations: z }), true);
   assert.equal(t({ elevations: Object.fromEntries(z.entries()) }), true);

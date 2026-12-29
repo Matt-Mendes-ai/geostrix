@@ -16,14 +16,13 @@ import { t as tr } from "../lib/i18n.js";
 const ROW_H = 24, COL_W = 112;
 // TASKS.csv #3694 — a column as wide as its heading needs (about 7 px a letter and the sort arrow), up to 260 px: 'Specific gravity (t/m³)' was cut to 'Specific gravity (t...'
 const colWidth = (c) => Math.max(COL_W, Math.min(260, Math.ceil(String(c?.label || "").length * 7 + 34)));
-const fmt = (v) => (v == null || v === "" ? "" : typeof v === "number" ? String(+v.toPrecision(10)) : String(v));
 
 export default function DrillTableModal({ request = {}, onClose }) {
   const store = useStore();
   const { assays, assayElements, layers, customLayers, project } = store;
   const sources = useMemo(() => tableSources({ assays, layers, customLayers }), [assays, layers, customLayers]);
   const [source, setSource] = useState(() => (request.source && sources.some((s) => s.key === request.source) ? request.source : sources[0]?.key || ""));
-  const table = useMemo(() => (source ? buildTable(source, { assays, assayElements, layers, customLayers }) : { label: "", columns: [], rows: [], n: 0 }), [source, assays, assayElements, layers, customLayers]);
+  const table = useMemo(() => (source ? buildTable(source, { assays, assayElements, layers, customLayers }) : { label: "", columns: [], n: 0 }), [source, assays, assayElements, layers, customLayers]);
   // a QC row's hole is the first filter: its exact id
   const holeCol = table.columns.findIndex((c) => c.key === "hole_id");
   const [filters, setFilters] = useState(() => (request.hole ? { __hole: `"${request.hole}"` } : {}));
@@ -36,12 +35,12 @@ export default function DrillTableModal({ request = {}, onClose }) {
   const order = useMemo(() => applyTable(table, { filters: dFilters, search: dSearch, sort }), [table, dFilters, dSearch, sort]);
   const { scrollRef, onScroll, startIndex, endIndex, topPad, bottomPad } = useVirtualRows(order.length, ROW_H);
   const iFrom = table.columns.findIndex((c) => c.key === "from"), iTo = table.columns.findIndex((c) => c.key === "to");
-  const marked = (r) => request.from != null && request.to != null && iFrom >= 0 && iTo >= 0 && Math.abs(r[iFrom] - request.from) < 1e-6 && Math.abs(r[iTo] - request.to) < 1e-6 && (!request.hole || r[holeCol] === request.hole);
+  const marked = (ri) => request.from != null && request.to != null && iFrom >= 0 && iTo >= 0 && Math.abs(table.cell(ri, iFrom) - request.from) < 1e-6 && Math.abs(table.cell(ri, iTo) - request.to) < 1e-6 && (!request.hole || (holeCol >= 0 && table.cell(ri, holeCol) === request.hole));
   // the marked row scrolled into view once the table is built
   const doneScroll = useRef(null);
   useEffect(() => {
     if (!table.n || doneScroll.current === source || request.from == null) return;
-    const at = Array.from(order).findIndex((i) => marked(table.rows[i]));
+    const at = order.findIndex(marked);
     doneScroll.current = source;
     if (at >= 0 && scrollRef.current) scrollRef.current.scrollTop = Math.max(0, at * ROW_H - 3 * ROW_H);
   });
@@ -52,7 +51,7 @@ export default function DrillTableModal({ request = {}, onClose }) {
 
   const exportCsv = () => {
     const head = table.columns.map((c) => c.label);
-    const rows = Array.from(order, (i) => table.rows[i].map((v, ci) => (v == null ? "" : table.lt?.get(i)?.has(ci) ? cellText(table, i, ci, v) : v))); // #3732: '<' on a flagged cell; #4168: with the limit the lab reported, not the stored half
+    const rows = Array.from(order, (i) => table.columns.map((_, ci) => { const v = table.cell(i, ci); return v == null ? "" : table.below(i, ci) ? cellText(table, i, ci, v) : v; })); // #3732: '<' on a flagged cell; #4168: with the limit the lab reported, not the stored half
     const name = String(project?.name || "project").replace(/[^a-z0-9_-]+/gi, "_"), what = String(table.label).replace(/[^a-z0-9_-]+/gi, "_");
     saveFile({ suggestedName: `${name}_${what}.csv`, filters: [{ name: "CSV", extensions: ["csv"] }], content: toExportCsv([head, ...rows]) });
   };
@@ -97,10 +96,10 @@ export default function DrillTableModal({ request = {}, onClose }) {
               </div>
               <div style={{ width, height: topPad }} />
               {Array.from(order.subarray(startIndex, endIndex), (ri, k) => {
-                const r = table.rows[ri], hit = marked(r);
+                const hit = marked(ri);
                 return (
                   <div key={startIndex + k} style={{ display: "flex", width, height: ROW_H, background: hit ? "var(--color-warn-bg, #fdf4e6)" : (startIndex + k) % 2 ? "var(--color-bg-subtle)" : "var(--color-bg)" }} data-marked={hit ? "1" : undefined}>
-                    {r.map((v, ci) => { const flagged = table.lt?.get(ri)?.has(ci); const txt = flagged ? cellText(table, ri, ci, v) : fmt(v); /* #3732; #4168: the lab's limit */ return <div key={ci} title={txt} style={{ ...cell, width: widths[ci], fontWeight: 400, textAlign: table.columns[ci].numeric ? "right" : "left", color: "var(--color-text)" }}>{txt}</div>; })}
+                    {table.columns.map((c, ci) => { const txt = cellText(table, ri, ci, table.cell(ri, ci)); /* #3732; #4168: the lab's limit */ return <div key={ci} title={txt} style={{ ...cell, width: widths[ci], fontWeight: 400, textAlign: c.numeric ? "right" : "left", color: "var(--color-text)" }}>{txt}</div>; })}
                   </div>
                 );
               })}

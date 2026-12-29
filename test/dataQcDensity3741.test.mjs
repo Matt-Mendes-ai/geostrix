@@ -20,8 +20,8 @@ test("#3732: the Data table marks a cell flagged below detection and keeps the n
   const store = { assayElements: [{ symbol: "W", unit: "ppm" }, { symbol: "Au", unit: "ppm" }], assays: [
     { hole_id: "A", from: 0, to: 1, values: { W: 5, Au: 1 }, qualifiers: { W: "<" } }, { hole_id: "A", from: 1, to: 2, values: { W: 40, Au: 2 } }] };
   const t = buildTable("assays", store);
-  assert.deepEqual([...t.lt.get(0)], [3]);
-  assert.equal(t.lt.get(1), undefined);
-  assert.equal(t.rows[0][3], 5);
-  assert.equal(buildTable("assays", { ...store, assays: [store.assays[1]] }).lt, undefined);
+  assert.deepEqual(t.columns.map((_, c) => t.below(0, c)), [false, false, false, true, false]);
+  assert.equal(t.columns.some((_, c) => t.below(1, c)), false);
+  assert.equal(t.cell(0, 3), 5);
+  assert.equal(buildTable("assays", { ...store, assays: [store.assays[1]] }).below(0, 3), false);
 });

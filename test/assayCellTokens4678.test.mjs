@@ -54,5 +54,5 @@ test("#4678 surface samples are merged the same way", () => {
 test("#4678 the export and the Data table show the text as written", () => {
   assert.equal(assayExportRows([bad], EL)[0].Au_ppm, "1.00-1.25");
   const t = buildTable("assays", { assays: [bad], assayElements: EL });
-  assert.equal(t.rows[0][t.columns.findIndex((c) => c.element === "Au")], "1.00-1.25");
+  assert.equal(t.cell(0, t.columns.findIndex((c) => c.element === "Au")), "1.00-1.25");
 });

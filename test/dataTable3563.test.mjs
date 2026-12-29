@@ -24,7 +24,7 @@ test("the sources: the assays and each layer with rows, with their counts", () =
 test("the density table: every stored column (method, low_recovery, comment) and the unit in the value's heading; all 32,498 rows", () => {
   const t = buildTable("sg", store);
   assert.deepEqual(t.columns.map((c) => c.label), ["hole_id", "from (m)", "to (m)", "Specific gravity (t/m³)", "method", "low_recovery", "comment"]);
-  assert.equal(t.n, 32498); assert.equal(t.rows.length, 32498);
+  assert.equal(t.n, 32498);
   assert.deepEqual(t.columns.map((c) => c.numeric), [false, true, true, true, false, false, false]);
 });
 
@@ -32,7 +32,7 @@ test("the assay table: hole, depths, one column per element with its unit; the v
   const t = buildTable("assays", store);
   assert.deepEqual(t.columns.map((c) => c.label), ["hole_id", "from (m)", "to (m)", "Ag (g/t)", "Pb (%)", "Zn (%)"]);
   assert.equal(t.n, 32546);
-  assert.deepEqual(t.rows[0].slice(0, 3), [assays[0].hole_id, assays[0].from, assays[0].to]);
+  assert.deepEqual([0, 1, 2].map((c) => t.cell(0, c)), [assays[0].hole_id, assays[0].from, assays[0].to]);
 });
 
 test("filters: '>= 6' finds the six densities above 6 (the review's), '6..7', plain numbers; text: REG, !REG, exact; combined; a search over every column", () => {
@@ -52,13 +52,14 @@ test("filters: '>= 6' finds the six densities above 6 (the review's), '6..7', pl
 });
 
 test("sort: a click on a heading, ascending then descending; blanks last either way; numbers as numbers; a stable order for ties", () => {
-  const small = { columns: [{ key: "a", label: "a", numeric: true }, { key: "b", label: "b", numeric: false }], rows: [[10, "x"], [2, "b"], [null, "c"], [33, "a"], [2, "A"]], n: 5 };
+  const rows = [[10, "x"], [2, "b"], [null, "c"], [33, "a"], [2, "A"]];
+  const small = { columns: [{ key: "a", label: "a", numeric: true }, { key: "b", label: "b", numeric: false }], n: 5, cell: (i, c) => rows[i][c], column: (c) => rows.map((r) => r[c]) };
   assert.deepEqual(Array.from(applyTable(small, { sort: { col: 0, dir: 1 } })), [1, 4, 0, 3, 2]);
   assert.deepEqual(Array.from(applyTable(small, { sort: { col: 0, dir: -1 } })), [3, 0, 1, 4, 2]);
-  assert.deepEqual(Array.from(applyTable(small, { sort: { col: 1, dir: 1 } })).map((i) => small.rows[i][1]), ["a", "A", "b", "c", "x"]);
+  assert.deepEqual(Array.from(applyTable(small, { sort: { col: 1, dir: 1 } })).map((i) => rows[i][1]), ["a", "A", "b", "c", "x"]);
   const t = buildTable("sg", store), val = t.columns.findIndex((c) => c.key === "value");
   const top = applyTable(t, { sort: { col: val, dir: -1 } });
-  assert.equal(t.rows[top[0]][val], 6.918); assert.equal(t.rows[top[top.length - 1]][val], Math.min(...sg.map((r) => r.value)));
+  assert.equal(t.cell(top[0], val), 6.918); assert.equal(t.cell(top[top.length - 1], val), Math.min(...sg.map((r) => r.value)));
 });
 
 test("a QC row's actions: the table source from its category, the hole and the interval named in its message", () => {

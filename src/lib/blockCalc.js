@@ -54,7 +54,7 @@ export function formulaVars(formula, vars) {
 // model is worked block by block and needs no lattice. opts.first: it would be the first input; opts.firstIrregular: the first input is such a model.
 export function joinRefusal(lattice, model, { first = false, firstIrregular = false } = {}) {
   if (!model?.cells?.length) return tr("It has no blocks.");
-  if (isTurned(model) && !first) return turnedText(); // TASKS.csv #5304 — alone it is worked block by block
+  if (isTurned(model) && !first) return turnedText(model); // TASKS.csv #5304 — alone it is worked block by block
   if (firstIrregular) return tr("The first model's blocks are not one regular grid: it can be worked alone, not joined with another model.");
   const L = blockModelLattice(model);
   if (!L) return first ? null : tr("Its blocks are not one regular grid (mixed sizes or off a lattice).");
@@ -204,9 +204,9 @@ export function calcModelRecord({ name, unit, formula, inputs, result }) {
   const n = String(name || "").trim(), u = String(unit || "").trim();
   if (!n) throw new Error(tr("Give the new model a name."));
   if (!u) throw new Error(tr("State the unit of the new value (%, g/t, $/t, none…)."));
-  const read = new Set(result.read), turned = inputs.find((x) => read.has(x.var) && isTurned(x.model));
+  const read = new Set(result.read), turned = inputs.find((x) => read.has(x.var) && (isTurned(x.model) || x.model.gridTurnDeg))?.model;
   return {
-    name: n, source: "calc", cells: result.cells, ...(turned ? { turnedDeg: turned.model.turnedDeg } : {}), // #5304
+    name: n, source: "calc", cells: result.cells, ...(turned?.turnedDeg ? { turnedDeg: turned.turnedDeg } : {}), ...(turned?.gridTurnDeg ? { gridTurnDeg: turned.gridTurnDeg } : {}), // #5304, #5993
     params: {
       tool: "Block calculator", element: n, unit: u,
       calc: { formula: String(formula).trim(), unit: u, inputs: inputs.filter((x) => read.has(x.var)).map((x) => ({ var: x.var, model: x.model.name, element: x.model.params?.element || null, unit: x.model.params?.unit || null })) },

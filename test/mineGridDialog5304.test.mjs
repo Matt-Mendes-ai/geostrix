@@ -56,6 +56,13 @@ test("a block model that turns: the amber note; the same model on a grid that is
   const p = project({ voxelModels: VOX }); p.project.mineGrid.tie = tieFromOrigin({ lx: 0, ly: 0, wx: X, wy: Y, rotationDeg: 0, scale: 1, epsg: 26917 });
   const s = open(p).text(); assert.ok(!s.includes("Estimate again") && s.includes("1block model") && !s.includes("corners empty"), s);
 });
+test("a model turned before the copy (#5993): the note goes by its total turn, so a grid that is only shifted has it and a grid that turns it back has none", async () => {
+  const at = (rotationDeg, gridTurnDeg) => { const p = project({ voxelModels: [{ ...VOX[0], gridTurnDeg, turnedDeg: Math.abs(gridTurnDeg) }] }); p.project.mineGrid.tie = tieFromOrigin({ lx: 0, ly: 0, wx: X, wy: Y, rotationDeg, scale: 1, epsg: 26917 }); return p; };
+  for (const [rot, had, says] of [[0, 5, true], [24.3, -24.3, false], [24.3, 24.3, true], [-24.3, 24.3, false]]) {
+    let made; const d = open(at(rot, had), (r) => { made = r; return { ok: true }; }); assert.equal(d.text().includes("Estimate again on the copy."), says, `${rot} after ${had}`);
+    await d.press(/^Save the copy…$/); await d.until("done"); assert.equal(made.fields.voxelModels[0].turnedDeg > 0, says, `the copy itself: ${rot} after ${had}`);
+  }
+});
 test("saved: one hole before and now, its first survey azimuth (the collar's when it has no survey), and the RL typed goes into the copy", async () => {
   let made; const d = open(project(), (r) => { made = r; return { ok: true }; });
   act(() => d.tree.root.findAll((n) => n.type === "input")[0].props.onChange({ target: { value: "1000" } }));

@@ -35,7 +35,7 @@ test("the cover: it starts most holes, and most of the holes that cut it; what i
 test("the advice says why and the route; in a stack, the eroding surface over the rocks it rests on", () => {
   const c = collarCover(codedRuns(logs(), null, null), "LS");
   const a = coverAdvice("LS", c);
-  assert.match(a, /^LS starts 7 of the 8 holes at the collar: it is the cover\. Its top there is the ground, not a contact/);
+  assert.match(a, /^LS starts 7 of the 8 holes at the collar: it is the cover, and its top is the ground\. Model its base: /);
   assert.match(a, /Model > Cover and weathering, or set its role to Overburden in Modelling codes\.$/);
   assert.match(coverAdvice("LS", c, { stack: true }), /one eroding surface over the rocks it rests on \(SH, BX, SI\)/);
   assert.equal(coverAdvice("LS", { ...c, onto: ["SH"] }, { stack: true }), a, "on one rock it is a layer like the rest: no eroding surface");

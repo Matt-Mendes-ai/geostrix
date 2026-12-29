@@ -13,7 +13,7 @@ export default function NotOfferedGrades({ voxelModels = [] }) {
   const { units, other, turned } = useMemo(() => { const cat = new Set(categoricalModels(voxelModels)); return notOfferedGrades(voxelModels, (x) => cat.has(x)); }, [voxelModels]);
   if (!units.length && !other.length && !turned.length) return null;
   return (<>
-    {turned.length > 0 && <div style={note}>{tr("{name}: {why}", { name: few(turned.map((n) => `"${n}"`)), why: turnedText() })}</div>}
+    {[...new Set(turned.map(turnedText))].map((why) => <div key={why} style={note}>{tr("{name}: {why}", { name: few(turned.filter((m) => turnedText(m) === why).map((m) => `"${m.name}"`)), why })}</div>)}
     {units.length > 0 && <div style={note}>{tr("Not offered: {list}: its unit is not a grade unit. Set the unit of the layer it was estimated from (ppm, g/t, %) and estimate it again.", { list: few(units.map((u) => `"${u.name}" (${u.unit})`)) })}</div>}
     {other.length > 0 && <div style={note}>{tr("Not offered: {list}. Geophysical, categorical and estimation-quality models are not grades.", { list: few(other.map((n) => `"${n}"`)) })}</div>}
   </>);

@@ -174,7 +174,7 @@ export function provenanceText(model, t, files, epsg, notes) {
 export async function buildModelExportZip(model, epsg, pause = budgetPause(12, nextTask)) { // pause: TASKS.csv #5450
   const ubcText = (field) => pacedSteps(ubcModelSteps(cells, t, field), pause);
   const cells = model.cells || [], p0 = model.params || {};
-  if (isTurned(model)) return { error: turnedText() }; // TASKS.csv #5304
+  if (isTurned(model)) return { error: turnedText(model) }; // TASKS.csv #5304
   let t = tensorFromCells(cells);
   // TASKS.csv #324 — an adaptive (octree) inversion has cells of several sizes, so no single grid: UBC tensor,
   // OMF v1 volume and depth slices can't hold it. It still exports — as a cell list plus the data and the

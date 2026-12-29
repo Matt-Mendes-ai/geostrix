@@ -872,18 +872,33 @@ async function writeChosenFile(filePath, content, encoding, project, seenAs, che
   const bytes = project && typeof content === "string" ? Buffer.byteLength(content, "utf8") : 0;
   if (bytes > MAX_OPEN_BYTES) throw Object.assign(new Error(`This project is ${Math.ceil(bytes / 1048576)} MB, more than GeoStrix opens (512 MB), so it was not saved. The file on disk is unchanged. Remove large grids, block models or surfaces, or split the project.`), { tooLarge: true });
   return withFileTurn(filePath, async () => { // #4641 — one write of a file at a time, the backup included
-    // #5319 — inside the file's turn, so our own writes are never taken for someone else's
-    if (check && await seenFiles.changed(seenAs, filePath)) throw Object.assign(new Error("This file was changed elsewhere."), { changed: true });
     // #341 — atomic write (see fileSafety.js); a project file's previous version is kept as .bak
-    let backup; // #4644 — no backup of a project, no write
-    const whole = !!check && seenFiles.known(seenAs); // #5631 — just found to be what was read or written
-    try { backup = await backupBeforeOverwrite(filePath, { project, whole }); } catch (err) { throw Object.assign(err, { backupFailed: true }); }
+    // TASKS.csv #6003 — writeFileAtomic asks for `ready` when the new copy is whole on the disk: the check and the backup used to come before it was written, and what another program wrote
+    // meanwhile was in neither file. Here the file is compared with what this window knows, copied to the .bak, and must then still have the same times and size, else once more. A save that
+    // does not ask (Overwrite, Save As) takes the newer version as its .bak. What is left is the moment between the last look and the rename: Windows has no call that does both
+    let backup, seen;
+    const look = () => fs.promises.stat(filePath).then((s) => [s.mtimeMs, s.ctimeMs, s.size, s.ino].join(), () => null);
+    const ready = async () => {
+      for (let i = 0; ; i++) {
+        const now = await look(), enough = i > 4; // a file touched again and again
+        if (now === seen) return;
+        // #5319 — inside the file's turn, so our own writes are never taken for someone else's
+        if (check && await seenFiles.changed(seenAs, filePath)) throw Object.assign(new Error("This file was changed elsewhere."), { changed: true });
+        let copied; // #4644 — no backup of a project, no write
+        const whole = !!check && seenFiles.known(seenAs), still = async () => enough || await look() === now; // whole: #5631 — just found to be what was read or written
+        try { copied = await backupBeforeOverwrite(filePath, { project, whole, still }); } catch (err) { throw Object.assign(err, { backupFailed: true }); }
+        if (copied === undefined) continue;
+        backup = copied; seen = now;
+        if (enough) return;
+      }
+    };
+    const write = (data, enc) => writeFileAtomic(filePath, data, enc, undefined, { ready });
     if (project && typeof content === "string") content = Buffer.from(content, "utf8"); // #5319 — the bytes written are the bytes remembered
     // TASKS.csv #1040 — binary exports arrive as bytes (a Uint8Array / ArrayBuffer, structured-cloned over IPC), not base64
-    if (ArrayBuffer.isView(content)) await writeFileAtomic(filePath, Buffer.from(content.buffer, content.byteOffset, content.byteLength));
-    else if (content instanceof ArrayBuffer) await writeFileAtomic(filePath, Buffer.from(content));
-    else if (encoding === "base64") await writeFileAtomic(filePath, Buffer.from(content, "base64"));
-    else await writeFileAtomic(filePath, content, "utf8");
+    if (ArrayBuffer.isView(content)) await write(Buffer.from(content.buffer, content.byteOffset, content.byteLength));
+    else if (content instanceof ArrayBuffer) await write(Buffer.from(content));
+    else if (encoding === "base64") await write(Buffer.from(content, "base64"));
+    else await write(content, "utf8");
     if (project && ArrayBuffer.isView(content)) await seenFiles.note(seenAs, filePath, content);
     return backup;
   });
@@ -947,10 +962,12 @@ ipcMain.handle("open-file", async (ev, { filters, defaultPath }) => { // default
   if (size > MAX_OPEN_BYTES) return { ok: false, error: `That file is ${Math.round(size / 1048576)} MB — larger than GeoStrix opens (512 MB).` };
   const stamp = await fs.promises.stat(filePaths[0]), bytes = await fs.promises.readFile(filePaths[0]);
   const content = bytes.toString("utf8");
-  await seenFiles.note(seenKey(ev, filePaths[0]), filePaths[0], bytes, stamp); // #5319
+  const version = seenFiles.hold(seenKey(ev, filePaths[0]), filePaths[0], bytes, stamp); // #5319, #6002
   userChosenPaths.add(pathKey(filePaths[0])); // #553 — an opened project can be saved back in place
-  return { ok: true, filePath: filePaths[0], content, name: path.basename(filePaths[0]) };
+  return { ok: true, filePath: filePaths[0], content, name: path.basename(filePaths[0]), version };
 });
+// TASKS.csv #6002 — a tab now holds what was read: from here on its saves compare with that version
+ipcMain.handle("project-taken", (ev, version) => seenFiles.take(version, `${ev.sender.id}|`));
 
 // ---------- survey folder watch (TASKS.csv #5232 phase 5) ----------
 // One folder at a time, read-only (electron/folderWatch.js). The folder is either picked here in a native dialog, or a folder the project remembers that the person confirms in a native
@@ -1961,9 +1978,9 @@ ipcMain.handle("take-launch-file", async (ev) => {
     if (size > MAX_OPEN_BYTES) return { ok: false, more, error: `That file is ${Math.round(size / 1048576)} MB — larger than GeoStrix opens (512 MB).` };
     const stamp = await fs.promises.stat(file), bytes = await fs.promises.readFile(file);
     const content = bytes.toString("utf8");
-    await seenFiles.note(seenKey(ev, file), file, bytes, stamp); // #5319
+    const version = seenFiles.hold(seenKey(ev, file), file, bytes, stamp); // #5319, #6002
     userChosenPaths.add(pathKey(file));
-    return { ok: true, more, filePath: file, content, name: path.basename(file) };
+    return { ok: true, more, filePath: file, content, name: path.basename(file), version };
   } catch (err) { return { ok: false, more, error: err.message }; }
 });
 

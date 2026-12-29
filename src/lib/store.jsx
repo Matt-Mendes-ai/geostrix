@@ -44,7 +44,7 @@ import { useLatestCallback } from "./useLatestCallback.js"; // TASKS.csv #2769 f
 import { sectionWindowsMayClose, EXPORT_RESULT_EVENT } from "./desktop.js"; // TASKS.csv #2620; EXPORT_RESULT_EVENT: #2806
 import { leaveProjectWindows } from "./leaveGuard.js"; // TASKS.csv #5435
 import { importBatch } from "./importBatch.js"; // TASKS.csv #5436
-import { saveFile, saveFileTo, openFile, autosaveClear, saveLazy, dbConnect as dbConnectIpc, dbDisconnect as dbDisconnectIpc } from "./desktop.js";
+import { saveFile, saveFileTo, openFile, projectTaken, autosaveClear, saveLazy, dbConnect as dbConnectIpc, dbDisconnect as dbDisconnectIpc } from "./desktop.js";
 import { normalizeDesurveyMethod } from "./desurvey.js";
 import { settledPicks } from "./derivedPicks.js"; // TASKS.csv #6012
 import { readCellBudget, saveCellBudget } from "./estimationConsts.js"; // TASKS.csv #1970; estimationConsts: #3961
@@ -1787,7 +1787,7 @@ export function StoreProvider({ children }) {
         await rendered(); // #5476
         const shown = new Promise((ok) => tabSyncWaitersRef.current.push(ok)); // asked before the commit: it may render at once
         const r = openNow(res, data, check.newer);
-        if (!r.alreadyOpen) await shown;
+        if (!r.alreadyOpen) { projectTaken(res.version); await shown; } // #6002 — only now is what was read this tab's version
         return r;
       });
       openTurnRef.current = turn.catch(() => {});

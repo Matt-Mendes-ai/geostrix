@@ -1,10 +1,12 @@
 // TASKS.csv #3563 (Fireweed rehearsal) — a table of the project's drillhole data to sort, filter and read: the assays and each interval / point layer, every stored column (a density's
 // method, low_recovery and comment included) with its unit in the heading, all rows (the dialog windows them). Pure: the store's arrays in, a table out.
-//   buildTable(source, store) -> { source, label, columns: [{ key, label, numeric, unit?, element? }], rows: [[...values]], n }
+//   buildTable(source, store) -> { source, label, columns: [{ key, label, numeric, unit?, element? }], n, cell(row, col), below(row, col), column(col) }
+//     TASKS.csv #6022 — a cell is read from the source row when it is asked for: an array for each of 111,000 assays, and a look at every qualifier, held the window before
+//     the first screen. below: the cell is flagged under detection ('<'). column: all of one column's values, read once and kept while it is sorted or filtered by.
 //   parseColumnFilter(text, numeric) -> (value) => boolean | null   ('>= 6', '6..8', '= 3.1', 'REG', '!REG', '"exact"')
 //   applyTable(table, { filters, search, sort }) -> Int32Array of row indices
 import { LAYER_META } from "./layers.js";
-import { rowCount, rowAt } from "./layerColumns.js";
+import { rowCount, rowAt, fieldOf } from "./layerColumns.js";
 import { t as tr } from "./i18n.js";
 import { reportedLimit } from "./detectionLimit.js"; // TASKS.csv #4168
 import { qualifierOf } from "./assayFlags.js"; // TASKS.csv #5474
@@ -38,13 +40,14 @@ function columnsOf(rows, valueLabel, unit, sample = 400) {
 // TASKS.csv #4168 — what a cell reads as: a flagged ('<') cell prints the limit the lab reported ('<2'), not '<' + the stored HALF limit ('<1'); the number itself stays the stored one for sorting and filtering
 export function cellText(table, rowIndex, colIndex, v) {
   if (v == null || v === "") return "";
-  if (typeof v === "number" && table?.lt?.get(rowIndex)?.has(colIndex)) return `<${reportedLimit(v, 12)}`;
+  if (typeof v === "number" && table?.below?.(rowIndex, colIndex)) return `<${reportedLimit(v, 12)}`;
   return typeof v === "number" ? String(+v.toPrecision(10)) : String(v);
 }
 
 export function buildTable(source, store) {
-  let label = "", columns = [], rows = [];
-  let lt = null; // TASKS.csv #3732 — the cells flagged below detection ('<'): rowIndex -> Set of column indices (the number stays a number for sorting and filtering)
+  let label = "", columns = [], n = 0;
+  let read = []; // one reader per column: (row) -> its value
+  let below = () => false; // TASKS.csv #3732 — the cell is flagged below detection ('<'); the number stays a number for sorting and filtering
   if (source === "assays") {
     label = tr("Assays");
     const els = (store.assayElements || []).filter((e) => e?.symbol);
@@ -57,9 +60,13 @@ export function buildTable(source, store) {
     const attrNames = assayAttrNames(raw); // TASKS.csv #3755 — the sample fields kept at import (Zone, Target ...), after the sample columns
     attrNames.forEach((k) => base.push({ key: `attr:${k}`, label: k, numeric: false }));
     columns = [...base, ...els.map((e) => ({ key: `el:${e.symbol}`, label: e.unit ? `${e.symbol} (${gradeUnitLabel(e.symbol, e.unit)})` : e.symbol, numeric: true, unit: e.unit || undefined, element: e.symbol }))]; // g/t for a precious metal stored in ppm (#3698)
-    rows = raw.map((a) => [a.hole_id, a.from, a.to, ...(hasId ? [a.sample_id] : []), ...(hasType ? [a.sample_type] : []), ...attrNames.map((k) => assayAttrValue(a, k)), ...els.map((e) => a.values?.[e.symbol] ?? a.notRead?.[e.symbol] ?? null)]); // notRead: #4678 — a cell that was no number, as written
-    const c0 = base.length;
-    raw.forEach((a, i) => { if (!a.qualifiers && !a.bdl) return; els.forEach((e, k) => { if (qualifierOf(a, e.symbol) === "<" && isNum(a.values?.[e.symbol])) /* #5474: the bdl list too */ { if (!lt) lt = new Map(); (lt.get(i) || lt.set(i, new Set()).get(i)).add(c0 + k); } }); });
+    n = raw.length;
+    read = columns.map((c) => {
+      const s = c.element;
+      if (s) return (i) => raw[i].values?.[s] ?? raw[i].notRead?.[s] ?? null; // notRead: #4678 — a cell that was no number, as written
+      return c.key.startsWith("attr:") ? (i) => assayAttrValue(raw[i], c.label) : (i) => raw[i][c.key];
+    });
+    below = (i, ci) => { const s = columns[ci]?.element, a = raw[i]; return !!s && (!!a.qualifiers || !!a.bdl) && isNum(a.values?.[s]) && qualifierOf(a, s) === "<"; }; // #5474: the bdl list too
   } else {
     const custom = String(source).startsWith("custom:");
     const layer = custom ? (store.customLayers || []).find((l) => `custom:${l.id}` === source) : null;
@@ -67,11 +74,12 @@ export function buildTable(source, store) {
     const meta = LAYER_META[source];
     label = custom ? String(layer?.name || "Custom layer") : tr(meta?.label || source);
     columns = columnsOf(lay, custom ? label : tr(meta?.label || source), custom ? layer?.unit || "" : meta?.unit || "");
-    const n = rowCount(lay);
-    rows = new Array(n);
-    for (let i = 0; i < n; i++) { const r = rowAt(lay, i) || {}; rows[i] = columns.map((c) => r[c.key] ?? null); }
+    n = rowCount(lay);
+    read = columns.map((c) => { const f = fieldOf(lay, c.key); return (i) => f(i) ?? null; });
   }
-  return { source, label, columns, rows, n: rows.length, ...(lt ? { lt } : {}) };
+  const kept = new Map();
+  const column = (ci) => { let v = kept.get(ci); if (!v) kept.set(ci, (v = Array.from({ length: n }, (_, i) => read[ci](i)))); return v; };
+  return { source, label, columns, n, cell: (i, ci) => read[ci](i), below, column };
 }
 
 // a column filter: numbers take '>= 6', '> 6', '<= 3', '< 3', '= 3.1', '6..8' and a plain number; text takes a substring, '!word' (not containing), '"exact"' (equal); null for an empty box
@@ -98,28 +106,51 @@ export function parseColumnFilter(text, numeric) {
 // filters: { [columnIndex]: text }; search: text found in any column; sort: { col, dir: 1 | -1 } | null -> Int32Array of the row indices to show, in order
 export function applyTable(table, { filters = {}, search = "", sort = null } = {}) {
   const preds = [];
-  for (const [ci, text] of Object.entries(filters || {})) { const c = table.columns[Number(ci)]; const p = c ? parseColumnFilter(text, c.numeric) : null; if (p) preds.push([Number(ci), p]); }
+  for (const [ci, text] of Object.entries(filters || {})) { const c = table.columns[Number(ci)]; const p = c ? parseColumnFilter(text, c.numeric) : null; if (p) preds.push([table.column(Number(ci)), p]); }
   const q = String(search || "").trim().toLowerCase();
-  const out = [];
-  const rows = table.rows;
-  for (let i = 0; i < rows.length; i++) {
-    const r = rows[i];
+  const { cell, n } = table, wide = table.columns.length;
+  const inNumbers = /^[\d.e+-]*$/.test(q); // no number is written with any other character: its cells need not be turned to text (#6022)
+  const told = new Map(); // a number seen before: does its text hold the search (grades repeat, and writing a number out is the slow part)
+  const holds = (v) => { let h = told.get(v); if (h === undefined) { h = String(v).includes(q); if (told.size < 50000) told.set(v, h); } return h; };
+  const kept = new Int32Array(n);
+  let m = 0;
+  for (let i = 0; i < n; i++) {
     let ok = true;
-    for (const [ci, p] of preds) if (!p(r[ci])) { ok = false; break; }
-    if (ok && q) { ok = false; for (let k = 0; k < r.length; k++) { const v = r[k]; if (v != null && String(v).toLowerCase().includes(q)) { ok = true; break; } } }
-    if (ok) out.push(i);
+    for (const [vals, p] of preds) if (!p(vals[i])) { ok = false; break; }
+    if (ok && q) { ok = false; for (let k = 0; k < wide; k++) { const v = cell(i, k); if (isNum(v) ? inNumbers && holds(v) : v != null && String(v).toLowerCase().includes(q)) { ok = true; break; } } }
+    if (ok) kept[m++] = i;
   }
-  if (sort && table.columns[sort.col]) {
-    const ci = sort.col, dir = sort.dir === -1 ? -1 : 1, numeric = table.columns[ci].numeric;
-    // blanks last in either direction
-    out.sort((a, b) => {
-      const x = rows[a][ci], y = rows[b][ci], bx = x == null || x === "", by = y == null || y === "";
+  const out = kept.subarray(0, m);
+  return sort && table.columns[sort.col] ? sortRows(out, table.column(sort.col), table.columns[sort.col].numeric, sort.dir === -1 ? -1 : 1) : out.slice();
+}
+
+// the rows by one column, blanks last in either direction, ties in the table's own order. TASKS.csv #6022 — each cell is read once and compared as a number: its own, or for a
+// text column its text's place among the different texts (a column has far fewer of them than rows)
+function sortRows(rows, column, numeric, dir) {
+  const m = rows.length, vals = Array.from(rows, (i) => column[i]), isBlank = (v) => v == null || v === "";
+  const byText = new Intl.Collator(undefined, { numeric: true }).compare; // what localeCompare with the same options gives
+  const pos = Array.from({ length: m }, (_, j) => j);
+  const key = new Float64Array(m); // NaN: a blank
+  if (!numeric) {
+    const place = new Map();
+    for (let j = 0; j < m; j++) if (!isBlank(vals[j])) place.set((vals[j] = String(vals[j])), 0);
+    let p = 0, last = null;
+    for (const s of [...place.keys()].sort(byText)) { if (last !== null && byText(last, s)) p++; place.set(s, p); last = s; }
+    for (let j = 0; j < m; j++) key[j] = isBlank(vals[j]) ? NaN : place.get(vals[j]);
+  } else if (vals.every((v) => isBlank(v) || isNum(v))) for (let j = 0; j < m; j++) key[j] = isBlank(vals[j]) ? NaN : vals[j];
+  else {
+    // numbers with a word among them (a cell that could not be read): numbers against numbers, the rest as text
+    pos.sort((a, b) => {
+      const x = vals[a], y = vals[b], bx = isBlank(x), by = isBlank(y);
       if (bx || by) return bx && by ? a - b : bx ? 1 : -1;
-      const c = numeric && isNum(x) && isNum(y) ? x - y : String(x).localeCompare(String(y), undefined, { numeric: true });
+      const c = isNum(x) && isNum(y) ? x - y : byText(String(x), String(y));
       return c ? c * dir : a - b;
     });
+    return Int32Array.from(pos, (j) => rows[j]);
   }
-  return Int32Array.from(out);
+  const filled = pos.filter((j) => key[j] === key[j]), blank = pos.filter((j) => key[j] !== key[j]);
+  filled.sort((a, b) => (key[a] - key[b]) * dir || a - b);
+  return Int32Array.from([...filled, ...blank], (j) => rows[j]);
 }
 
 // the depths named in a Data QC message ('... at 348.3–349.3m ...', 'interval 29-30.5 m', 'between 80 m and 90 m') -> { from, to } | null
