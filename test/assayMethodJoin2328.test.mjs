@@ -36,6 +36,6 @@ test("the dialog offers the join and the commit fills a missing value from the f
   assert.match(m, /aria-label=\{tr\("Join the method columns of \{sym\}", \{ sym: e\.symbol \}\)\}/);
   const g = readFileSync(new URL("../src/modules/GeochemModule.jsx", import.meta.url), "utf8");
   assert.match(g, /if \(v == null && e\.join && e\.methodCols\?\.length && e\.header === e\.mainHeader\) \{/);
-  assert.match(g, /v = convertUnit\(c2\.value, mc\.unit, existingUnit\[e\.symbol\] \|\| e\.unit\);/);
+  assert.match(g, /v = convertUnit\(c2\.value, mc\.unit, existingUnit\[e\.symbol\] \|\| importStoreUnit\(e\)\);/);
   assert.match(g, /Method columns joined \(a sample's value from the first column that has one\): \{list\}\./);
 });

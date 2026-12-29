@@ -897,7 +897,7 @@ export default function GeochemModule() {
             const og = parseAssayValue(r[ol.header]);
             if (readAssayCell(r[ol.header]).kind === "bad_text") notRead[e.symbol] = r[ol.header]; // #4678
             if (og != null && Number.isFinite(og)) {
-              v = convertUnit(og, ol.unit, existingUnit[e.symbol] || e.unit); q = null;
+              v = convertUnit(og, ol.unit, existingUnit[e.symbol] || importStoreUnit(e)); q = null;
               overLimitFilled.set(e.symbol, (overLimitFilled.get(e.symbol) || 0) + 1);
               valueSources[e.symbol] = ol.header;
             }
@@ -908,7 +908,7 @@ export default function GeochemModule() {
               const c2 = answered(readAssayCell(r[mc.header], negativeMode, colMaxOf(mc.header), dlOf(mc.header), posMaxOf(mc.header), minusOneOf(e.symbol)), mc.header);
               if (c2.kind === "bad_text") notRead[e.symbol] ??= r[mc.header]; // #4678
               if (c2.value == null) continue;
-              v = convertUnit(c2.value, mc.unit, existingUnit[e.symbol] || e.unit); q = c2.qualifier || null; valueSources[e.symbol] = mc.header;
+              v = convertUnit(c2.value, mc.unit, existingUnit[e.symbol] || importStoreUnit(e)); q = c2.qualifier || null; valueSources[e.symbol] = mc.header;
               const m = methodJoined.get(e.symbol) || new Map(); m.set(mc.header, (m.get(mc.header) || 0) + 1); methodJoined.set(e.symbol, m);
               break;
             }
@@ -921,7 +921,7 @@ export default function GeochemModule() {
               if (valueSources[e.symbol] === mc.header || repeatHeaders.has(mc.header)) continue;
               const c3 = answered(readAssayCell(r[mc.header], negativeMode, colMaxOf(mc.header), dlOf(mc.header), posMaxOf(mc.header), minusOneOf(e.symbol)), mc.header);
               if (c3.value == null || c3.qualifier) continue;
-              (methodValues[e.symbol] || (methodValues[e.symbol] = {}))[mc.header] = convertUnit(c3.value, mc.unit, existingUnit[e.symbol] || e.unit);
+              (methodValues[e.symbol] || (methodValues[e.symbol] = {}))[mc.header] = convertUnit(c3.value, mc.unit, existingUnit[e.symbol] || importStoreUnit(e));
               const m = methodKept.get(e.symbol) || new Map(); m.set(mc.header, (m.get(mc.header) || 0) + 1); methodKept.set(e.symbol, m);
             }
           }
@@ -1296,7 +1296,7 @@ export default function GeochemModule() {
         const ol = e.overLimit && e.header === e.mainHeader ? e.overLimit : null;
         if (ol && parseAssayValue(r[e.header]) === ol.limit) {
           const og = parseAssayValue(r[ol.header]);
-          if (og != null && Number.isFinite(og)) { v = convertUnit(og, ol.unit, existingUnit[e.symbol] || e.unit); over = overAfterFill(over, e.symbol, readAssayCell(r[ol.header]).qualifier) /* #6017 */; overLimitFilled.set(e.symbol, (overLimitFilled.get(e.symbol) || 0) + 1); }
+          if (og != null && Number.isFinite(og)) { v = convertUnit(og, ol.unit, existingUnit[e.symbol] || importStoreUnit(e)); over = overAfterFill(over, e.symbol, readAssayCell(r[ol.header]).qualifier) /* #6017 */; overLimitFilled.set(e.symbol, (overLimitFilled.get(e.symbol) || 0) + 1); }
         }
         if (v != null) values[e.symbol] = v;
       });

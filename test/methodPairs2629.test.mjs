@@ -74,7 +74,7 @@ test("a re-import replaces an element's method results, and removing the element
 
 test("the import keeps the other method results, says so, and the repeat row names its column; QAQC has the tab", () => {
   const g = readFileSync(new URL("../src/modules/GeochemModule.jsx", import.meta.url), "utf8");
-  assert.match(g, /\(methodValues\[e\.symbol\] \|\| \(methodValues\[e\.symbol\] = \{\}\)\)\[mc\.header\] = convertUnit\(c3\.value, mc\.unit, existingUnit\[e\.symbol\] \|\| e\.unit\);/);
+  assert.match(g, /\(methodValues\[e\.symbol\] \|\| \(methodValues\[e\.symbol\] = \{\}\)\)\[mc\.header\] = convertUnit\(c3\.value, mc\.unit, existingUnit\[e\.symbol\] \|\| importStoreUnit\(e\)\);/);
   assert.match(g, /if \(c3\.value == null \|\| c3\.qualifier\) continue;/);
   assert.match(g, /if \(valueSources\[e\.symbol\] === mc\.header \|\| repeatHeaders\.has\(mc\.header\)\) continue;/); // a ticked repeat (Au1) is a duplicate, not a method
   assert.match(g, /if \(Object\.keys\(methodValues\)\.length\) out\.methodValues = methodValues;/);
