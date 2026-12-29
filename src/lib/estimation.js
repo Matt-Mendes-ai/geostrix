@@ -570,7 +570,7 @@ function blockDomain(dists, maxSamples, seen = Infinity) {
   return DOMAIN_TIE;
 }
 function makeNeighbourGatherer(samplePoints, opts = {}) {
-  const { searchRadius = null, minSamples = 1, maxSamples = 16, minHoles = 1, maxPerHole = 0, lengthWeight = true, restrictToDomain = false } = opts;
+  const { searchRadius = null, minSamples = 1, maxSamples = 16, minHoles = 1, maxPerHole = 0, lengthWeight = true, restrictToDomain = false, noCodeAsDomain = false } = opts;
   const r2 = searchRadius != null ? searchRadius * searchRadius : null;
   // TASKS.csv #3816 (#3784) — a high-grade search restriction: a composite at or above opts.highGrade.min informs only the blocks within `factor` of the search radius
   // (a spike is not spread over the whole neighbourhood). It is simply not a candidate beyond that, so the stopping test of the ring walk stays exact.
@@ -668,7 +668,7 @@ function makeNeighbourGatherer(samplePoints, opts = {}) {
           }
         }
         const safeD2 = (ring * b) * (ring * b);
-        const st = inc ? settledRunning(inc, safeD2, maxSamples, need) : settled(D2, P, n, safeD2, maxSamples, minSamples, minHoles, restrictToDomain, maxPerHole);
+        const st = inc ? settledRunning(inc, safeD2, maxSamples, need) : settled(D2, P, n, safeD2, maxSamples, minSamples, minHoles, restrictToDomain, maxPerHole, noCodeAsDomain);
         if (st) { if (st === SETTLED) keepD2 = safeD2; break; }
       }
     } else {
@@ -1561,9 +1561,10 @@ function settledRunning(inc, safeD2, maxSamples, need) {
   return top.length >= maxSamples && top[maxSamples - 1] <= safeD2 ? SETTLED : 0;
 }
 // -> 0 (walk on), SETTLED (every candidate that can be used lies within safeD2), or SETTLED_KEEP_ALL (stop, but keep what was found: the
-// nearest has no domain, so the block is rejected or, with noCodeAsDomain, takes the no-code candidates as they are)
+// block gets no estimate: its nearest sample has no code, or two codes tie). TASKS.csv #6059 — with noCodeAsDomain the samples with no code are a domain
+// like any other: the walk stopped here too, and the block was made from those met so far, not from the nearest
 const SETTLED = 1, SETTLED_KEEP_ALL = 2;
-function settled(D2, P, n, safeD2, maxSamples, minSamples, minHoles, restrictToDomain, maxPerHole = 0) {
+function settled(D2, P, n, safeD2, maxSamples, minSamples, minHoles, restrictToDomain, maxPerHole = 0, noCodeAsDomain = false) {
   if (safeD2 <= 0 || !n) return 0;
   const need = Math.max(maxSamples, minSamples, minHoles, 1);
   // kth smallest d2 among the entries passing `keep`, or Infinity if there aren't k of them. A bounded
@@ -1635,7 +1636,7 @@ function settled(D2, P, n, safeD2, maxSamples, minSamples, minHoles, restrictToD
       if (own.skip) return SETTLED_KEEP_ALL;
       dom = own.domain;
     }
-    if (dom == null) return SETTLED_KEEP_ALL; // this cell gets rejected outright; more candidates can't change that
+    if (dom == null && !noCodeAsDomain) return SETTLED_KEEP_ALL; // this cell gets rejected outright; more candidates can't change that
     if (capped) return cappedSettled((p) => (p.domain ?? null) === dom);
     const inDom = kthAndNearest((p) => (p.domain ?? null) === dom);
     return inDom.kth <= safeD2 ? SETTLED : 0;
