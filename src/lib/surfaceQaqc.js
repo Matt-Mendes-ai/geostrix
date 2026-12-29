@@ -14,6 +14,7 @@
 // certificate or any sample column), the target insertion rate of each QC type ("one in N", none by default), the blank
 // limit as a multiple of the detection limit, and the duplicate precision limit (RPD %) per duplicate type.
 // Detection limits are read from the data (a "<x" result is stored at x / 2 with the element in sample.bdl).
+import { qualifierOf } from "./assayFlags.js"; // TASKS.csv #6017
 import { valueIn, parseAssayValue, convertUnit } from "./geochem.js";
 import { looseId } from "./sampleIdKey.js"; // TASKS.csv #4181
 import { isQcCertificate } from "./labCertificate.js";
@@ -396,7 +397,7 @@ export function duplicatePairsSurface(records, samples, symbol, elementUnits, { 
     const v2 = valueIn(r, symbol, unit, elementUnits);
     if (v1 == null && v2 != null) { if (cands.length > 1) out.ambiguous++; else alone.push(r); }
     if (v1 == null || v2 == null) return;
-    if (r.over?.includes(symbol) || r.origOver?.includes(symbol) || parent?.over?.includes(symbol)) return; // a floor is not a result
+    if (r.over?.includes(symbol) || r.origOver?.includes(symbol) || (parent && qualifierOf(parent, symbol) === ">")) return; // a floor is not a result
     add(r, v1, v2);
   });
   // #5850 — the ones left: two that name each other

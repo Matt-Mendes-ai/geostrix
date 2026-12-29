@@ -19,7 +19,7 @@
 // anywhere in its assay import schema. Patterns are deliberately simple substring matches (not a
 // prescribed lab format) and exposed as an argument so a project whose lab uses different conventions
 // isn't stuck with these defaults.
-import { isBelowDetection } from "./assayFlags.js"; // TASKS.csv #5479
+import { isBelowDetection, qualifierOf } from "./assayFlags.js"; // TASKS.csv #5479
 import { valueIn } from "./geochem.js";
 import { holeIvKey, ivKey } from "./depthKey.js"; // TASKS.csv #5745
 import { lowestFlaggedLimit, highestFlaggedLimit } from "./detectionLimit.js"; // TASKS.csv #4180
@@ -474,8 +474,7 @@ export function censoringCeiling(values, { lowerLimit = null } = {}) { // lowerL
 }
 // TASKS.csv #4915 — the one test for a result a ceiling counts and marks: a finite value, no '<' or '>', not below detection
 const unflaggedValue = (s, symbol, unit, units) => {
-  const q = s?.qualifiers?.[symbol];
-  if (q === "<" || q === ">" || s?.bdl?.includes?.(symbol)) return null;
+  if (qualifierOf(s, symbol)) return null;
   const v = valueIn(s, symbol, unit, units);
   return Number.isFinite(v) ? v : null;
 };

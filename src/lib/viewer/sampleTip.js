@@ -3,6 +3,7 @@
 // Ag 0.93 ppm) while the map was coloured by Cu (1,295 ppm). Now the coloured element and its class come first, the tooltip keeps a
 // few key elements and says how many more there are, and Identify lists every element and the sample's own fields (Lithology,
 // Alteration, Description). Moved out of ViewerModule (#1084 size cap).
+import { qualifierOf } from "../assayFlags.js"; // TASKS.csv #6017
 import { t as tr } from "../i18n.js";
 import { gradeUnitLabel } from "../geochemColumns.js"; // TASKS.csv #3586 — g/t for Au / Ag / Pt / Pd stored in ppm
 
@@ -33,7 +34,7 @@ export function mappedOfSample(an, cfg, j, units = {}) {
 
 // TASKS.csv #2565 — a below-detection value (stored at half its limit) reads '<limit', as the file gave it: Identify showed 'Cs 0.002358 %'
 // for a cell the file holds as '<0.005'
-export const sampleValueText = (row, s) => (Array.isArray(row?.bdl) && row.bdl.includes(s) && Number.isFinite(Number(row.values?.[s])) ? `<${fmt(2 * Number(row.values[s]))}` : String(fmt(row?.values?.[s])));
+export const sampleValueText = (row, s) => { const q = Number.isFinite(Number(row?.values?.[s])) ? qualifierOf(row, s) : null; return q === "<" ? `<${fmt(2 * Number(row.values[s]))}` : `${q || ""}${fmt(row?.values?.[s])}`; }; // '>': #6017
 export function surfaceSampleTip(row, { units = {}, mapped = null, max = 8 } = {}) {
   const lines = [`Surface sample${row.sample_id ? ` ${row.sample_id}` : ""} (${row.medium})`];
   if (mapped) {
@@ -41,7 +42,7 @@ export function surfaceSampleTip(row, { units = {}, mapped = null, max = 8 } = {
     lines.push(`${mapped.cls}${mapped.isolated ? ` · ${tr("isolated anomaly")}` : ""}`);
   }
   const els = orderedElements(row.values).filter((s) => s !== mapped?.sym);
-  for (const s of els.slice(0, max)) lines.push(`${s}: ${row.bdl?.includes(s) ? sampleValueText(row, s) : row.values[s]}${gradeUnitLabel(s, units[s])}`); // #2565: '<limit' below detection; otherwise as before
+  for (const s of els.slice(0, max)) lines.push(`${s}: ${qualifierOf(row, s) ? sampleValueText(row, s) : row.values[s]}${gradeUnitLabel(s, units[s])}`); // #2565: '<limit' below detection; otherwise as before
   if (els.length > max) lines.push(tr("+{n} more elements (Identify lists them all)", { n: els.length - max }));
   // #606, #1818; TASKS.csv #2273 — zOutside: a terrain is loaded but has no ground here (outside it, or a gap of a terrain made from points)
   lines.push(`${row.x.toFixed(0)}E ${row.y.toFixed(0)}N ${row.z.toFixed(0)}Z${row.zBuried ? " " + tr("(recorded {z}Z, under the terrain)", { z: row.zOwn.toFixed(0) }) : ""}${row.zDraped ? " (from the terrain — no elevation in the file)" : row.zFlat && row.zOutside ? " " + tr("(flat at the plan elevation — no elevation in the file, and the terrain has no ground here)") : row.zFlat ? " (flat at the plan elevation — no elevation in the file and no terrain)" : ""}`);

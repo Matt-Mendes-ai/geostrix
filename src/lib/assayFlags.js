@@ -39,17 +39,21 @@ export function flagQualifier(cell) {
 // TASKS.csv #2505 — one sample's value for `symbol` is below detection: a drillhole assay's '<' qualifier or a surface sample's bdl list
 // TASKS.csv #5186 (Codex audit 43, GS-521) — one sample's qualifier for `symbol`, however it is stored: the '<' / '>' qualifier, else '<' when the
 // element is in the sample's bdl list (older drillhole assays and surface samples), else null. The SQL workspace reads its _q columns with it.
+// TASKS.csv #6017 — and '>' when it is in the sample's over list: a surface sample's '>100', stored at 100, as its bdl list holds the '<' ones
 export function qualifierOf(r, symbol) {
   const q = r?.qualifiers?.[symbol];
   if (q === "<" || q === ">") return q;
-  return r?.bdl?.includes?.(symbol) ? "<" : null;
+  return r?.bdl?.includes?.(symbol) ? "<" : r?.over?.includes?.(symbol) ? ">" : null;
 }
+// #6017 — the over-range marks after an element took its value from its over-range column: the ceiling is no longer the result, unless that column has one too
+export const overAfterFill = (over, symbol, filledQualifier) => [...over.filter((s) => s !== symbol), ...(filledQualifier === ">" ? [symbol] : [])];
 // #5187 — the symbols with a '<' / '>' result on any row (qualifier or bdl list), in `symbols`' order: the SQL tables' _q columns
 export function flaggedSymbols(rows, symbols) {
   const has = new Set();
   for (const a of rows || []) {
     for (const [s, q] of Object.entries(a?.qualifiers || {})) if (q === "<" || q === ">") has.add(s);
     if (Array.isArray(a?.bdl)) for (const s of a.bdl) has.add(s);
+    if (Array.isArray(a?.over)) for (const s of a.over) has.add(s);
   }
   return (symbols || []).filter((s) => has.has(s));
 }
