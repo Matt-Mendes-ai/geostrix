@@ -4,11 +4,11 @@ const WINDS = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW
 import { toFixedHalfUp } from "./numberFormat.js";
 import { arrMin, arrMax } from "./arrayStats.js";
 import { sectionIntercepts } from "./sectionIntercepts.js";
-import { t as tr } from "./i18n.js";
+import { sheetText } from "./sheetText.js";
 
 export const compassName = (az) => WINDS[Math.round((((Number(az) % 360) + 360) % 360) / 22.5) % 16];
 
-export const windName = (az) => compassName(az).replaceAll("W", tr("W")); // on a sheet, in the reader's language (O in Spanish); the names themselves stay for files
+export const windName = (az) => compassName(az).replaceAll("W", sheetText("W")); // on a sheet, in the reader's language (O in Spanish); the names themselves stay for files
 
 export const sectionAzimuth = (section) => Number(section.azimuth ?? ((Math.atan2(section.bx - section.ax, section.by - section.ay) * 180) / Math.PI + 360) % 360);
 

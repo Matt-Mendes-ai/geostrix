@@ -13,6 +13,7 @@ import { excludeQAQC } from "../lib/qaqc.js"; // TASKS.csv #2685 — QC inserts 
 import { CATEGORICAL_SAFE_COLORS } from "../lib/layers.js";
 import { printPx, printPt, colors } from "../lib/theme.js"; // colors.planned: #2259
 import { isPlainUnit, toDisplay } from "../lib/displayUnits.js"; // TASKS.csv #3382 — the element's chosen display unit (#3236)
+import { sheetTextOf } from "../lib/sheetText.js"; // #6046
 import { t as tr, currentLanguage } from "../lib/i18n.js"; // TASKS.csv #2686 — the shape key's circle row
 import { across } from "../lib/metreUnits.js"; // TASKS.csv #5592
 import { holeVisibilityNow } from "../lib/holeVisibilityShare.js"; // TASKS.csv #3605
@@ -148,11 +149,11 @@ export function drillPlanDrawing(el, collars, assays = null, assayElements = nul
     ({ insets, labels } = planInsets({ holes: [...g.holes, ...planned], w: g.w, h: g.h, scale: el.scale, fontPx, r: Math.max(r, 1.35 * MM + 1) /* an inset's collars are drawn full size */, toLabel, labels, keepOut, lines: sectionLines, traces: drawnLines, lineRoom: placeOpts.lineRoom, maxLeader: placeOpts.maxLeader, markAvoid: [...labelAvoid, ...gridNumberBoxes(el, fontPx)], place: (boxes, points) => placeLabels(points, { ...placeOpts, avoid: [...labelAvoid, ...boxes] }) }));
   }
   // TASKS.csv #3367 — the sheet says how the traces were drawn: along the surveys, straight, or both
-  const caption = traceCaption({ surveyed: g.holes.filter((hh) => hh.bent).length, one: g.holes.filter((hh) => hh.surveyed && !hh.bent).length /* #4299 */, straight: g.holes.filter((hh) => !hh.surveyed).length, planned: planned.length, plannedDeviated: planned.filter((hh) => hh.deviated).length /* #3602 */, method });
+  const caption = traceCaption({ surveyed: g.holes.filter((hh) => hh.bent).length, one: g.holes.filter((hh) => hh.surveyed && !hh.bent).length /* #4299 */, straight: g.holes.filter((hh) => !hh.surveyed).length, planned: planned.length, plannedDeviated: planned.filter((hh) => hh.deviated).length /* #3602 */, method }, sheetTextOf(el));
   const keyOriginal = { title: colouringRaw.title || "", note: colouringRaw.note || "", rows: (colouringRaw.key || []).map((k) => k.label) }; // #3415 — the plan's own wording, for the sidebar's boxes
   // TASKS.csv #3858 — the holes left with no label are named on the sheet (the count was in the panel only): at most six ids, then how many more. The note
   // and the trace caption sit at the bottom right (DrillPlanElement), so the labels are placed again clear of them
-  const noteOf = (lb) => { const ids = lb.missed.map((t) => toLabel.find((q) => q.id === t)?.hole || t); return ids.length ? `${ids.length} hole(s) without a label: ${ids.slice(0, 6).join(", ")}${ids.length > 6 ? `, +${ids.length - 6} more` : ""}` : ""; };
+  const noteOf = (lb) => { const ids = lb.missed.map((t) => toLabel.find((q) => q.id === t)?.hole || t); return ids.length ? sheetTextOf(el)("{n} hole(s) without a label: {ids}", { n: ids.length, ids: `${ids.slice(0, 6).join(", ")}${ids.length > 6 ? `, ${sheetTextOf(el)("+{n} more", { n: ids.length - 6 })}` : ""}` }) : ""; };
   let unlabelledNote = noteOf(labels);
   if (unlabelledNote && !framed) {
     const gf = Math.max(6, fontPx - 1), row = (k) => g.h - GRID_INSET - k * (gf + 4), box = (text, k) => { const b = labelBackdrop(text, g.w - GRID_INSET, row(k), gf, "end"); return { x0: b.x, y0: b.y, x1: b.x + b.w, y1: b.y + b.h }; };
@@ -358,7 +359,7 @@ export function planDrawingOf(el, collars, assays = null, assayElements = null, 
 // the notes a framed plan prints in its box (a plan saved before draws them on its map): the grid's spacing, how the traces were drawn, the holes left without a name
 export function planNotes(el, d) {
   const grid = drillPlanGrid(el);
-  return [grid ? `Grid ${across(grid.spacing.toLocaleString("en-US"))}` : "", d.caption, d.unlabelledNote].filter(Boolean).join("\n");
+  return [grid ? sheetTextOf(el)("Grid {v}", { v: across(grid.spacing.toLocaleString("en-US")).replace(/ m$/, ` ${sheetTextOf(el)("m")}`) }) : "", d.caption, d.unlabelledNote].filter(Boolean).join("\n");
 }
 // {plannotes}: the notes of the page's framed plan. ctx: the page's text context
 export function planNotesFor(ctx) {
@@ -368,7 +369,7 @@ export function planNotesFor(ctx) {
 
 // TASKS.csv #5705 — the key's lines for the section lines and the results (worded as the 3D View's legend); nothing for what the plan does not show
 export function planSheetItems(el, d, assays, assayElements, displayUnits = null) {
-  const sections = d?.sectionLines?.length ? [["Section", SECTION_INK, { svg: `<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><line x1="0" y1="8" x2="16" y2="8" stroke="${SECTION_INK}" stroke-width="1.4" stroke-dasharray="6 3"/></svg>` }]] : [];
+  const sections = d?.sectionLines?.length ? [[sheetTextOf(el)("Section"), SECTION_INK, { svg: `<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><line x1="0" y1="8" x2="16" y2="8" stroke="${SECTION_INK}" stroke-width="1.4" stroke-dasharray="6 3"/></svg>` }]] : [];
   if (!el?.results || !d?.results?.length) return sections;
   return [...legendGroupsToItems(assayLegendGroups({ assays, assayElements, assayVisible: true, assayDisplayElements: [el.results.sym], assayStyle: { [el.results.sym]: el.results }, displayUnits })), ...sections];
 }

@@ -12,7 +12,8 @@ import { printPx } from "./theme.js";
 import { centreForInset } from "./planInset.js"; // #5788
 import { legendBoxSize, legendRowH, legendBoxFit, legendLabelW } from "./legendFit.js"; // legendRowH: #4281
 import { roundScaleSize, isSectionImage, isDepthImage } from "./layoutGeometry.js";
-import { tieStarterFurniture, sectionLookText } from "./layoutLinks.js";
+import { tieStarterFurniture, bearingText } from "./layoutLinks.js";
+import { sheetText, sheetEnglish, sheetTextOf } from "./sheetText.js"; // #6046
 import { sheetFlip, flipSectionSheet, sheetSectionFit, sheetSectionKey, sheetColour, SHEET_PAD, SHEET_TEXT } from "./sectionSheetData.js"; // #5705: the sheet's own section
 import { sheetTable } from "./sectionResultTable.js";
 import { sectionAzimuth, compassName } from "./sectionReport.js";
@@ -24,9 +25,9 @@ import { isTailRow } from "./collarTable.js"; // 'Continued on the next page' / 
 
 export const SHEET_KINDS = ["plan", "section", "log", "intercepts"];
 const keyMark = (shape) => ({ svg: `<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">${shape}</svg>` });
-export const PLAIN_PLAN_KEY = [ // printed page text, English as the other page items. #5705: the collar's dot and the hole's line, not a square
-  ["Collar", "#1a2028", keyMark(`<circle cx="8" cy="8" r="3.6" fill="#1a2028"/>`)],
-  ["Drill hole", "#1a2028", keyMark(`<line x1="1" y1="8" x2="15" y2="8" stroke="#1a2028" stroke-width="1.6" stroke-linecap="round"/>`)],
+export const plainPlanKey = (sheetText = sheetEnglish) => [ // printed page text, English on a page saved before #6046. #5705: the collar's dot and the hole's line, not a square
+  [sheetText("Collar"), "#1a2028", keyMark(`<circle cx="8" cy="8" r="3.6" fill="#1a2028"/>`)],
+  [sheetText("Drill hole"), "#1a2028", keyMark(`<line x1="1" y1="8" x2="15" y2="8" stroke="#1a2028" stroke-width="1.6" stroke-linecap="round"/>`)],
 ];
 const M = 40, TOP = 90, GAP = 16; // the page margin, the frame's top (under the title), the gap before a legend
 
@@ -111,7 +112,7 @@ const furniture = (frame) => [{ id: "north", type: "north", x: frame.s.north.x, 
 // Plan map: every hole (collars, planned holes as collars) on a drill plan at the largest round scale that holds them, its key as the legend,
 // the north arrow and a scale bar tied to it. -> { elements } | null (no hole to show)
 export function planSheet({ format = null, credit = "", collars, traces = null, legendItems: key = [], presets, stamp = 0, onlyChecked = false, layers = null, framed = 0, results = null, logo = null, projectName = null }) { // layers (#5247): { mapIds, boundaryIds }, the map layers and boundaries the key lists and the plan draws
-  const legendItems = key.length ? key : PLAIN_PLAN_KEY; // a plan whose holes are not coloured by anything has no key of its own: the sheet still says what the symbols are
+  const legendItems = key.length ? key : plainPlanKey(framed === 2 ? sheetText : sheetEnglish); // a plan whose holes are not coloured by anything has no key of its own: the sheet still says what the symbols are
   if (framed === 2) return framedPlan({ format, credit, collars, traces, legendItems, presets, stamp, onlyChecked, layers, results, logo, projectName }); // #5705
   const title = "{project}: drill plan", legendW = legendItems.length ? planKeyW(legendItems, pagePx(format).w) : 0, frame = frameOf(format, legendW, credit, title); // #5300 — the key at most its share
   const fit = fitDrillPlan(collars, frame.w, frame.h, presets, traces);
@@ -133,7 +134,7 @@ function framedPlan({ format, credit, collars, traces, legendItems, presets, sta
   const { drawing } = sheetFrameRects(format, { credit, project: projectName }), fit = fitDrillPlan(collars, drawing.w, drawing.h, presets, traces);
   if (!fit) return null;
   const plan = { id: `drillplan_${stamp}`, type: "drillplan", x: drawing.x, y: drawing.y, w: Math.round(drawing.w), h: Math.round(drawing.h), labels: "all", letters: "project" /* #6046 */, framed: 2, fontPt: 7, frameWidth: 1, scale: fit.scale, centre: roomForInset(fit, collars, traces, drawing), ...planSettings(onlyChecked, layers, results) };
-  const [box, ...items] = sheetBoxElements({ format, credit, stamp, figure: "Drill plan {scale}", project: projectName, notes: true, logo, key: legendItems, keyHeight: 40 + 8 + legendItems.reduce((n, it) => n + legendRowH(it), 0) });
+  const [box, ...items] = sheetBoxElements({ format, credit, stamp, figure: `${sheetText("Drill plan")} {scale}`, project: projectName, notes: true, logo, key: legendItems, keyHeight: 40 + 8 + legendItems.reduce((n, it) => n + legendRowH(it), 0) });
   return { elements: tieStarterFurniture([box, plan, ...items], plan) };
 }
 
@@ -145,9 +146,10 @@ function framedPlan({ format, credit, collars, traces, legendItems, presets, sta
 // (its 'Looking ...' is the label in the north arrow's place).
 export const SHEET_KEY_MAX = 260; // #4281 — page px
 export const sheetSectionTitle = (label) => String(label || "cross-section").replace(/\s*·\s*Looking [^·]*$/, "");
-export function sectionSheet({ format = null, credit = "", source, presets, stamp = 0, framed = 0, logo = null, projectName = null }) {
+// letters: "project" on a new sheet (its ends named as on the plan, its box in the reader's language: #6046); a sheet laid out again keeps its own
+export function sectionSheet({ format = null, credit = "", source, presets, stamp = 0, framed = 0, logo = null, projectName = null, letters = "project" }) {
   if (!isSectionImage(source)) return null;
-  if (framed === 2) return framedSection({ format, credit, source, presets, stamp, logo, projectName }); // #5705
+  if (framed === 2) return framedSection({ format, credit, source: { ...source, letters }, presets, stamp, logo, projectName }); // #5705
   const title = `{project}: ${sheetSectionTitle(source.label)}`, items = source.legendItems || [], box = items.length ? legendBoxSize(items) : null;
   // a key beside the picture is at most KEY_MAX wide: a long group heading (a layer's file name) wraps in its box instead of taking the picture's room;
   // the box is as tall as the wrapped heading lines need
@@ -181,7 +183,7 @@ const FRAME_IN = 6; // the picture inside the drawing's frame
 function framedSection({ format, credit, source, presets, stamp, logo, projectName }) {
   const { drawing } = sheetFrameRects(format, { credit, project: projectName }), room = { w: drawing.w - 2 * FRAME_IN, h: drawing.h - 2 * FRAME_IN };
   const drawn = sectionFigure(source, room.w, room.h, presets);
-  if (drawn) return sheetAround({ format, credit, stamp, logo, projectName, drawing, widen: null, pic: { ...drawn, letters: "project" /* #6046: its ends named as on the plan */, id: `image_${stamp}`, x: drawing.x + FRAME_IN, y: drawing.y + FRAME_IN, boundTo: undefined, sheetCopy: true, framed: 2 } });
+  if (drawn) return sheetAround({ format, credit, stamp, logo, projectName, drawing, widen: null, pic: { ...drawn, id: `image_${stamp}`, x: drawing.x + FRAME_IN, y: drawing.y + FRAME_IN, boundTo: undefined, sheetCopy: true, framed: 2 } });
   const aspect = source.aspect || (source.naturalW && source.naturalH ? source.naturalW / source.naturalH : 16 / 9);
   const fit = roundScaleSize({ worldWidthAtCaptureM: source.worldWidthAtCaptureM, aspect }, presets, room.w, room.h);
   const w = fit ? fit.w : Math.min(room.w, room.h * aspect), h = fit ? fit.h : w / aspect;
@@ -196,7 +198,7 @@ function sheetAround({ format, credit, stamp, logo, projectName, drawing, widen,
   // the look stands over the key, the rest of the drawing's notes at the foot (in a portrait strip, under the look)
   const [lookLine, ...noteLines] = sectionFactsText([pic]).split("\n"), looks = Number.isFinite(pic.sectionAzimuth);
   const tall = (lines, size) => lines.reduce((n, l) => n + Math.max(1, Math.ceil(nameWidth(l, size) / FRAME_SIDE_TEXT)), 0);
-  const [box, ...rest] = sheetBoxElements({ format, credit, stamp, logo, project: projectName, figure: sheetSectionName(pic.label), north: false, look: looks ? "{sectionlook}" : null, lookLines: tall([lookLine], 12), more: looks ? "{sectionnotes}" : null, moreLines: tall(noteLines, 11), key: items, keyHeight: 40 + 8 + items.reduce((n, it) => n + legendRowH(it), 0) });
+  const [box, ...rest] = sheetBoxElements({ format, credit, stamp, logo, project: projectName, figure: sheetSectionName(pic.label, sheetTextOf(pic)), north: false, look: looks ? "{sectionlook}" : null, lookLines: tall([lookLine], 12), more: looks ? "{sectionnotes}" : null, moreLines: tall(noteLines, 11), key: items, keyHeight: 40 + 8 + items.reduce((n, it) => n + legendRowH(it), 0) });
   const ruled = { id: `sheetframe_${stamp}`, type: "rect", x: drawing.x, y: drawing.y, w: drawing.w, h: drawing.h, stroke: box.stroke, strokeWidth: 1, fill: "#ffffff", fillOpacity: 0 };
   return { elements: tieStarterFurniture([ruled, pic, box, ...rest], pic), widen };
 }
@@ -204,18 +206,19 @@ function sheetAround({ format, credit, stamp, logo, projectName, drawing, widen,
 export function sectionFactsText(els) {
   const pic = (els || []).find((e) => e?.type === "image" && e.framed === 2 && Number.isFinite(e.sectionAzimuth));
   if (!pic) return "";
+  const sheetText = sheetTextOf(pic), wind = (s) => s.replaceAll("W", sheetText("W"));
   const k = mapUnitMetres(), ve = k === 1 ? Number(pic.verticalExaggeration) || 1 : +((Number(pic.verticalExaggeration) || 1) * k).toPrecision(2); // #5334: heights are metres
   const look = (((pic.sectionAzimuth - 90) % 360) + 360) % 360;
-  const lines = [pic.figure ? `Looking ${compassName(look)} (${Math.round(look) % 360}°)` /* the names at the drawing's ends */ : sectionLookText(pic.sectionAzimuth), ve === 1 ? "no vertical exaggeration" : `${+ve.toPrecision(2)}x vertical exaggeration`];
+  const lines = [sheetText("Looking {dir}", { dir: pic.figure ? `${wind(compassName(look))} (${Math.round(look) % 360}°)` /* the names at the drawing's ends */ : wind(bearingText(look)) }), ve === 1 ? sheetText("no vertical exaggeration") : sheetText("{vExag}x vertical exaggeration", { vExag: +ve.toPrecision(2) })];
   if (pic.figure) {
     const { section, holes } = pic.sheetData, guessed = holes.filter((h) => h.assumed?.length).length;
-    if (section.corridor) lines.push(`holes within ±${Math.round(section.corridor * (section.unitM || 1))} m`);
-    if (guessed) lines.push(`${guessed} ${guessed === 1 ? "hole" : "holes"} with an assumed path`);
+    if (section.corridor) lines.push(sheetText("holes within ±{n} m", { n: Math.round(section.corridor * (section.unitM || 1)) }));
+    if (guessed) lines.push(guessed === 1 ? sheetText("{n} hole with an assumed path", { n: 1 }) : sheetText("{n} holes with an assumed path", { n: guessed }));
   }
   return lines.join("\n");
 }
 // a new sheet's name for a section: "Cross-section at A-1" for "Section through A-1 (az 270°)"; the person's own name as they gave it
-export const sheetSectionName = (label) => sheetSectionTitle(label).replace(/^Section through (.+?)(?: \(az [\d.]+°\))?$/, "Cross-section at $1");
+export const sheetSectionName = (label, sheetText = sheetEnglish) => { const title = sheetSectionTitle(label), hole = /^Section through (.+?)(?: \(az [\d.]+°\))?$/.exec(title)?.[1]; return hole ? sheetText("Cross-section at {name}", { name: hole }) : title; };
 
 // The page's elements with a sheet's section turned or recoloured (its place and size stay): the picture and its key; boxes dragged go back when it turns
 export function redrawnFigure(els, id, patch, presets) {
@@ -240,7 +243,7 @@ export function sectionFigure(source, w, h, presets, opts = source.figureOpts) {
   return {
     ...source, figure: true, figureOpts: { ...opts, flip, colour, results }, figFit: fit, figTable: table || undefined, figW: w, figH: h, w, h, aspect: w / h, naturalW: w, naturalH: h,
     worldWidthAtCaptureM: w * fit.n * M_PER_PAGE_PX, sectionAzimuth: sectionAzimuth(shown.section), verticalExaggeration: ve,
-    legendItems: sheetSectionKey(shown, colour), autoFit: undefined, plotW: undefined, stripWorldWidthM: undefined,
+    legendItems: sheetSectionKey(shown, colour, sheetTextOf(source)), autoFit: undefined, plotW: undefined, stripWorldWidthM: undefined,
   };
 }
 
@@ -283,7 +286,7 @@ export function sheetLayout(sheet, { format, credit = "", elements = [], collars
     const plan = by(`drillplan_${stamp}`);
     return plan ? planSheet({ format, credit, collars, traces, legendItems: by(`legend_${stamp}`)?.items || [], presets, stamp, onlyChecked: !!plan.onlyChecked, framed: sheet.frame, logo, projectName })?.elements || null : null;
   }
-  if (sheet?.kind === "section") { const src = by(`image_${stamp}`); return src ? sectionSheet({ format, credit, source: src, presets, stamp, framed: sheet.frame, logo, projectName })?.elements || null : null; }
+  if (sheet?.kind === "section") { const src = by(`image_${stamp}`); return src ? sectionSheet({ format, credit, source: src, presets, stamp, framed: sheet.frame, logo, projectName, letters: src.letters })?.elements || null : null; }
   if (sheet?.kind === "log" && sheet.frame === 2) { // #5705: the page's own picture, words and key, in the new paper's frame
     const pic = by(`image_${stamp}`), key = by(`legend_${stamp}`);
     return pic ? framedLogPage({ format, credit, stamp, logo, projectName, pic, figure: by(`sheetname_${stamp}`)?.text || "", facts: by(`sheetlog_${stamp}`)?.text || "", key: key?.items || [] }).elements : null;

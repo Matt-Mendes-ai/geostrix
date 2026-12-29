@@ -7,6 +7,9 @@ import { measureTableText, isTailRow } from "../lib/collarTable.js";
 
 const INK = "#1a2028", RTL = /[\u0590-\u08ff]/, dirOf = (text) => (RTL.test(String(text)) ? "rtl" : "ltr");
 
+// #6046 — the box's words with Arabic among them: each line runs, and stands, the way its own words do (numbers keep their order: lib/ltrNumbers.js)
+export const sheetLines = (el, text) => (!/^sheet/.test(el.id) || !RTL.test(text) ? text : text.split("\n").map((line, i) => <div key={i} dir={dirOf(line)} style={{ textAlign: el.align || "start" }}>{line || "\u00a0"}</div>));
+
 export function FlowKey({ el, font, more }) {
   const { px, lines, left } = flowFit(el.items || [], { w: Number(el.w) || 200, h: Number(el.h) || 100, stack: !!el.stack, measure: measureTableText(font) }), size = px - 1;
   const swatch = ([, color, opt]) => {

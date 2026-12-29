@@ -11,6 +11,7 @@ import { dipPrinted, azPrinted } from "./dipText.js";
 import { stripLogGeometry, splitStripLog, wholeStripLog, pageWidthDenom, sliceLabelPt } from "./stripLogPages.js";
 import { M_PER_PAGE_PX } from "./captureScale.js";
 import { t as tr } from "./i18n.js";
+import { sheetText, METALS } from "./sheetText.js"; // #6046
 
 const PAD = 14, IN = 6, LINE = 15, NOTE_GAP = 6; // page px: the box's padding, the picture inside its frame, a text line, the gap over the table's note
 const NAVY = "#163747", TEAL = "#006965", GREY = "#637784";
@@ -85,7 +86,7 @@ function keyParts(items, w, h, measure) {
     if (part.length && linesH(flowLines(next, w, KEY_MIN_PX, measure)) > room) {
       const tail = part[part.length - 1]?.[2]?.heading ? part.pop() : null;
       if (part.length) parts.push(part);
-      part = it[2]?.heading ? [it] : [...(tail ? [tail] : heading ? [[`${heading[0]} (continued)`, null, { heading: true }]] : []), it];
+      part = it[2]?.heading ? [it] : [...(tail ? [tail] : heading ? [[sheetText("{name} (continued)", { name: heading[0] }), null, { heading: true, again: true }]] : []), it];
     } else part = next;
   }
   if (part.length) parts.push(part);
@@ -119,7 +120,7 @@ const depthText = (v) => (Math.abs(v) < 0.05 ? "0" : m1(v));
 // -> { pages: [{ elements }] }
 export function framedLog({ format, credit = "", source, stamp = 0, logo = null, projectName = null, holes = [], crop = null, measure = measureNow() }) {
   const whole = wholeStripLog(source), info = whole.logSheet || null, geo = info ? stripLogGeometry(whole) : null; // an older picture, an atlas page's or several logs side by side keep their heading and keys in the picture
-  const named = /^Strip log — (.+?)(?:,\s*-?[\d.]+--?[\d.]+ m)?\s*$/.exec(String(whole.label || "")), figure = info || named ? `Hole log ${info?.holeId ?? named[1]}` : String(whole.label || "Hole log"); // printed page text: English, as the other sheets
+  const named = /^Strip log — (.+?)(?:,\s*-?[\d.]+--?[\d.]+ m)?\s*$/.exec(String(whole.label || "")), figure = info || named ? `${sheetText("Hole log")} ${info?.holeId ?? named[1]}` : String(whole.label || sheetText("Hole log"));
   const base = { format, credit, logo, projectName, figure };
   if (!geo) return { pages: [framedLogPage({ ...base, stamp, pic: whole, key: whole.keyDrawn ? [] : (whole.legendItems || []).map(([n, c, o, pattern]) => [n, c, pattern != null ? { pattern } : o || undefined]) })] };
   const { drawing: d, page } = sheetFrameRects(format, { credit, project: projectName, minStrip: LOG_STRIP });
@@ -132,9 +133,9 @@ export function framedLog({ format, credit = "", source, stamp = 0, logo = null,
     if (r?.pages?.length > 1) slices = r.pages;
   }
   const n = slices.length, dir = attitude((holes || []).find((c) => String(c.hole_id) === String(info.holeId))), f = info.facts || {};
-  const factsOf = (s, i) => [f.at ? `Collar ${f.at}` : "Collar position not loaded",
-    [dir && `Azimuth ${dir.az}, dip ${dir.dip}`, f.eoh != null && `EOH ${m1(f.eoh)} m`].filter(Boolean).join(", "),
-    `Depth ${depthText(s.from)}–${m1(s.to)} m along the hole`, `Page ${i + 1} of ${n} · GeoStrix`].filter(Boolean).join("\n");
+  const factsOf = (s, i) => [f.at ? `${sheetText("Collar")} ${f.at}` : sheetText("Collar position not loaded"),
+    [dir && sheetText("Azimuth {az}, dip {dip}", dir), f.eoh != null && sheetText("EOH {d} m", { d: m1(f.eoh) })].filter(Boolean).join(", "),
+    sheetText("Depth {a}–{b} m along the hole", { a: depthText(s.from), b: m1(s.to) }), `${sheetText("Page {n} of {m}", { n: i + 1, m: n })} · GeoStrix`].filter(Boolean).join("\n");
   const pics = n > 1 && crop ? crop(whole.src, slices.map((s) => s.parts)) : null, per = whole.naturalH / whole.depthHeightAtCaptureM; // px per metre
   const { h, w, aspect, depthHeightAtCaptureM, src } = whole;
   const picOf = (s, i) => ({ ...whole, ...(pics?.[i] ? { src: pics[i] } : {}), depthHeightAtCaptureM: partsH(s.parts) / per, slice: { parts: s.parts, page: i + 1, of: n, from: s.from, to: s.to, batch: `sheet_${stamp}`, whole: { h, w, aspect, depthHeightAtCaptureM, ...(pics?.[i] && !i ? { src } : {}) } } });
@@ -143,10 +144,10 @@ export function framedLog({ format, credit = "", source, stamp = 0, logo = null,
   if (parts.length === 1) return { pages };
   // more codes than the box holds at a size that can be read: the key goes on in the next pages' boxes, or on a page of its own
   const say = (text) => [text, null, { note: true }];
-  if (parts.length <= n) return { pages: slices.map((s, i) => make(i, [...parts[i % parts.length], say(i + 1 < parts.length ? "The key continues on the next page." : i < parts.length ? "The key starts on page 1." : `The rest of the key: pages 1 to ${parts.length}.`)])) };
-  const first = slices.map((s, i) => make(i, [...parts[0], say("The rest of the key is on the last page.")])), last = `${stamp}_key`, { drawing } = sheetFrameRects(format, { credit, project: projectName, minStrip: LOG_STRIP });
+  if (parts.length <= n) return { pages: slices.map((s, i) => make(i, [...parts[i % parts.length], say(i + 1 < parts.length ? sheetText("The key continues on the next page.") : i < parts.length ? sheetText("The key starts on page 1.") : sheetText("The rest of the key: pages 1 to {n}.", { n: parts.length }))])) };
+  const first = slices.map((s, i) => make(i, [...parts[0], say(sheetText("The rest of the key is on the last page."))])), last = `${stamp}_key`, { drawing } = sheetFrameRects(format, { credit, project: projectName, minStrip: LOG_STRIP });
   const rest = framedLogPage({ ...base, stamp: last, pic: null, facts: "" }).elements;
-  return { pages: [...first, { stamp: last, elements: [...rest, { id: `legend_${last}`, type: "legend", flow: true, items: parts.slice(1).flatMap((p, i) => (i && / \(continued\)$/.test(p[0][0]) ? p.slice(1) : p)), frameWidth: 0, x: drawing.x + PAD, y: drawing.y + PAD, w: drawing.w - 2 * PAD, h: drawing.h - 2 * PAD }] }] };
+  return { pages: [...first, { stamp: last, elements: [...rest, { id: `legend_${last}`, type: "legend", flow: true, items: parts.slice(1).flatMap((p, i) => (i && p[0][2]?.again ? p.slice(1) : p)), frameWidth: 0, x: drawing.x + PAD, y: drawing.y + PAD, w: drawing.w - 2 * PAD, h: drawing.h - 2 * PAD }] }] };
 }
 
 // ---- the intercept table
@@ -174,10 +175,8 @@ export function sheetTableFit({ columns: heads = [], need = [], fontPt = TABLE_P
   const headLines = columns.map((h, j) => words(h, widths[j] - pad + 0.5, px, (s, p, b) => measure(s, p, b) * SLACK, true).map((l) => l.replace(/\u00a0/g, " ")));
   return { px, pad: pad / 2, widths, headLines, headH: Math.round(arrMax(headLines.map((l) => l.length)) * px * 1.25 + px * 0.9), rowH: Math.round(Math.max(14, px * 2)), fits: sum(least) <= widthPx + 0.5 };
 }
-// the plan's own word for the metal, where there is a plain one ("Best gold intercepts"); English, as the other sheets' names
-const METALS = { Au: "gold", Ag: "silver", Cu: "copper", Pb: "lead", Zn: "zinc", Ni: "nickel", Co: "cobalt", Fe: "iron", Mo: "molybdenum", W: "tungsten", Sn: "tin", U: "uranium", Li: "lithium", Pt: "platinum", Pd: "palladium" };
 const mark = (shape) => ({ svg: `<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">${shape}</svg>` });
-const IN_TABLE = ["Hole in this table", TEAL, mark(`<circle cx="6" cy="6" r="4.5" fill="${TEAL}"/>`)], OTHER = ["Other hole", GREY, mark(`<circle cx="6" cy="6" r="3.2" fill="none" stroke="${GREY}"/>`)];
+const inTable = () => [sheetText("Hole in this table"), TEAL, mark(`<circle cx="6" cy="6" r="4.5" fill="${TEAL}"/>`)], other = () => [sheetText("Other hole"), GREY, mark(`<circle cx="6" cy="6" r="3.2" fill="none" stroke="${GREY}"/>`)];
 // the holes of the project as dots in w x h px, those of the table filled; north up the page
 export function holeMapSvg(holes, picked, w, h) {
   const at = (holes || []).filter((c) => c.x !== "" && c.y !== "" && c.x != null && c.y != null && Number.isFinite(Number(c.x)) && Number.isFinite(Number(c.y)));
@@ -216,7 +215,7 @@ export function framedInterceptPage({ format, credit = "", stamp, logo = null, p
   const mapAt = strip ? { x: Math.round(x + 2 * (column + PAD)), y: box.y + PAD, w: column - (logo ? by("sheetlogo").w + 8 : 0), h: box.h - 2 * PAD } : { x, y: key.y + 44, w: column, h: by("sheetrule2").y - 8 - key.y - 44 };
   const map = holeMapSvg(holes, new Set(kept.map((r) => String(r[0]))), Math.round(mapAt.w), Math.round(mapAt.h));
   const extra = map ? [
-    { id: `legend_${stamp}`, type: "legend", flow: true, stack: true, items: map.others ? [IN_TABLE, OTHER] : [IN_TABLE], frameWidth: 0, x: Math.round(key.x), y: Math.round(key.y), w: Math.round(column), h: 36 },
+    { id: `legend_${stamp}`, type: "legend", flow: true, stack: true, items: map.others ? [inTable(), other()] : [inTable()], frameWidth: 0, x: Math.round(key.x), y: Math.round(key.y), w: Math.round(column), h: 36 },
     { id: `sheetmap_${stamp}`, type: "image", label: "Holes", src: `data:image/svg+xml;base64,${btoa(map.svg)}`, ...mapAt, x: Math.round(mapAt.x), y: Math.round(mapAt.y), w: Math.round(mapAt.w), h: Math.round(mapAt.h), aspect: mapAt.w / mapAt.h }] : [];
   return { stamp, elements: [el, ...items, ...extra], room };
 }
@@ -238,7 +237,7 @@ export function framedIntercepts({ format, credit = "", source, rest = [], stamp
     ...source, columns: heads, need: heads.map((_, j) => arrMax(rows.map((r) => measure(sameDigits(r[j] ?? ""), 1, j === grade)))), bold: grade, ranked: again ? source.ranked : falls,
     align: heads.map((_, j) => (j && (source.align?.[j] ?? "right") === "right" ? "right" : "left")), fontPt: TABLE_PT, sheetNote: again ? source.sheetNote : source.note || "", boundTo: undefined, continues: undefined, fitPt: undefined, wrapHead: undefined, fitFails: undefined,
   };
-  const figure = symbol ? `Best ${METALS[symbol] || symbol} intercepts` : "Best intercepts";
+  const figure = symbol ? sheetText("Best {metal} intercepts", { metal: METALS[symbol] ? sheetText(METALS[symbol]) : symbol }) : sheetText("Best intercepts");
   const args = { format, credit, logo, projectName, holes, figure, table, total, batch: `sheet_${stamp}`, measure }, page = (stampOf, a, b) => framedInterceptPage({ ...args, stamp: stampOf, rows: rows.slice(a, b), first: a + 1, more: b < rows.length });
   const one = framedInterceptPage({ ...args, stamp, rows, first: 1 });
   if (one.room >= rows.length) return { pages: [one] };

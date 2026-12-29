@@ -6,6 +6,7 @@ import { reportIntercepts, sectionAzimuth } from "./sectionReport.js";
 import { LAYER_META } from "./layers.js";
 import { M_PER_PAGE_PX } from "./captureScale.js";
 import { colors } from "./theme.js";
+import { sheetEnglish } from "./sheetText.js"; // #6046
 import { rgbToLab, hexToRgb, labToRgb, rgbToHex } from "./colorRamp.js";
 import { rampColour } from "./gradeRamp.js";
 
@@ -131,13 +132,13 @@ export function sheetSectionFit(sd, w, h, presets, ve = 1) {
 const mark = (shape) => ({ svg: `<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">${shape}</svg>` });
 const stroke = (color, width, dash = "") => mark(`<line x1="1" y1="8" x2="15" y2="8" stroke="${color}" stroke-width="${width}"${dash ? ` stroke-dasharray="${dash}"` : ""}/>`);
 // the key: only what this section draws
-export function sheetSectionKey(sd, colour) {
-  const INK = "#1a2028", out = [["Drill hole", INK, stroke(INK, 1.6)]];
+export function sheetSectionKey(sd, colour, sheetText = sheetEnglish) {
+  const INK = "#1a2028", out = [[sheetText("Drill hole"), INK, stroke(INK, 1.6)]];
   // "Projected" only where some of a hole is off the corridor; an assumed path is said in words, with the look (it does not show beside colours)
   const projected = (h) => h.runs && h.runs.reduce((t, [a, b]) => t + Math.max(0, Math.min(b, h.trace.at(-1).md) - Math.max(a, h.trace[0].md)), 0) < h.trace.at(-1).md - h.trace[0].md - 0.5;
-  if (sd.holes.some(projected)) out.push(["Projected", INK, stroke(INK, 1.4, "4 2")]);
-  if (sd.plannedHoles?.length) out.push(["Planned hole", colors.planned, stroke(colors.planned, 2, "4 2")]);
-  if (sd.elevationProfile?.length > 1) out.push(["Ground surface", "#5b6673", stroke("#5b6673", 2.5)]);
+  if (sd.holes.some(projected)) out.push([sheetText("Projected"), INK, stroke(INK, 1.4, "4 2")]);
+  if (sd.plannedHoles?.length) out.push([sheetText("Planned hole"), colors.planned, stroke(colors.planned, 2, "4 2")]);
+  if (sd.elevationProfile?.length > 1) out.push([sheetText("Ground surface"), "#5b6673", stroke("#5b6673", 2.5)]);
   if (colour === "grade") out.push(...(sd.classes || []).map(([label, color, thin]) => (thin ? [label, color, mark(`<rect x="1" y="6.5" width="14" height="3" fill="${color}"/>`)] : [label, color])));
   else if (colour === "rocks") out.push(...[...new Map((sd.rocks || []).map((r) => [r.label, [r.label, r.color]])).values()].sort((a, b) => a[0].localeCompare(b[0])));
   for (const t of new Map((sd.surfaceTraces || []).map((t) => [t.name, t])).values()) out.push([t.name, t.color, stroke(t.color, 2)]);

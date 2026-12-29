@@ -36,10 +36,6 @@ export function sheetFrameRects(format, { credit = "", project = null, minStrip 
   return { page, drawing, box, strip };
 }
 
-// the date on a sheet, "24 Dec 2026": English, as the other page items
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-export const sheetDate = (d) => `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
-
 // The box's items. figure: the sheet's name ("Drill plan {scale}"); project: its title, one line or two; key: the legend's rows; keyHeight: their
 // height unwrapped; north, scale: whether the drawing has them; more: further notes of moreLines lines (over the coordinate system in a column, under
 // the look in a strip). The words of an item never depend on the paper: a paper change only moves it. -> [element]
@@ -59,7 +55,7 @@ export function sheetBoxElements({ format, credit = "", stamp = 0, figure, proje
   const out = [
     { id: `sheetbox_${stamp}`, type: "rect", x: box.x, y: box.y, w: box.w, h: box.h, stroke: INK, strokeWidth: 1.2, fill: "#ffffff", fillOpacity: 0 },
     { id: "title", type: "title", x, y: box.y + PAD + under, w: column, fontSize: 18, text: "{project}" },
-    text(`sheetname_${stamp}`, nameY, figure, 13),
+    text(`sheetname_${stamp}`, nameY, figure, 13, { fit: { h: 20, px: 13 } /* #6046: one line, over the rule */ }),
     rule(1, upper),
     rule(2, lower),
     text(`sheetfacts_${stamp}`, factsY, "{crs}\n{sheetdate}", 11),

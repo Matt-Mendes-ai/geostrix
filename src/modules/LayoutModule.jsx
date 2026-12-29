@@ -22,10 +22,11 @@ import { samplesTableRows, holesWithoutCollars } from "../lib/samplesTable.js"; 
 import { mergeCaseTwins } from "../lib/legendCaseTwins.js"; // TASKS.csv #2609
 import { collarGridName } from "../lib/gridName.js"; // TASKS.csv #2306
 import PatternSwatch from "../components/PatternSwatch.jsx"; // TASKS.csv #1995
-import { FlowKey, SheetTable } from "../components/LayoutSheetParts.jsx"; // TASKS.csv #5705
+import { FlowKey, SheetTable, sheetLines } from "../components/LayoutSheetParts.jsx"; // TASKS.csv #5705
 import { flowFit } from "../lib/layoutFramedSheets.js";
 import SectionFigure from "../components/SectionFigure.jsx"; // TASKS.csv #5705
-import { sheetDate, fittedPx } from "../lib/sheetFrame.js"; // #5705
+import { fittedPx } from "../lib/sheetFrame.js";
+import { sheetDate, sheetText, sheetTextOf } from "../lib/sheetText.js"; // #6046 // #5705
 import { savePDF, saveFile, exportPDFData, canvasPngBytes, sendSectionResnap, showSection } from "../lib/desktop.js"; // saveFile / exportPDFData: TASKS.csv #909 Export PNG; canvasPngBytes: #1040; sendSectionResnap: #1485
 import { pdfOptions } from "../lib/pageFormats.js"; // TASKS.csv #511
 import { useStore, useSetTaskProgress } from "../lib/store.jsx"; // useSetTaskProgress: #1644
@@ -36,7 +37,7 @@ import { niceScaleNumber } from "../lib/figureScale.js"; // TASKS.csv #311 — s
 import { planKeyItems } from "../lib/planKeyLegend.js"; // TASKS.csv #3419
 import { planSectionSource } from "../lib/planSections.js"; // #5705
 import { planLayerLegend, planWorldRect, visibleMapLayers, visibleBoundaries } from "../lib/planLayers.js"; // TASKS.csv #5247 — the Plan map sheet draws the visible map layers and boundaries
-import { PLAIN_PLAN_KEY, planSheet, sheetSources, sectionSheet, sectionFactsText, redrawnFigure /* #5705 */, logSheet, interceptsSheet, fillFrame, northInBand, refitSheet } from "../lib/layoutSheets.js"; // TASKS.csv #3912 — one-click sheets
+import { plainPlanKey, planSheet, sheetSources, sectionSheet, sectionFactsText, redrawnFigure /* #5705 */, logSheet, interceptsSheet, fillFrame, northInBand, refitSheet } from "../lib/layoutSheets.js"; // TASKS.csv #3912 — one-click sheets
 import { useModuleAction } from "../lib/menuRequests.js"; // TASKS.csv #3932 — an AI app's make_sheet
 import { landedSection } from "../lib/sectionGuide.js"; // TASKS.csv #5212
 import { useUiMode } from "../lib/uiMode.js"; // TASKS.csv #3912 — the Add menu's All-tools items
@@ -1035,7 +1036,7 @@ export default function LayoutModule() {
       const drawing = plan ? drillPlanDrawing({ ...plan, labels: "none" }, tableCollars || [], assays, assayElements, plannedHoles, planTraces(tableCollars || [], survey, project?.desurveyMethod), project?.desurveyMethod, project?.displayUnits, sectionSource) : null;
       const key = drawing ? planKeyItems(drawing) : [];
       // #5705 — the holes' own key, then the classes of the results the plan marks
-      const holeKey = [...(key.length ? key : PLAIN_PLAN_KEY), ...(drawing ? planSheetItems(plan, drawing, assays, assayElements, project?.displayUnits) : [])];
+      const holeKey = [...(key.length ? key : plainPlanKey(sheetText)), ...(drawing ? planSheetItems(plan, drawing, assays, assayElements, project?.displayUnits) : [])];
       res = (plan && planSheet({ ...args, legendItems: holeKey })) || first;
       // TASKS.csv #5247 — the visible map layers and boundaries under the holes, each with its legend entries ahead of the holes' key; the legend's width sets the frame, so the layers the frame holds are listed again
       // for the frame it ends up with (twice at most: a key that narrows or widens it moves the edge a little)
@@ -1047,7 +1048,7 @@ export default function LayoutModule() {
           if (!L.groups.length) break;
           if (last && sig(last) === sig(L)) break;
           last = L;
-          cur = planSheet({ ...args, legendItems: legendGroupsToItems(capLegendGroups([...L.groups, { label: "Drillholes", items: holeKey }], 12)), layers: { mapIds: L.mapIds, boundaryIds: L.boundaryIds } }) || cur;
+          cur = planSheet({ ...args, legendItems: legendGroupsToItems(capLegendGroups([...L.groups, { label: sheetText("Drillholes"), items: holeKey }], 12)), layers: { mapIds: L.mapIds, boundaryIds: L.boundaryIds } }) || cur;
         }
         if (last) res = cur;
       }
@@ -2736,9 +2737,9 @@ function PlaceControls({ sel, updateSelected, fit = null, onLegendBox = null }) 
 }
 // TASKS.csv #5779 — the rows of a drill plan's legend, as the Plan map sheet lists them: the map layers its frame holds, then the holes' own key, the results' classes and the section lines
 function planLegendRows(plan, { d, assays, assayElements, displayUnits, mapLayers, boundaries }) {
-  const key = planKeyItems(d), holes = [...(key.length ? key : PLAIN_PLAN_KEY), ...planSheetItems(plan, d, assays, assayElements, displayUnits)];
+  const key = planKeyItems(d), holes = [...(key.length ? key : plainPlanKey(sheetTextOf(plan))), ...planSheetItems(plan, d, assays, assayElements, displayUnits)];
   const L = plan.layers ? planLayerLegend({ mapLayers, boundaries, rect: planWorldRect(plan) }) : null;
-  return L?.groups.length ? legendGroupsToItems(capLegendGroups([...L.groups, { label: "Drillholes", items: holes }], 12)) : holes;
+  return L?.groups.length ? legendGroupsToItems(capLegendGroups([...L.groups, { label: sheetTextOf(plan)("Drillholes"), items: holes }], 12)) : holes;
 }
 // a legend holds a plan's key: at least half of the key's lines are among its rows (one renamed or taken out is still that key)
 function sameKey(items, rows) {
@@ -2877,7 +2878,7 @@ function LayoutElement({ el, selected, multiSelected, onDown, print = false, onR
     return (
       <div style={{ ...wrap, width: el.w, border: b, padding: b !== "none" ? 8 : 0, boxSizing: "border-box" }} onMouseDown={onDown} onDoubleClick={startEdit} data-el-id={el.id} {...kb}>
         {editing ? inPlace({ fontSize: el.fontSize ?? printPx(printPt.body), fontWeight: el.bold ? 700 : 400, fontStyle: el.italic ? "italic" : "normal", textAlign: el.align || "left", color: el.color || INK }, true) /* #2944 */
-          : <div style={{ fontSize: el.fontSize ?? printPx(printPt.body), fontWeight: el.bold ? 700 : 400, fontStyle: el.italic ? "italic" : "normal", textAlign: el.align || "left", color: el.color || INK, whiteSpace: "pre-wrap" /* #1868 */, ...(el.fit ? { fontSize: fittedPx(el, words), lineHeight: 1.2 } : null) /* #6046 */ }}>{words}</div>}
+          : <div style={{ fontSize: el.fontSize ?? printPx(printPt.body), fontWeight: el.bold ? 700 : 400, fontStyle: el.italic ? "italic" : "normal", textAlign: el.align || "left", color: el.color || INK, whiteSpace: "pre-wrap" /* #1868 */, ...(el.fit ? { fontSize: fittedPx(el, words), lineHeight: 1.2 } : null) /* #6046 */ }}>{sheetLines(el, words)}</div>}
         {handles}
       </div>
     );

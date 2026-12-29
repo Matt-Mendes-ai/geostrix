@@ -8,6 +8,7 @@ import { plannedTrace, hasDeviation } from "./plannedTrace.js"; // TASKS.csv #36
 import { collarsMatchingList } from "./holeFilter.js"; // TASKS.csv #2141; #3357 — the 3D View's Holes list rules (exact values, OR within a field)
 import { PAGE_PX_PER_PAPER_M, pxPerMetre } from "./pagePxScale.js";
 import { desurveyHole, normalizeDesurveyMethod, DESURVEY_METHODS, stationsBend } from "./desurvey.js"; // TASKS.csv #3367 (desurvey.js imports nothing)
+import { sheetEnglish } from "./sheetText.js"; // #6046
 import { fmtSig3 } from "./numberFormat.js"; // TASKS.csv #3382
 import { interceptGradeLength } from "./geochem.js"; // TASKS.csv #5130 — an intercept's grade × length over its sampled metres, as Best intercepts ranks it
 import { arrMin, arrMax } from "./arrayStats.js"; // TASKS.csv #4624 — no Math.min / Math.max spread over a growing array
@@ -51,15 +52,16 @@ export function planTraces(collars, survey, method) {
 // the sheet's line on how the traces were drawn (English: it is printed with the plan, as the grid caption is). surveyed / straight:
 // the drilled holes in the frame drawn each way; planned: planned holes shown; method: the project's desurvey method id
 // TASKS.csv #4299 (Kendal review) — a hole with ONE survey station is a straight line from it, not a trace 'along the survey': `one` counts those apart from `surveyed` (the holes whose survey bends)
-export function traceCaption({ surveyed = 0, straight = 0, one = 0, planned = 0, plannedDeviated = 0, method = null } = {}) { // plannedDeviated: #3602
-  const m = (DESURVEY_METHODS.find((x) => x.id === normalizeDesurveyMethod(method))?.label || "minimum curvature").toLowerCase();
+// sheetText (#6046): a sheet's box says it in the reader's language
+export function traceCaption({ surveyed = 0, straight = 0, one = 0, planned = 0, plannedDeviated = 0, method = null } = {}, sheetText = sheetEnglish) { // plannedDeviated: #3602
+  const m = sheetText(DESURVEY_METHODS.find((x) => x.id === normalizeDesurveyMethod(method))?.label || "Minimum curvature").toLowerCase();
   const parts = [];
-  const noSurvey = `${straight} hole(s) with no survey straight from the collar azimuth and dip`, oneStation = `${one} hole(s) with one survey station straight from it`;
-  if (surveyed) parts.push([`Traces along the downhole surveys (${m})`, ...(one ? [oneStation] : []), ...(straight ? [noSurvey] : [])].join("; "));
+  const noSurvey = sheetText("{n} hole(s) with no survey straight from the collar azimuth and dip", { n: straight }), oneStation = sheetText("{n} hole(s) with one survey station straight from it", { n: one });
+  if (surveyed) parts.push([sheetText("Traces along the downhole surveys ({method})", { method: m }), ...(one ? [oneStation] : []), ...(straight ? [noSurvey] : [])].join("; "));
   else if (one) parts.push([oneStation, ...(straight ? [noSurvey] : [])].join("; "));
-  else if (straight) parts.push("Traces straight from each collar's azimuth and dip (no downhole surveys)");
+  else if (straight) parts.push(sheetText("Traces straight from each collar's azimuth and dip (no downhole surveys)"));
   // TASKS.csv #3602 — a planned hole with lift or drift is drawn along its planned trace (as the 3D view, sections and the rig export have it), not straight
-  if (planned) parts.push(plannedDeviated >= planned ? "planned holes along their planned trace (lift / drift)" : plannedDeviated ? "planned holes along their planned trace where they have lift or drift, else straight from their design" : "planned holes straight from their design");
+  if (planned) parts.push(plannedDeviated >= planned ? sheetText("planned holes along their planned trace (lift / drift)") : plannedDeviated ? sheetText("planned holes along their planned trace where they have lift or drift, else straight from their design") : sheetText("planned holes straight from their design"));
   return parts.join("; ");
 }
 // TASKS.csv #2141 (review #2013) — a program's location plan in two clicks: the filter takes collar fields too ('year=2024', 'project=Woodjam'),

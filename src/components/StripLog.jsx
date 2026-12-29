@@ -38,6 +38,7 @@ const tickStride = (ticks) => (ticks.reduce((w, t) => w + String(t).length * 4.8
 const headerSize = (label) => Math.max(7, Math.min(10.5, (TRACK_W - 8) / (String(label).length * 0.62)));
 
 import { arrMin, arrMax } from "../lib/arrayStats.js"; // TASKS.csv #371 — no Math.min/max(...spread)
+import { sheetText, LOG_WORDS } from "../lib/sheetText.js";
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
 import { fmtSig3 as fmtLegendValue } from "../lib/numberFormat.js"; // TASKS.csv #3713 - the 3D legend's number words
 import { distinctBoundFormat } from "../lib/legendScale.js"; // TASKS.csv #5646
@@ -301,8 +302,8 @@ export default function StripLog({ holeId, assumedSpans = null /* #4174 */, coll
     });
   // TASKS.csv #5705 — the heading and the keys as words and rows, all of them, for the Hole log sheet, whose box carries them; a title's words after its first ": " say how the track is drawn
   const forSheet = () => ({ holeId, facts: stripLogFacts({ collar, rlNote }), key: keyTracks().filter((t) => t.items.length).flatMap((t) => {
-    const [name, ...how] = String(t.title).split(": ");
-    return [[name, null, { heading: true }], ...(how.length ? [[capital(how.join(": ")), null, { note: true }]] : []), ...t.items.map((it) => [it.label, it.color, ...(it.code != null ? [{ pattern: it.code }] : [])])];
+    const [name, ...how] = String(t.title).split(": "), said = (s) => (LOG_WORDS.includes(s) && !/^(custom|model)/.test(t.key) ? sheetText(s) : s); // #6046
+    return [[said(name), null, { heading: true }], ...(how.length ? [[said(capital(how.join(": "))), null, { note: true }]] : []), ...t.items.map((it) => [it.label, it.color, ...(it.code != null ? [{ pattern: it.code }] : [])])];
   }) });
   // TASKS.csv #1480 (review #1352) — the strip log to Layout, as the section window, level plan and Best intercepts do: the same
   // figure as the SVG export (the chosen assay tracks, the depth axis and its metres, the collar caption and the colour-track
