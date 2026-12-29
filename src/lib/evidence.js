@@ -421,6 +421,13 @@ function cellMask(D, n) { const m = new Uint8Array(n); for (const k of D) if (k 
 // the number of values <= t (#1562)
 function upperBound(sorted, t) { let lo = 0, hi = sorted.length; while (lo < hi) { const m = (lo + hi) >> 1; if (sorted[m] <= t) lo = m + 1; else hi = m; } return lo; }
 
+// TASKS.csv #6008 — the one score of a map whose scored cells are all equal (to 1e-6), else null: nothing on it is a better place than the rest
+export function flatScore(score) {
+  let lo = Infinity, hi = -Infinity;
+  for (const v of score || []) { if (!Number.isFinite(v)) continue; if (v < lo) lo = v; if (v > hi) hi = v; }
+  return hi >= lo && hi - lo <= 1e-6 ? hi : null;
+}
+
 // ---------- a score grid as a raster drape (RGBA, 0 -> pale, 1 -> dark red; NaN transparent) ----------
 // TASKS.csv #1456 (review #1352, Silvertip) — the highest-scoring places of an overlay, to plan a hole to: the best cells, each at least
 // minSepM from those already taken (the 2nd-best cell is usually the best one's neighbour, the same target). Cell centres as the
