@@ -831,7 +831,7 @@ button.crs-box { width: 100%; font: inherit; text-align: start; cursor: pointer;
 /* TASKS.csv #6006 — a place's elevation and how many cards back it, and the list to choose whose depth to use */
 .tl-places > [data-open] { align-items: flex-start; }
 .tl-depth { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 6px; margin-top: 4px; font-size: var(--font-size-sm); }
-.tl-places .tl-depth > button { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 4px; width: auto; height: auto; min-width: 0; padding: 1px 0; border-radius: 4px; background: none; color: var(--color-text); font: inherit; }
+.tl-places .tl-depth > button { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 4px; width: auto; max-width: 100%; height: auto; min-width: 0; padding: 1px 0; border-radius: 4px; background: none; color: var(--color-text); font: inherit; }
 .tl-places .tl-depth > button[data-state="ask"] { color: var(--color-warn-text); font-weight: 600; }
 .tl-places .tl-depth > button[data-state="none"], .tl-depth > button > span > span { color: var(--color-text-muted); }
 .tl-depth > button > span { display: inline-flex; align-items: center; gap: 4px; }
@@ -842,10 +842,10 @@ button.crs-box { width: 100%; font: inherit; text-align: start; cursor: pointer;
 .tl-depth > span i { width: 7px; height: 7px; box-sizing: border-box; border: 1.5px solid var(--color-border); border-radius: 50%; }
 .tl-depth > span i[data-on] { border-color: var(--color-tile-icon); background: var(--color-tile-icon); }
 .tl-depths { margin: 6px 0 2px; padding: 4px; border-radius: 9px; background: var(--color-bg-subtle); }
-.tl-depths label > span:last-child, .tl-places .tl-depth > button { white-space: nowrap; }
+.tl-depths label > span:last-child > *, .tl-places .tl-depth > button { white-space: nowrap; }
 .tl-depths label > :first-child { flex: 0 0 16px; }
 .tl-depths label > span:nth-child(2) { max-width: calc(100% - 22px); }
-.tl-depths label > span:last-child { margin-inline-start: auto; }
+.tl-depths label > span:last-child { margin-inline-start: auto; text-align: end; }
 .tl-depths label { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; padding: 5px 6px; border-radius: 7px; font-size: var(--font-size-sm); cursor: pointer; }
 .tl-depths label > span > span { color: var(--color-text-muted); font-weight: 400; }
 .tl-depths label[data-no] { color: var(--color-text-muted); cursor: default; }

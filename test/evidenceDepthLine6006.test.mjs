@@ -62,5 +62,7 @@ test("Plan waits: grey, reached by the keyboard, and a click opens the list inst
 
 test("the line wraps where the elevation and the dots do not fit side by side (the default text size, a longer language), never one over the other", () => {
   const css = fs.readFileSync(path.join(root, "src/styles/app.css"), "utf8");
-  assert.match(css, /\.tl-depth \{[^}]*flex-wrap: wrap;/); assert.match(css, /\.tl-depths label \{[^}]*flex-wrap: wrap;/); assert.match(css, /\.tl-depths label > span:nth-child\(2\) \{ max-width: calc\(100% - 22px\); \}/); // the list: the whole name, its elevation under it assert.match(css, /\.tl-depth > span \{[^}]*flex-shrink: 0; margin-inline-start: auto;/); assert.match(css, /\.tl-depths label > span:last-child, \.tl-places \.tl-depth > button \{ white-space: nowrap; \}/);
+  assert.match(css, /\.tl-depth \{[^}]*flex-wrap: wrap;/); assert.match(css, /\.tl-depths label \{[^}]*flex-wrap: wrap;/); assert.match(css, /\.tl-depths label > span:nth-child\(2\) \{ max-width: calc\(100% - 22px\); \}/); // the list: the whole name, its elevation under it
+  assert.match(css, /\.tl-depth > span \{[^}]*flex-shrink: 0; margin-inline-start: auto;/); assert.match(css, /\.tl-depths label > span:last-child > \*, \.tl-places \.tl-depth > button \{ white-space: nowrap; \}/);
+  assert.match(css, /\.tl-places \.tl-depth > button \{ display: inline-flex; flex-wrap: wrap;[^}]*max-width: 100%;/); // over 1,000 m the range goes under the elevation
 });
