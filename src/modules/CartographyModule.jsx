@@ -190,7 +190,8 @@ export default function CartographyModule({ embedded = false, forcePane = null }
     // TASKS.csv #3446 (split from #2297) — a GRIDNAME-style column's VALUES (MGA94_51, NAT_Grid_ID = MGA94_Z50) name the file's CRS, as the collar import reads them
     const frame = !srid ? gridFrameFromRows(t.headers, t.rows) : null;
     const named = frame?.epsg && !frame.mixed ? frame.epsg : null;
-    let implied = srid ? srid.epsg : named || (g.geographic ? 4326 : fromForGridPrefix(g.prefix, project?.crsSet !== false ? project?.epsg : null)); // #2588 — MGA_ columns on an MGA project
+    const sameGrid = frame?.family && project?.crsSet !== false && frame.family.codes.includes(Number(project?.epsg)) ? Number(project.epsg) : null; // #5996 — "MGA55" names no datum: the project's, when it is one of the two
+    let implied = srid ? srid.epsg : named || sameGrid || (g.geographic ? 4326 : fromForGridPrefix(g.prefix, project?.crsSet !== false ? project?.epsg : null)); // #2588 — MGA_ columns on an MGA project
     // TASKS.csv #3476 (from #3460) — plain Easting / Northing columns that land within 50 km of the project's collars when read in the project CRS: From is that CRS
     let landed = false;
     if (!implied && !g.geographic && g.x && g.y && project?.crsSet !== false && project?.epsg && (store.collars || []).length) {

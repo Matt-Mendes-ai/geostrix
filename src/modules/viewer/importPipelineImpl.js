@@ -1274,7 +1274,7 @@ export function makeImportPipeline(ctx, h) {
     const frame = gridFrameFromRows(hdrs, m.allRows), small = smallGridCoordinates(pts);
     // TASKS.csv #2495 — the MAPPED coordinate columns named after a grid family (MGA_E / MGA_N): its zones, each with where the collars land
     // (one code when the header names the zone and datum, MGA94_50_E: chosen like a named CRS)
-    const family = crsFamilyFromColumns([xc, yc].filter(Boolean));
+    const byCols = crsFamilyFromColumns([xc, yc].filter(Boolean)), family = byCols || frame?.family || null; // frame: #5996 — "MGA55" in the rows
     const byHeader = epsgFromColumns(hdrs) || (family?.codes.length === 1 ? family.codes[0] : null), named = byHeader || frame?.epsg || null;
     const zones = !named && family && !frame?.local && !small ? family : null; // not over a local grid's own warning
     const fr = (g) => tr("{name}: {n} row(s)", { name: g.name, n: g.rows });
@@ -1286,6 +1286,7 @@ export function makeImportPipeline(ctx, h) {
     const chosen = await requestProjectCrs((named
       ? (byHeader ? tr("{file}: check EPSG:{code} on the map, then use it: the column names say these collars are in it. No conversion is made.", { file, code: named })
         : tr("{file}: the {col} column says {name} (EPSG:{code}), chosen below. Check it on the map, then use it. They are placed as they are, with no conversion.", { file, col: frame.cols.join(" / "), name: frame.groups[0].name, code: named }))
+      : zones?.zone ? tr("{file}: {col} says {name}.", { file, col: (byCols || frame).cols.join(" / "), name: `${zones.grid} ${zones.zone}` }) // #5996
       : zones ? tr("{file}: pick the zone where these collars land: the {cols} column names say {grid}, but not which zone. No conversion is made.", { file, cols: zones.cols.join(" / "), grid: zones.grid }) // #2495
       : `${file}: which coordinate system are these collar coordinates in? They are placed as they are, with no conversion.`) + (warn ? ` ${warn}` : ""), pts, named, { family: zones });
     if (chosen) importStateRef.current = { ...importStateRef.current, project: { ...importStateRef.current.project, epsg: chosen, crsSet: true } };

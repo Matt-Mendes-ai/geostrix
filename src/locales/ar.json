@@ -13107,6 +13107,7 @@
   "Import each group as its own file: the {col} column names more than one coordinate system ({list}).": "استورد كل مجموعة كملف مستقل: يذكر العمود {col} أكثر من نظام إحداثيات ({list}).",
   "{file}: check EPSG:{code} on the map, then use it: the column names say these collars are in it. No conversion is made.": "{file}: تحقق من EPSG:{code} على الخريطة ثم استخدمه: تقول أسماء الأعمدة إن هذه الفوهات به. لا يجري أي تحويل.",
   "{file}: pick the zone where these collars land: the {cols} column names say {grid}, but not which zone. No conversion is made.": "{file}: اختر النطاق الذي تقع فيه هذه الفوهات: تقول أسماء الأعمدة {cols} إنها {grid} دون ذكر النطاق. لا يجري أي تحويل.",
+  "{file}: {col} says {name}.": "{file}: يذكر {col} ‏{name}.",
   "{fileName}: which coordinate system are the control points' map coordinates in? The collars are placed in it.": "{fileName}: بأي نظام إحداثيات هي إحداثيات الخريطة لنقاط التحكم؟ تُوضع الفوهات فيه.",
   "Imported the GOCAD Voxet \"{name}\" as {n} block model(s) ({list}): {nx} × {ny} × {nz} blocks of {dx} × {dy} × {dz} m, in the project's coordinates.": "استُورد GOCAD Voxet \"{name}\" كـ{n} نموذج كتل ({list}): {nx} × {ny} × {nz} كتلة بأبعاد {dx} × {dy} × {dz} م، بإحداثيات المشروع.",
   "The Voxet is rotated {deg}° in plan, so it was resampled onto {nx} × {ny} × {nz} east-north blocks of {dx} × {dy} × {dz} m, each from its nearest node.": "الـVoxet مُدار {deg}° في المسقط، لذا أُعيد أخذ عيّناته إلى {nx} × {ny} × {nz} كتلة شرق-شمال بأبعاد {dx} × {dy} × {dz} م، كلٌّ من أقرب عقدة.",

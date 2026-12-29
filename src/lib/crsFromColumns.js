@@ -12,28 +12,35 @@ const normCol = (h) => String(h ?? "").trim().toLowerCase().replace(/[\s-]+/g, "
 export function epsgFromGridName(text) {
   const raw = String(text ?? "").trim();
   if (!raw) return null;
-  const s = raw.toUpperCase().replace(/[\s_.\-/]+/g, " ").trim();
+  // TASKS.csv #5996 — MGA55, MGAZ55, AMG55, GDA55: the zone written against the name (MGA94, AMG66 ... are datums, not zones)
+  const s = raw.toUpperCase().replace(/[\s_.\-/]+/g, " ").trim().replace(/\b(MGA|GDA|AMG|AGD)(?=(?:Z(?:ONE)?)? ?(?:4[6-9]|5\d)(?!\d))/, "$1 ");
   const geo = /^(LL|LATLONG|LATLON|GEO(GRAPHIC)?|LONLAT)\b|\b(LL|LAT ?LONG?|GEOGRAPHIC)$/.test(s);
-  const datum = /GDA ?2020|MGA ?2020/.test(s) ? "GDA2020" : /GDA ?94|MGA ?94|\bMGA\b|\bGDA\b/.test(s) ? "GDA94" : /AGD ?84|AMG ?84/.test(s) ? "AGD84"
-    : /AGD ?66|AMG ?66/.test(s) ? "AGD66" : /\bAMG\b/.test(s) ? "AMG?" : /WGS ?84/.test(s) ? "WGS84" : /NAD ?83/.test(s) ? "NAD83" : /NAD ?27/.test(s) ? "NAD27" : null;
+  const datum = /GDA ?2020|MGA ?2020/.test(s) ? "GDA2020" : /GDA ?94|MGA ?94/.test(s) ? "GDA94" : /AGD ?84|AMG ?84/.test(s) ? "AGD84"
+    : /AGD ?66|AMG ?66/.test(s) ? "AGD66" : /WGS ?84/.test(s) ? "WGS84" : /NAD ?83/.test(s) ? "NAD83" : /NAD ?27/.test(s) ? "NAD27" : /\b(MGA|GDA)\b/.test(s) ? "MGA" : /\b(AMG|AGD)\b/.test(s) ? "AMG" : null; // MGA / AMG: a grid, its datum not said
   if (geo || (datum && !/\d/.test(s.replace(/GDA ?2020|MGA ?2020|GDA ?94|MGA ?94|AGD ?84|AMG ?84|AGD ?66|AMG ?66|WGS ?84|NAD ?83|NAD ?27/g, "")) && /^(LL |GEO)/.test(s))) {
-    const g = { GDA2020: 7844, GDA94: 4283, AGD84: 4203, AGD66: 4202, WGS84: 4326, NAD83: 4269, NAD27: 4267 }[datum || "WGS84"];
+    const g = { GDA2020: 7844, GDA94: 4283, AGD84: 4203, AGD66: 4202, WGS84: 4326, NAD83: 4269, NAD27: 4267, MGA: 4283 }[datum || "WGS84"];
     return g ? { epsg: g } : { unknown: true };
   }
   if (!datum) return /UTM|\bZONE\b|\bZ ?\d\d\b/.test(s) ? { unknown: true } : { local: true };
-  const rest = s.replace(/GDA ?2020|MGA ?2020|GDA ?94|MGA ?94|AGD ?84|AMG ?84|AGD ?66|AMG ?66|WGS ?84|NAD ?83|NAD ?27|\bMGA\b|\bGDA\b|\bAMG\b|\bUTM\b/g, " ");
+  const rest = s.replace(/GDA ?2020|MGA ?2020|GDA ?94|MGA ?94|AGD ?84|AMG ?84|AGD ?66|AMG ?66|WGS ?84|NAD ?83|NAD ?27|\bMGA\b|\bGDA\b|\bAMG\b|\bAGD\b|\bUTM\b/g, " ");
   const m = /(?:^|\D)Z?(?:ONE)? ?(\d{1,2}) ?([NS])?(?!\d)/.exec(rest);
   const zone = m ? Number(m[1]) : null, hemi = m?.[2] || null;
-  if (datum === "AMG?") return { unknown: true, why: "amg" }; // AMG zone with no 66 / 84: the datum is not known
   if (!zone) return { unknown: true };
-  const range = { GDA2020: [46, 59, 7800], GDA94: [48, 58, 28300], AGD84: [49, 56, 20300], AGD66: [49, 58, 20200] }[datum];
-  if (range) return zone >= range[0] && zone <= range[1] ? { epsg: range[2] + zone } : { unknown: true };
+  const RANGE = { GDA2020: [46, 59, 7800], GDA94: [48, 58, 28300], AGD84: [49, 56, 20300], AGD66: [49, 58, 20200] };
+  const codeIn = (d) => (zone >= RANGE[d][0] && zone <= RANGE[d][1] ? RANGE[d][2] + zone : null);
+  if (RANGE[datum]) { const epsg = codeIn(datum); return epsg ? { epsg } : { unknown: true }; }
+  // #5996 — "MGA 55", "AMG55": the grid and zone, but GDA94 or GDA2020 (AGD84 or AGD66) is the user's to say, as for columns named MGA_E (#2495)
+  if (datum === "MGA" || datum === "AMG") {
+    const datums = (datum === "MGA" ? ["GDA2020", "GDA94"] : ["AGD84", "AGD66"]).filter(codeIn), codes = datums.map(codeIn);
+    return codes.length === 1 ? { epsg: codes[0] } : { unknown: true, ...(codes.length ? { family: { grid: datum, datums, zone, codes } } : {}) };
+  }
   if (datum === "WGS84") return zone >= 1 && zone <= 60 && hemi ? { epsg: (hemi === "S" ? 32700 : 32600) + zone } : { unknown: true };
   if (datum === "NAD83" && zone >= 1 && zone <= 23) return { epsg: 26900 + zone };
   if (datum === "NAD27" && zone >= 1 && zone <= 22) return { epsg: 26700 + zone };
   return { unknown: true };
 }
-// -> null (no grid column), or { cols, groups: [{ name, rows, epsg, local, unknown }], epsg (one frame named), mixed, local (all local) }
+// -> null (no grid column), or { cols, groups: [{ name, rows, epsg, local, unknown, family }], epsg (one frame named), family (one grid and zone, its datum
+// not said: #5996), mixed, local (all local) }
 export function gridFrameFromRows(headers, rows) {
   const cols = (headers || []).filter((h) => GRID_NAME_COLS.test(normCol(h)));
   if (!cols.length) return null;
@@ -48,7 +55,11 @@ export function gridFrameFromRows(headers, rows) {
   const groups = [...by.values()].sort((a, b) => b.rows - a.rows);
   // frames: an EPSG code, or the local grid's own name; two spellings of one EPSG are one frame
   const frames = new Set(groups.map((g) => (g.epsg ? `E${g.epsg}` : `N${g.name.toUpperCase()}`)));
-  return { cols, groups, epsg: frames.size === 1 && groups[0].epsg ? groups[0].epsg : null, mixed: frames.size > 1, local: groups.every((g) => g.local) };
+  // #5996 — and the codes every group allows: "MGA55" with "MGA94_55" is GDA94
+  const allowed = groups.map((g) => (g.epsg ? [g.epsg] : g.family?.codes || []));
+  const codes = allowed.reduce((a, b) => a.filter((c) => b.includes(c)));
+  const family = codes.length > 1 ? groups[0].family : null;
+  return { cols, groups, epsg: codes.length === 1 ? codes[0] : null, ...(family ? { family } : {}), mixed: frames.size > 1 && !codes.length, local: groups.every((g) => g.local) };
 }
 // #2156 — eastings no UTM / MGA zone has (false easting 500,000 m: about 166,000 to 834,000 m), or no hemisphere's northings: a local grid
 export function smallGridCoordinates(points) {

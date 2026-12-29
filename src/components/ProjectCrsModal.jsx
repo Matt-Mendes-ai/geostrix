@@ -83,7 +83,7 @@ export default function ProjectCrsModal({ reason, points, suggested = null, noLo
       {reason && <div style={{ ...note, color: "var(--color-text)" }}>{reason}</div>}
       {familyZones.length > 0 && ( /* TASKS.csv #2495 */
         <div>
-          <div style={label}>{tr("{grid} zones (from the column names), with where the collars would land", { grid: family.grid })}</div>
+          <div style={label}>{family.zone ? `${family.grid} ${family.zone}` /* #5996 */ : tr("{grid} zones (from the column names), with where the collars would land", { grid: family.grid })}</div>
           <div role="listbox" aria-label={tr("{grid} zones", { grid: family.grid })} style={listBox}>
             {familyZones.map((c) => option(c, c.landing ? tr("— collars at {where}", { where: formatLonLat(c.landing) }) : tr("— the collars do not fit this zone")))}
           </div>
