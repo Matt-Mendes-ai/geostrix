@@ -41,12 +41,17 @@ function holdSessionEnd(event, unsaved, writeCopy) {
 }
 // `beside` (the autosave, #5545): a target that stays locked is not copied over — a copy that stops half-way cuts the good file short. The complete new copy stays beside it and recovery reads it. -> that
 // copy's path, or nothing when the file itself was replaced
-async function writeFileAtomic(filePath, data, encoding, fsp = fs.promises, { beside = false } = {}) {
+// `ready` (a project's save, #6003): awaited once the new copy is whole on the disk, right before it replaces the file, and again before the copy over a locked one: the check and the backup.
+// When it throws, nothing is replaced and the new copy goes
+async function writeFileAtomic(filePath, data, encoding, fsp = fs.promises, { beside = false, ready } = {}) {
   const tmp = `${filePath}.${process.pid}.${Date.now()}.${++tmpCount}.tmp`;
   try { await fsp.writeFile(tmp, data, { encoding: encoding || "utf8", flag: "wx" }); await flushToDisk(tmp, fsp); }
   catch (err) { if (err.code !== "EEXIST") await fsp.unlink(tmp).catch(() => {}); throw err; }
+  const last = async () => { try { await ready?.(); } catch (err) { await fsp.unlink(tmp).catch(() => {}); throw err; } };
+  await last();
   try { await fsp.rename(tmp, filePath); return; } catch (_) { /* target locked (viewer, sync client): copy instead */ }
   if (beside) return tmp;
+  await last();
   try { await fsp.copyFile(tmp, filePath); }
   catch (err) {
     const kept = await fsp.access(tmp).then(() => true, () => false);
@@ -176,7 +181,8 @@ async function setAsideIfCut(filePath, fsp) {
   await fsp.copyFile(filePath, aside).catch(async (err) => { await fsp.unlink(aside).catch(() => {}); throw err; }); // no half copy left
   return true;
 }
-async function backupBeforeOverwrite(filePath, { project = false, whole = false } = {}, fsp = fs.promises) {
+// TASKS.csv #6003 — `still`: asked once the copy is made; when the file changed under it the .bak stays as it was -> undefined
+async function backupBeforeOverwrite(filePath, { project = false, whole = false, still } = {}, fsp = fs.promises) {
   if (!project && !PROJECT_FILE.test(filePath)) return null;
   try { await fsp.stat(filePath); }
   catch (err) { if (err.code === "ENOENT") return null; throw err; }
@@ -184,6 +190,7 @@ async function backupBeforeOverwrite(filePath, { project = false, whole = false 
   if (!whole && await setAsideIfCut(filePath, fsp)) return bak;
   try {
     await fsp.copyFile(filePath, tmp);
+    if (still && !await still()) return undefined;
     await fsp.rename(tmp, bak).catch(() => fsp.copyFile(tmp, bak)); // a sync client can hold the old .bak against a rename
   } finally { await fsp.unlink(tmp).catch(() => {}); } // gone already after a rename
   return bak;
