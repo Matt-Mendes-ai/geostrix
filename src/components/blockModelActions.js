@@ -216,7 +216,7 @@ export function useBlockModelActions() {
   };
   const terrainFromModelTop = async (model) => {
     if (refusesRotated(model) && isRotated(model.cells)) { setVoxelError({ info: false, text: tr("\"{name}\" is rotated: its top gives no terrain.", { name: model.name }) }); return; } // #5992
-    const t = terrainFromBlockModel(model.cells);
+    const t = terrainFromBlockModel(model.cells, { byShare: model.source === "gocad" });
     if (!t) { setVoxelError({ info: false, text: tr("\"{name}\" gives no terrain: fewer than 2 × 2 columns with a value.", { name: model.name }) }); return; }
     const name = tr("Top of {name} (block model)", { name: model.name });
     if (!(await confirmReplaceTerrain(terrain, name))) return; // #2554 — it replaced the loaded terrain, said only after the fact

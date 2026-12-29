@@ -18,7 +18,7 @@ import { writtenModel } from "../lib/viewer/geomath.js";
 import UnmeasuredChoice from "./UnmeasuredChoice.jsx";
 import { usePrompt } from "./usePrompt.jsx";
 import { offersGradeTonnage } from "../lib/gradeTonnage.js";
-import { fileLabel, offersTopTerrain, statedProperty } from "../lib/modelSource.js"; // TASKS.csv #5992
+import { fileLabel, isOldSgrid, offersTopTerrain, statedProperty } from "../lib/modelSource.js"; // TASKS.csv #5992
 import { askConfirm } from "../lib/confirmDialog.js";
 import { ArrowDownToLine, Box, ChevronDown, ChevronRight, Download, Eye, EyeOff, PackageOpen, Palette, Scale, Trash2, ZoomIn } from "./icons.js";
 import { RowPick, Squares } from "./tileParts.jsx";
@@ -108,6 +108,7 @@ export default function BlockModelCard({ open, onOpen, withSet = false /* #3014 
         <span className="sp-row-more" aria-hidden="true" onClick={() => onOpen(!open)}>{open ? <ChevronDown size={14} /> : <ChevronRight size={14} className="sp-flip" />}</span>
       </div>
       <NarrowRangeNote of={model} />
+      {isOldSgrid(model) && <small data-old-sgrid="" style={{ color: "var(--color-warn-text)" }}>{tr("From an older import, too thick on slopes: import the file again.")}</small>}{/* #5995 */}
       {isTurned(model) && <small data-turned="" style={{ color: "var(--color-warn-text)" }}>{turnedText()}</small>}{/* TASKS.csv #5304 */}
       {!open && <SameCells model={model} others={others} onUpdate={onUpdate} />}{/* open: the range says it */}
       {open && <>

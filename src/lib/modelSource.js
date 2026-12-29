@@ -8,10 +8,12 @@ export const isFromFile = (m) => fileLabel(m?.source) != null;
 // or the user's own choice, says it. -> the model's property when it is one, else null
 export const statedProperty = (m) => (m?.source === "gocad" && !m.propertyChosen && !m.unit ? null : m?.property || null);
 
-// "Terrain from the model's top" (#1806): a mesh or a model whose uppermost blocks can be the ground. A GOCAD SGrid comes in up to one cell too high (its import), so not yet.
-// A geoh5 2D grid is a block model of one level at the grid's height: no ground
-const TOP_TERRAIN = new Set(["ubc", "omf", "simpeg", "geoh5"]);
-export const offersTopTerrain = (m) => TOP_TERRAIN.has(m?.source) && (m.source !== "geoh5" || m.cells.some((c) => c.z !== m.cells[0].z));
-// a rotated model of these gives no terrain, said before the work; add "omf" for OMF
-const ROTATED_REFUSED = new Set(["geoh5"]);
+// TASKS.csv #5995 — a GOCAD SGrid imported before its reader was corrected: too thick on a slope, by up to a cell's length above and below. Its file has to be read again
+export const isOldSgrid = (m) => m?.source === "gocad" && m.params?.tool === "GOCAD SGrid import" && m.params.fill !== "cells";
+
+// "Terrain from the model's top" (#1806): a mesh or a model whose uppermost blocks can be the ground. A geoh5 2D grid is a block model of one level at the grid's height: no ground
+const TOP_TERRAIN = new Set(["ubc", "omf", "simpeg", "geoh5", "gocad"]);
+export const offersTopTerrain = (m) => TOP_TERRAIN.has(m?.source) && !isOldSgrid(m) && (m.source !== "geoh5" || m.cells.some((c) => c.z !== m.cells[0].z));
+// a rotated model of these gives no terrain, said before the work (a GOCAD one is put on east-north blocks at its import)
+const ROTATED_REFUSED = new Set(["geoh5", "omf"]);
 export const refusesRotated = (m) => ROTATED_REFUSED.has(m?.source);

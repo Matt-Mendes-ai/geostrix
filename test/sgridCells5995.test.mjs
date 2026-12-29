@@ -108,3 +108,9 @@ test("#5995 the import marks its model, and its message names no reach", () => {
   const a = readFileSync(new URL("../src/components/blockModelActions.js", import.meta.url), "utf8");
   assert.match(a, /sgl\.sgridCells\(L, vals, effectiveMaxCells, \(v\) => wantsLogMean\(v, prop\.name\)\)/); assert.match(a, /tool: "GOCAD SGrid import"[^\n]* fill: "cells"/); assert.doesNotMatch(a, /within \{reach\} m/);
 });
+
+test("#5995 the terrain from the top of an SGrid, whole or merged to the budget: within half a grid block of its top on average, and a merged block's roof is not its top", () => {
+  const slope = tan(17), top = (x) => 500 + slope * x, g = sgrid([NU, NV, NW], layers(top), "CELLS"), v = new Float64Array(g.smp.count).fill(1);
+  const off = (cells, opt) => { const t = terrainFromBlockModel(cells, opt), z = t.elevations, e = []; for (let j = 0; j < t.gridH; j++) for (let i = 0; i < t.gridW; i++) e.push(z[j * t.gridW + i] - top(t.bbox[0] + i * (t.bbox[2] - t.bbox[0]) / (t.gridW - 1))); return e.reduce((a, b) => a + b, 0) / e.length; };
+  const m = sgridCells(g.L, v, 5000).cells; assert.ok(Math.abs(off(g.cells, { byShare: true })) <= DZ / 2); assert.ok(Math.abs(off(m, { byShare: true })) <= DZ / 2, String(off(m, { byShare: true }))); assert.ok(off(m) > DZ, String(off(m)));
+});

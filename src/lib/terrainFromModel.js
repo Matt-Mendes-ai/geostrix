@@ -8,12 +8,13 @@ import { median } from "./arrayStats.js";
 // cells: [{ x, y, z, dx, dy, dz, value }] (centres); -> { bbox, gridW, gridH, elevations (Float32Array, row 0 = north),
 // noDataMask (base64 bitset of the nodes with no column, or null), stats: { columns, nodeM: [dx, dy], relief: [zmin, zmax],
 // empty } } | null (fewer than 2 x 2 columns)
-export function terrainFromBlockModel(cells) {
+// byShare (TASKS.csv #5995): a block merged on a slope is only partly in the model and says how much (coverage): its top is that far up it, not at its roof
+export function terrainFromBlockModel(cells, { byShare = false } = {}) {
   const MM = (v) => Math.round(v * 1000);
   const cols = new Map(); // "x,y" -> { x, y, top, dx, dy }
   for (const c of cells || []) {
     if (!Number.isFinite(c?.value) || !(c.dz > 0)) continue;
-    const k = `${MM(c.x)},${MM(c.y)}`, top = c.z + c.dz / 2, w = cols.get(k);
+    const k = `${MM(c.x)},${MM(c.y)}`, top = byShare && c.coverage < 1 ? c.z + c.dz * (c.coverage - 0.5) : c.z + c.dz / 2, w = cols.get(k);
     if (!w) cols.set(k, { x: c.x, y: c.y, top, dx: c.dx, dy: c.dy });
     else if (top > w.top) w.top = top;
   }

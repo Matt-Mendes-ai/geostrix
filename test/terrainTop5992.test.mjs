@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { isRotated } from "../src/lib/terrainFromModel.js";
-import { offersTopTerrain, refusesRotated } from "../src/lib/modelSource.js";
+import { isOldSgrid, offersTopTerrain, refusesRotated } from "../src/lib/modelSource.js";
 import { geoh5ToProjectObjects } from "../src/lib/geoh5Import.js";
 import { compactVoxelModels, expandVoxelModels } from "../src/lib/projectFields.js";
 import { geoh5FixtureBytes } from "./helpers/geoh5Fixture.mjs";
@@ -13,10 +13,14 @@ const grid = (n, [dx, dy, dz], keep = () => true) => { const c = []; for (let i 
 const turn = (cells, deg) => { const a = deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); return cells.map((q) => ({ ...q, x: 431000 + q.x * c - q.y * s, y: 6212000 + q.x * s + q.y * c })); };
 const model = (source, cells = grid(3, [10, 10, 5])) => ({ source, cells });
 
-test("#5992 offered on a geoh5 model as on OMF, UBC and SimPEG ones; not on GOCAD, a table, or a 2D grid (one level: its height is not the ground)", () => {
-  for (const s of ["ubc", "omf", "simpeg", "geoh5"]) assert.ok(offersTopTerrain(model(s)), s);
-  for (const s of ["gocad", "csv", "res3dinv", "geoml", undefined]) assert.ok(!offersTopTerrain(model(s)), String(s));
+test("#5992 offered on a geoh5 or GOCAD model as on OMF, UBC and SimPEG ones; not on a table, a 2D grid (one level: its height is not the ground) or an SGrid of the old import (#5995)", () => {
+  for (const s of ["ubc", "omf", "simpeg", "geoh5", "gocad"]) assert.ok(offersTopTerrain(model(s)), s);
+  for (const s of ["csv", "res3dinv", "geoml", undefined]) assert.ok(!offersTopTerrain(model(s)), String(s));
   assert.ok(!offersTopTerrain(model("geoh5", grid(4, [10, 10, 5], (i, j, k) => k === 0))));
+  const sg = (params) => ({ ...model("gocad"), params }); // the SGrid reader marks what it fills now; a Voxet never had the fault
+  assert.ok(offersTopTerrain(sg({ tool: "GOCAD SGrid import", fill: "cells" }))); assert.ok(offersTopTerrain(sg({ tool: "GOCAD Voxet import" })));
+  assert.ok(!offersTopTerrain(sg({ tool: "GOCAD SGrid import", reachM: 26.1 }))); assert.ok(isOldSgrid(sg({ tool: "GOCAD SGrid import", reachM: 26.1 }))); assert.ok(!isOldSgrid(sg({ tool: "GOCAD Voxet import" })) && !isOldSgrid(model("omf")));
+  const card = read("components/BlockModelCard.jsx"); assert.match(card, /isOldSgrid\(model\) && <small[^\n]*tr\("From an older import, too thick on slopes: import the file again\."\)/);
 });
 
 test("#5992 rotated: known from the blocks, at any angle and block shape, in map coordinates", () => {
@@ -40,9 +44,9 @@ test("#5992 a geoh5 block model, rotated in the file or not, also after the proj
   }
 });
 
-test("#5992 half a million blocks are looked at in a moment, and refused before any terrain is made; OMF waits for its own word", () => {
+test("#5992 half a million blocks are looked at in a moment, and refused before any terrain is made: geoh5 and OMF", () => {
   const big = turn(grid(290, [25, 25, 5]), 30), t0 = performance.now(); assert.ok(isRotated(big)); assert.ok(performance.now() - t0 < 1500, `${big.length} blocks`);
-  assert.ok(refusesRotated({ source: "geoh5" })); assert.ok(!refusesRotated({ source: "omf" }));
+  for (const source of ["geoh5", "omf"]) assert.ok(refusesRotated({ source }), source); for (const source of ["ubc", "simpeg", "gocad"]) assert.ok(!refusesRotated({ source }), source);
   const a = read("components/blockModelActions.js"), at = a.indexOf("const terrainFromModelTop"), body = a.slice(at, at + 900);
   assert.ok(body.indexOf("refusesRotated(model) && isRotated(model.cells)") > 0 && body.indexOf("isRotated(") < body.indexOf("terrainFromBlockModel("));
   assert.match(read("components/BlockModelCard.jsx"), /onTerrain && offersTopTerrain\(model\) &&/);

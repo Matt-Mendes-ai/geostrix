@@ -18851,5 +18851,6 @@
   "Choose the project's coordinate system first: this export places your data on Earth, and a placeholder would put it in the wrong place.": "Escolha primeiro o sistema de coordenadas do projeto: esta exportação posiciona seus dados na Terra, e um marcador provisório os colocaria no lugar errado.",
   "A cut-off over 100 %: no block can pay at these inputs. Check the price unit and the grade's basis (element or oxide).": "Um teor de corte acima de 100 %: nenhum bloco pode pagar com estes dados. Verifique a unidade do preço e a base do teor (elemento ou óxido).",
   "This needs the project in {crs}, not on a mine grid.": "Isto precisa do projeto em {crs}, não em uma grade de mina.",
-  "\"{name}\" is rotated: its top gives no terrain.": "\"{name}\" está rotacionado: seu topo não dá terreno."
+  "\"{name}\" is rotated: its top gives no terrain.": "\"{name}\" está rotacionado: seu topo não dá terreno.",
+  "From an older import, too thick on slopes: import the file again.": "De uma importação anterior, espesso demais em encostas: importe o arquivo novamente."
 }
