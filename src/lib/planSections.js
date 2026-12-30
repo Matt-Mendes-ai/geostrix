@@ -1,7 +1,8 @@
-// TASKS.csv #5705 — the project's section lines on a framed drill plan, each with its letters (A at the section's first end, A′ at its other).
+// TASKS.csv #5705 — the project's section lines on a framed drill plan, each with its letters (A at the end a new section sheet has on its left, A′ at its other; on a sheet made before leftFirst, A where the line starts).
 // Pure. A line is { letter, pts: [[x, y], ...] } in the map's px; the letters stand at the first and last points that show in the frame.
 import { visibleEnds } from "./sectionPath.js";
 import { pxPerMetre, segmentOnBox } from "./drillPlan.js";
+import { sheetFlip } from "./sectionSheetData.js";
 
 export const SECTION_INK = "#8a5a2b";
 const MOST = 8; // a fence series can have thousands of lines
@@ -34,14 +35,16 @@ function lettersFor(lines) {
   const free = () => { while (used.has(letterAt(next))) next++; used.add(letterAt(next)); return letterAt(next); };
   return lines.map((s) => [s, own.get(s) || free()]);
 }
+// a new section sheet turns the line round, so its left end is where the line stops
+const turns = ({ at }) => { const [a, b] = [at[0], at[at.length - 1]]; return sheetFlip({ ax: a[0], ay: a[1], bx: b[0], by: b[1] }); };
 // what stands at the left and right end of a section's drawing: section: { ax, ay, bx, by }, left to right; id: the project's section it was cut on
 // -> ["A", "A′"] or ["A′", "A"], null for a line the project does not have
-export function sectionEndNames(source, section, id = null) {
+export function sectionEndNames(source, section, id = null, leftFirst = false) {
   const off = (s) => { const [a, b] = [s.at[0], s.at[s.at.length - 1]], d = (p, x, y) => Math.hypot(p[0] - x, p[1] - y), { ax, ay, bx, by } = section; return [d(a, ax, ay) + d(b, bx, by), d(b, ax, ay) + d(a, bx, by)]; };
   const line = (source || []).find((s) => id != null && s.id === id) || (source || []).find((s) => s.at.length === 2 && off(s).some((d) => d < 1));
   if (!line) return null;
   const [same, turned] = off(line), names = [line.letter, `${line.letter}′`];
-  return turned < same ? names.reverse() : names;
+  return (turned < same) !== (!!leftFirst && turns(line)) ? names.reverse() : names;
 }
 
 const letterAt = (i) => (i < 26 ? String.fromCharCode(65 + i) : letterAt(Math.floor(i / 26) - 1) + letterAt(i % 26));
@@ -79,10 +82,10 @@ export function planSectionLines(source, el, blocked = [], traces = []) {
   }
   const drawn = inView.filter((s) => !s.fence), fence = inView.filter((s) => s.fence), room = Math.max(0, MOST - drawn.length);
   const chosen = [...drawn.slice(0, MOST), ...spreadOf(fence, room)];
-  return (el.letters === "project" ? chosen.map((s) => [s, s.letter]) : lettersFor(chosen)).map(([s, letter]) => ({ letter, pts: s.pts, letters: sectionLetters(s.pts, letter, frame, blocked, traces) }));
+  return (el.letters === "project" ? chosen.map((s) => [s, s.letter]) : lettersFor(chosen)).map(([s, letter]) => ({ letter, pts: s.pts, letters: sectionLetters(el.leftFirst && turns(s) ? [...s.pts].reverse() : s.pts, letter, frame, blocked, traces), back: !!el.leftFirst && turns(s) }));
 }
 
 // the same lines in an inset's px (toLocal), with their letters where they show in it
 export function insetSectionLines(lines, toLocal, frame, blocked, traces = []) {
-  return (lines || []).map((s) => { const pts = s.pts.map(toLocal); return { letter: s.letter, pts, letters: sectionLetters(pts, s.letter, frame, blocked, traces) || [] }; });
+  return (lines || []).map((s) => { const pts = s.pts.map(toLocal); return { letter: s.letter, pts, letters: sectionLetters(s.back ? [...pts].reverse() : pts, s.letter, frame, blocked, traces) || [] }; });
 }
