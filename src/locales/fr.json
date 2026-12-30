@@ -9789,6 +9789,7 @@
   "Terrain: none yet. Fetch one, import a DEM, or make one from the samples and collars, so the inversion knows which cells are underground.": "Terrain : aucun pour l'instant. Récupérez-en un, importez un MNT ou créez-en un à partir des échantillons et collets, pour que l'inversion sache quelles cellules sont sous terre.",
   "Go to Maps › Terrain": "Aller à Cartes › Terrain",
   "Saved the template \"{name}\", without this project's results ({n} left out).": "Modèle « {name} » enregistré sans les résultats de ce projet ({n} laissé(s) de côté).",
+  "See individual frames": "Voir chaque cadre",
   "Left out {n} result(s) of the project it was saved in.": "{n} résultat(s) du projet d’origine laissé(s) de côté.",
   "Saved the template \"{name}\" in this project.": "Modèle « {name} » enregistré dans ce projet.",
   "Replaced the template \"{name}\" on this computer: every project now offers this version.": "Modèle « {name} » remplacé sur cet ordinateur : tous les projets proposent maintenant cette version.",

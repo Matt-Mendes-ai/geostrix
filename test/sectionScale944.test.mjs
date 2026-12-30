@@ -18,10 +18,10 @@ test("#944 the scale of a section snapshot follows its width on the page; 1 : N 
   assert.equal(sectionScaleDenom({ type: "image", w: 100 }), null); // a photo or logo: no scale
 });
 
-test("#944 {scale} on a page with only a section reads the section; a viewport still wins", () => {
+test("#944 {scale} on a page with only a section reads the section; beside a viewport at another scale neither is named (#6092)", () => {
   const w = sectionWidthForScale(sec, 1000);
   assert.equal(pageScaleText([{ type: "text" }, { ...sec, w }]), "1 : 1,000 along the section");
   const vp = { type: "viewport", trueScale: true, capturedFixedScale: 5000 };
-  assert.equal(pageScaleText([{ ...sec, w }, vp]), "1 : 5,000");
+  assert.equal(pageScaleText([{ ...sec, w }, vp]), "See individual frames");
   assert.equal(pageScaleText([{ type: "text" }]), "");
 });

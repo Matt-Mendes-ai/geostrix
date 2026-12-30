@@ -9789,6 +9789,7 @@
   "Terrain: none yet. Fetch one, import a DEM, or make one from the samples and collars, so the inversion knows which cells are underground.": "التضاريس: لا توجد بعد. اجلب واحدة، أو استورد نموذج ارتفاع رقمي، أو أنشئ واحدة من العينات والفوهات، ليعرف القلب أي الخلايا تحت الأرض.",
   "Go to Maps › Terrain": "انتقل إلى الخرائط › التضاريس",
   "Saved the template \"{name}\", without this project's results ({n} left out).": "حُفظ القالب \"{name}\" بدون نتائج هذا المشروع (استُبعد {n}).",
+  "See individual frames": "انظر كل إطار",
   "Left out {n} result(s) of the project it was saved in.": "استُبعدت {n} نتيجة من المشروع الذي حُفظ فيه القالب.",
   "Saved the template \"{name}\" in this project.": "حُفظ القالب \"{name}\" في هذا المشروع.",
   "Replaced the template \"{name}\" on this computer: every project now offers this version.": "استُبدل القالب \"{name}\" على هذا الحاسوب: تعرض كل المشاريع الآن هذه النسخة.",

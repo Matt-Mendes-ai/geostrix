@@ -50,7 +50,7 @@ import DrillPlanColourControls from "../components/DrillPlanColourControls.jsx";
 import DrillPlanElement, { drillPlanDrawing, planDrawingOf /* #5779: kept while the plan is unchanged */, planNotesFor, planResultsChoice, planSheetItems /* #5705 */ } from "../components/DrillPlanElement.jsx"; // TASKS.csv #1639
 import { withLiveScaleBars, relinkCopies, tieStarterFurniture, dropIdleStarterMapFurniture /* #3863 */, northRotationOf, insertScaleBar, scaleBarTargets, bindScaleBar } from "../lib/layoutLinks.js"; // TASKS.csv #909 / #920 / #924 / #1632
 import { legibleGridStep, keepLabelsApart, printedScale, scaleFromPrinted } from "../lib/layoutGeometry.js"; // TASKS.csv #1488
-import { frameResized, coverScale, resizeRecaptureOpts /* #3965 */, worldToVp, capturedSize, metresPerPagePx, groundFrameSize, obliqueCapture, viewportScaleText, pageScaleText, utmGridReady, niceGridStep, clipLineToFrame /* #4763 */, gridLabel, gridValues /* #4764 */, overviewPolygon, holesInFrame, snapToGuides, sectionScaleDenom, sectionWidthForScale, sectionScaleText, sectionTextPt, sectionTextRequest, sectionTextFactor, isDepthImage, depthScaleDenom, depthHeightForScale } from "../lib/layoutGeometry.js"; // TASKS.csv #961 / #946; sectionTextPt: #1485; section scale: #944
+import { frameResized, coverScale, resizeRecaptureOpts /* #3965 */, worldToVp, capturedSize, metresPerPagePx, groundFrameSize, obliqueCapture, viewportScaleText, pageScaleText, sheetScaleText, utmGridReady, niceGridStep, clipLineToFrame /* #4763 */, gridLabel, gridValues /* #4764 */, overviewPolygon, holesInFrame, snapToGuides, sectionScaleDenom, sectionWidthForScale, sectionScaleText, sectionTextPt, sectionTextRequest, sectionTextFactor, isDepthImage, depthScaleDenom, depthHeightForScale } from "../lib/layoutGeometry.js"; // TASKS.csv #961 / #946; sectionTextPt: #1485; section scale: #944
 import SidebarResizeHandle from "../components/SidebarResizeHandle.jsx";
 import { useSidebarWidth } from "../lib/useSidebarWidth.js";
 import { activateOnKey } from "../lib/a11y.js"; // TASKS.csv #238 — Enter/Space on clickable non-button elements
@@ -1614,7 +1614,7 @@ export default function LayoutModule() {
             Only images that actually have legend data are listed; a plain photo / logo dropped onto the page has nothing to sync from. */}
         {elements.filter((el) => el.type === "image" && el.legendItems && el.legendItems.length).map((el) => <option key={el.id} value={el.id}>{tr("From {name}", { name: el.label || tr("Cross-section") })}</option>)}
       </select>);
-    if (sel.type === "title" || sel.type === "text") { const says = fillText(sel.text || "", textCtx).replace(/\s+/g, " ").trim(); return says && says !== String(sel.text).replace(/\s+/g, " ").trim() ? tr("Prints “{text}”", { text: says }) : null; }
+    if (sel.type === "title" || sel.type === "text") { const says = fillElText({ ...sel, text: sel.text || "" }, textCtx).replace(/\s+/g, " ").trim(); return says && says !== String(sel.text).replace(/\s+/g, " ").trim() ? tr("Prints “{text}”", { text: says }) : null; }
     if (sel.type === "drillplan") { const n = planDrawingOf(sel, tableCollars || [], assays, assayElements, plannedHoles, survey, project?.desurveyMethod, project?.displayUnits, sectionSource).holes.length, all = (tableCollars || []).length; return n < all ? tr("{n} of {total} holes", { n: n.toLocaleString(), total: all.toLocaleString() }) : tr(isMany(n) ? "{n} holes" : "{n} hole", { n: n.toLocaleString() }); }
     if (sel.type === "viewport") return viewNameOf(sel.id);
     if (sel.type === "scale" || sel.type === "north") return viewNameOf(sel.boundTo);
@@ -2833,6 +2833,7 @@ function textContextFor(els, project, page, index, count, collars = null, credit
   return { gridCaption, project: projectTitleOf(project), date: `${today.getFullYear()}-${p2(today.getMonth() + 1)}-${p2(today.getDate())}`, sheetdate: sheetDate(today), /* #5705 */ page: String(index + 1), pages: String(count), pagename: page?.name || "", scale: pageScaleText(els), crs: crsText(project?.epsg, project?.crsSet, project?.crsSet === false ? project?.localGrid?.name || collarGridName(collars) : null /* #2306 */), credits, north: northName(project) ? tr(northName(project)) : "", convergence: formatConvergence(pageConvergence(els, project, collars)) /* #2712 */, sectionfacts: sectionFactsText(els) /* #5705 */, sectionlook: sectionFactsText(els).split("\n")[0], sectionnotes: sectionFactsText(els).split("\n").slice(1).join("\n"), collars, els, pageH: pagePx(pageFormatOf(page)).h, pageW: pagePx(pageFormatOf(page)).w /* #2134 */ }; // collars: the #911 table; els: the #912 overview; pageH: #1480
 }
 const fillText = (text, ctx) => fillPlaceholders(text, ctx, PLACEHOLDER); // #2139 — an empty fill takes its separator with it
+const fillElText = (el, ctx) => fillText(el.text, ctx && /^sheetname_/.test(el.id) && String(el.text).includes("{scale}") ? Object.create(ctx, { scale: { value: sheetScaleText(el, ctx.els) } }) : ctx); // #6092
 
 function LayoutElement({ el, selected, multiSelected, onDown, print = false, onResizeStart, ctx = null, onSelect = null, onTextEdit = null, onLegendCols = null /* #3959 */, onLegendMove = null /* #3959 part C */, onFigureLabels = null /* #5705 */ }) {
   // TASKS.csv #2944 (split from #2144) — a double-click on a title or text box edits its text in place (the raw text, placeholders and all);
@@ -2878,7 +2879,7 @@ function LayoutElement({ el, selected, multiSelected, onDown, print = false, onR
     );
   }
   if (el.type === "text") {
-    const b = frameBorder(el), words = fillText(el.text, ctx);
+    const b = frameBorder(el), words = fillElText(el, ctx);
     return (
       <div style={{ ...wrap, width: el.w, border: b, padding: b !== "none" ? 8 : 0, boxSizing: "border-box" }} onMouseDown={onDown} onDoubleClick={startEdit} data-el-id={el.id} {...kb}>
         {editing ? inPlace({ fontSize: el.fontSize ?? printPx(printPt.body), fontWeight: el.bold ? 700 : 400, fontStyle: el.italic ? "italic" : "normal", textAlign: el.align || "left", color: el.color || INK }, true) /* #2944 */

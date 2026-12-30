@@ -84,27 +84,29 @@ export function sectionScaleText(el) {
   return ve !== 1 ? tr("1 : {n} along the section, {ve}x vertical exaggeration", { n, ve }) : tr("1 : {n} along the section", { n });
 }
 
-// the {scale} placeholder: the page's first fixed-scale viewport, else its first captured one; an oblique capture says
-// which plane the ratio holds in (#946); a page with no viewport takes its first cross-section snapshot (#944)
+// the scale one frame is drawn at: { n, ve, text, rank (which frame's words are printed when they agree) } | null
+function frameScale(e) {
+  if (e?.type === "drillplan") return Number(e.scale) > 0 ? { n: Number(e.scale), ve: 1, rank: 2, text: `1 : ${ratio(Number(e.scale))}` } : null; // #2474
+  if (isSectionImage(e)) { const n = sectionScaleDenom(e); return n ? { n, ve: e.planMap ? 1 : e.verticalExaggeration || 1, rank: 1, text: sectionScaleText(e) } : null; } // #944
+  if (e?.type !== "viewport") return null;
+  const fixed = e.trueScale && e.capturedFixedScale > 0, m = fixed ? null : metresPerPagePx(e), n = fixed ? e.capturedFixedScale : m ? m / M_PER_PAGE_PX : 0;
+  if (!(n > 0)) return null;
+  const text = `${e.trueScale ? "" : "≈ "}1 : ${ratio(n)}`, oblique = obliqueCapture(e), out = oblique ? tr("{scale} in the view plane (oblique view)", { scale: text }) : text;
+  return { n, ve: e.ve > 1 ? e.ve : 1, rank: fixed ? 0 : 3, oblique, text: e.ve > 1 ? tr("{scale}, vertical exaggeration {ve}×", { scale: out, ve: e.ve }) : out }; // #2628 — the snapshot is stretched vertically
+}
+// the {scale} placeholder. TASKS.csv #6092 (Codex's deliverables review of v0.2.49) — the page's frames say one scale when they share it (and its vertical exaggeration); else no frame's scale is printed as the
+// page's: a 1:5,000 plan beside a 1:25,000 map printed whichever came first. 0.5 %: a width rounded to page pixels is no other scale. An oblique view's ratio holds in its view plane only, so it is said
+// where nothing else on the page has a scale (#2606, #2139, #946)
 export function pageScaleText(els) {
-  const list = els || [];
-  // #2606 — a true map scale before an oblique estimate: a drill plan, or a plan viewport, names the page's scale; an oblique view's
-  // '~1 : 72,096 in the view plane' only when nothing else on the page has a scale
-  const plan0 = list.find((e) => e.type === "drillplan" && Number(e.scale) > 0);
-  // TASKS.csv #2139 (review #2013) — a top-down fixed-scale map before an oblique fixed-scale view: the 1:500,000 oblique frame named the
-  // page's scale over the 1:50,000 plan beside it
-  const fixedTop = list.find((e) => e.type === "viewport" && e.trueScale && e.capturedFixedScale > 0 && !obliqueCapture(e));
-  const v = fixedTop || (plan0 ? null : list.find((e) => e.type === "viewport" && e.trueScale && e.capturedFixedScale > 0)) || (plan0 ? null : list.find((e) => e.type === "viewport" && metresPerPagePx(e) && !obliqueCapture(e))) || (plan0 ? null : list.find((e) => e.type === "viewport" && metresPerPagePx(e)));
-  if (!v) {
-    const sec = list.find(isSectionImage);
-    if (sec) return sectionScaleText(sec);
-    // TASKS.csv #2474 (review #2325, WA uranium) — a drill-plan page: its plan's own scale (the title block's Scale row and {scale} were blank)
-    const plan = list.find((e) => e.type === "drillplan" && Number(e.scale) > 0);
-    return plan ? `1 : ${ratio(Number(plan.scale))}` : "";
-  }
-  const text = v.trueScale && v.capturedFixedScale > 0 ? `1 : ${ratio(v.capturedFixedScale)}` : `${v.trueScale ? "" : "≈ "}1 : ${ratio(metresPerPagePx(v) / M_PER_PAGE_PX)}`;
-  const out = obliqueCapture(v) ? tr("{scale} in the view plane (oblique view)", { scale: text }) : text;
-  return v.ve > 1 ? tr("{scale}, vertical exaggeration {ve}×", { scale: out, ve: v.ve }) : out; // #2628 — the snapshot is stretched vertically
+  const all = (els || []).map(frameScale).filter(Boolean), maps = all.filter((f) => !f.oblique), list = (maps.length ? maps : all).sort((a, b) => a.rank - b.rank || a.n - b.n);
+  if (!list.length) return "";
+  const ns = list.map((f) => f.n);
+  return Math.max(...ns) <= Math.min(...ns) * 1.005 && list.every((f) => f.ve === list[0].ve) ? list[0].text : tr("See individual frames");
+}
+// a plan sheet's name ("Drill plan {scale}") is that plan's, whatever else is put on the page
+export function sheetScaleText(el, els) {
+  const stamp = /^sheetname_(.+)$/.exec(String(el?.id))?.[1], own = stamp && (els || []).find((e) => e.id === `drillplan_${stamp}`);
+  return own ? pageScaleText([own]) : pageScaleText(els);
 }
 
 // TASKS.csv #399 — a top-down, true-scale (orthographic) capture: every pixel is the same size on the ground

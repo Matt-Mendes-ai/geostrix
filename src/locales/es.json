@@ -9789,6 +9789,7 @@
   "Terrain: none yet. Fetch one, import a DEM, or make one from the samples and collars, so the inversion knows which cells are underground.": "Terreno: ninguno aún. Obtén uno, importa un MDE o crea uno a partir de las muestras y collares, para que la inversión sepa qué celdas están bajo tierra.",
   "Go to Maps › Terrain": "Ir a Mapas › Terreno",
   "Saved the template \"{name}\", without this project's results ({n} left out).": "Se guardó la plantilla \"{name}\", sin los resultados de este proyecto ({n} omitido(s)).",
+  "See individual frames": "Ver cada marco",
   "Left out {n} result(s) of the project it was saved in.": "Se omitieron {n} resultado(s) del proyecto en el que se guardó.",
   "Saved the template \"{name}\" in this project.": "Se guardó la plantilla \"{name}\" en este proyecto.",
   "Replaced the template \"{name}\" on this computer: every project now offers this version.": "Se reemplazó la plantilla \"{name}\" en esta computadora: todos los proyectos ofrecen ahora esta versión.",
