@@ -23,6 +23,13 @@ test("a new project: no EPSG, and the file says that none is set", () => {
   assert.match(csv, /CHECK01,100,200,30/, "the coordinates are the project's own numbers");
 });
 
+test("the placeholder can be another number: the flag decides, not the number", () => {
+  const s = said({ name: "P", epsg: 32609, crsSet: false });
+  assert.equal(s.EPSG, "");
+  assert.equal(s["Coordinate system"], "not set");
+  assert.equal(said({ name: "P", epsg: 32609, crsSet: true }).EPSG, 32609);
+});
+
 test("a local grid: its name, and no EPSG", () => {
   const s = said({ ...field.empty(), localGrid: { name: "Lode grid" } });
   assert.equal(s.EPSG, "");
