@@ -8,6 +8,7 @@ import { planSheet, sectionSheet, logSheet, interceptsSheet, sectionFactsText, r
 import { sectionSheetData } from "../src/lib/sectionSheetData.js";
 import { traceCaption } from "../src/lib/drillPlan.js";
 import { sheetText, sheetEnglish, sheetDate, METALS, LOG_WORDS } from "../src/lib/sheetText.js";
+import { ltrNumbers } from "../src/lib/ltrNumbers.js";
 import { PAD_TOP, PAD_BOTTOM } from "../src/lib/stripLogPages.js";
 
 const DICTS = Object.fromEntries(["es", "pt", "fr", "ar"].map((l) => [l, JSON.parse(fs.readFileSync(new URL(`../src/locales/${l}.json`, import.meta.url), "utf8"))]));
@@ -85,6 +86,14 @@ test("#6046 (4) a sheet made before keeps its English, also when it is drawn aga
 test("#6046 (4) the user's own section name stays", () => {
   useDictionary("fr", DICTS.fr);
   assert.ok(texts(section({ label: "Main zone, east · Looking N" })).includes("Main zone, east"));
+});
+
+test("#6046 (4) in Arabic the degree sign stays behind its number, and the facts part with the Arabic comma", () => {
+  useDictionary("ar", DICTS.ar);
+  const facts = texts(log()).find((t) => t.includes("240.0"));
+  assert.match(facts, /270\.0°، .*-60\.0°، /u); assert.doesNotMatch(facts.split("\n")[1], /,/);
+  assert.equal(ltrNumbers("السمت 270.3°، الميل -60.3°"), "السمت \u2066270.3°\u2069، الميل \u2066-60.3°\u2069");
+  assert.equal(ltrNumbers("10.4°S"), "\u206610.4°S\u2069"); assert.equal(ltrNumbers("سمت 90°–120°"), "سمت \u206690°–120°\u2069");
 });
 
 test("#6046 (4) every phrase of the boxes is in the four dictionaries, with its {parts}", () => {

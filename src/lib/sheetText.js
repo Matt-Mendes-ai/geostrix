@@ -13,6 +13,8 @@ export const METALS = { Au: "gold", Ag: "silver", Cu: "copper", Pb: "lead", Zn: 
 export const LOG_WORDS = ["Litho", "Alt.", "Vein", "Breccia", "Formation", "Mineralization", "Structural zones", "Weathering", "Spectra", "Structure picks",
   "Each a tick at its alpha to the core axis (horizontal = 90°), a short mark at the edge without one", "Likely mineral of each reading"];
 
+export const sheetComma = () => (currentLanguage() === "ar" ? "، " : ", "); // between two facts on one line
+
 // the date on a sheet: "24 Dec 2026", "24 dic 2026"
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 export function sheetDate(d) {

@@ -11,7 +11,7 @@ import { dipPrinted, azPrinted } from "./dipText.js";
 import { stripLogGeometry, splitStripLog, wholeStripLog, pageWidthDenom, sliceLabelPt } from "./stripLogPages.js";
 import { M_PER_PAGE_PX } from "./captureScale.js";
 import { t as tr } from "./i18n.js";
-import { sheetText, METALS } from "./sheetText.js"; // #6046
+import { sheetText, sheetComma, METALS } from "./sheetText.js"; // #6046
 
 const PAD = 14, IN = 6, LINE = 15, NOTE_GAP = 6; // page px: the box's padding, the picture inside its frame, a text line, the gap over the table's note
 const NAVY = "#163747", TEAL = "#006965", GREY = "#637784";
@@ -134,7 +134,7 @@ export function framedLog({ format, credit = "", source, stamp = 0, logo = null,
   }
   const n = slices.length, dir = attitude((holes || []).find((c) => String(c.hole_id) === String(info.holeId))), f = info.facts || {};
   const factsOf = (s, i) => [f.at ? `${sheetText("Collar")} ${f.at}` : sheetText("Collar position not loaded"),
-    [dir && sheetText("Azimuth {az}, dip {dip}", dir), f.eoh != null && sheetText("EOH {d} m", { d: m1(f.eoh) })].filter(Boolean).join(", "),
+    [dir && sheetText("Azimuth {az}, dip {dip}", dir), f.eoh != null && sheetText("EOH {d} m", { d: m1(f.eoh) })].filter(Boolean).join(sheetComma()),
     sheetText("Depth {a}–{b} m along the hole", { a: depthText(s.from), b: m1(s.to) }), `${sheetText("Page {n} of {m}", { n: i + 1, m: n })} · GeoStrix`].filter(Boolean).join("\n");
   const pics = n > 1 && crop ? crop(whole.src, slices.map((s) => s.parts)) : null, per = whole.naturalH / whole.depthHeightAtCaptureM; // px per metre
   const { h, w, aspect, depthHeightAtCaptureM, src } = whole;
