@@ -101,7 +101,7 @@ export function pageScaleText(els) {
   const all = (els || []).map(frameScale).filter(Boolean), maps = all.filter((f) => !f.oblique), list = (maps.length ? maps : all).sort((a, b) => a.rank - b.rank || a.n - b.n);
   if (!list.length) return "";
   const ns = list.map((f) => f.n);
-  return Math.max(...ns) <= Math.min(...ns) * 1.005 && list.every((f) => f.ve === list[0].ve) ? list[0].text : tr("See individual frames");
+  return ns.every((n) => ns.every((m) => n <= m * 1.005)) && list.every((f) => f.ve === list[0].ve) ? list[0].text : tr("See individual frames");
 }
 // a plan sheet's name ("Drill plan {scale}") is that plan's, whatever else is put on the page
 export function sheetScaleText(el, els) {
