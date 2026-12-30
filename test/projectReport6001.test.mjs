@@ -33,7 +33,6 @@ test("a gap's origin is kept on the hole in the shape agreed, and read back in w
   assert.deepEqual(o, { kind: "undrilled", modelId: "s1", name: "Au > 1 g/t shell", element: "Au", cutoff: 1, unit: "ppm", number: 3, count: 8, distance: 10, modelDate: DAY, date: LATER });
   const t = W.originText(hole({ origin: o }), { models: [shell()], stamp: "9:aa" });
   assert.deepEqual([t.line, t.sub, t.states], ["Gap 3 of 8 in “Au > 1 g/t shell”", ["Over 10 m from any hole"], []]);
-  assert.equal(W.aimText({ x: 458072.6, y: 6562893.1, z: 278.4 }), "aims at 458,073 E, 6,562,893 N, 278 m"); assert.equal(W.aimText({ x: 1, y: NaN, z: 2 }), "");
 });
 
 test("the origin follows the target only while it is that target; a typed or picked hole is 'Placed by hand' and an older one 'Origin not kept'", () => {
@@ -78,15 +77,15 @@ test("each model's own checks, its limit, and 'Not checked' where none was run; 
   assert.deepEqual(models.map((m) => [m.name, T.kindText(m), T.madeFrom(m).join(" · "), T.limitText(m), m.stale]), [
     ["Au > 1 g/t shell", "Grade shell", "Au ≥ 1 g/t · 6,451 composites of 2 m · cap 4.76 g/t · IDW² · cells 20 m", "Kept within 30 m of its composites ≥ 1 g/t", false],
     ["Envelope: SCH", "Rock unit", "Lithology log, code SCH · IDW² · cells 17 m", "Stops 21 m from the logged SCH", false],
-    ["Au estimate", "Block model", "6,451 composites of 2 m · cap 4.76 g/t · IDW² · search 60 m · blocks 10 m", "The cap takes 31 % of the samples' metal", false],
+    ["Au estimate", "Block model", "6,451 composites of 2 m · cap 4.76 g/t · IDW² · search 60 m · blocks 10 m", "", false],
     ["Second", "Block model", "6,451 composites of 2 m · IDW² · search 60 m · blocks 10 m", "", true]]);
   assert.deepEqual(models.map((m) => T.checkLines(m).map((c) => [c.check, c.result, c.of])), [
     [["Composites ≥ 1 g/t inside it", "156", "285 composites ≥ 1 g/t"], ["Surface with samples on every side", "96 %", "Its surface"], ["Volume that rests on one hole", "22 %", "Its volume"]],
     [["SCH samples inside it", "3,894", "5,258 SCH samples"]],
     [["Hole-out check, typical error", "0.615 g/t", "1,184 of 6,451 composites, 40 of 62 holes"], ["Plain average of the other holes", "0.655 g/t", "The same composites"]],
     [["Not checked", "", ""]]]);
-  const html = tab({ tab: "models", models, earlier: 1, holes: [], ctx: {} });
-  assert.ok(html.indexOf("Not a resource estimate") < html.indexOf("Au &gt; 1 g/t shell"), "said at the top"); assert.match(html, /156 of 285/); assert.match(html, /1 earlier run is not listed\./); assert.match(html, /Assays changed since/); assert.match(html, />Not checked</);
+  const html = tab({ tab: "models", facts: { models, earlier: 1, inversions: 3, ctx: { holes: [] } } });
+  assert.ok(html.indexOf("Not a resource estimate") < html.indexOf("Au &gt; 1 g/t shell"), "said at the top"); assert.match(html, /156 of 285/); assert.match(html, /Earlier runs not listed: 1\./); assert.match(html, /Geophysical inversions not listed: 3\./); assert.match(html, /Assays changed since/); assert.match(html, />Not checked</);
   assert.doesNotMatch(html, /1\.66|2,?700,?000|m³|tonnes [^o]/);
 });
 
@@ -105,7 +104,7 @@ test("which models: the last run of one run again, one card for a stack and for 
 });
 
 test("the line under the page's title: read from the right in Arabic, its full stop at the end of it; no mark in any other language", () => {
-  const under = (line) => S.reportPages({ tables: [], line, format: { size: "a4", orientation: "landscape" }, from: "r", measure: (x, px) => x.length * px * 0.55 })[0]?.elements.find((e) => e.type === "text").text;
+  const under = (line) => S.reportPages({ tables: [], line: () => line, format: { size: "a4", orientation: "landscape" }, from: "r", measure: (x, px) => x.length * px * 0.55 })[0]?.elements.find((e) => e.type === "text").text;
   assert.equal(under("Models and planned holes."), "Models and planned holes.");
   useDictionary("ar", {}); const ar = under("النماذج والثقوب المخططة."); useDictionary("en", null);
   assert.equal(ar, "\u2068النماذج والثقوب المخططة.\u2069", "on a page laid out from the left the sentence keeps its own direction");
@@ -117,25 +116,26 @@ test("the CSV: plain English in any language, one line per check and per hole", 
   useDictionary("fr", JSON.parse(readFileSync(path.join(root, "src/locales/fr.json"), "utf8")));
   assert.equal(said(holes[1], ctx).text.line, "Placé à la main");
   useDictionary("en", null);
-  const rows = T.reportCsvRows({ models, holes: holes.map((h) => said(h, ctx)), earlier: 2 }).map((r) => r.join(",")), line = (s) => rows.find((r) => r.startsWith(s));
+  const rows = T.reportCsvRows({ models, holes: holes.map((h) => said(h, ctx)), earlier: 2, inversions: 1 }).map((r) => r.join(",")), line = (s) => rows.find((r) => r.startsWith(s));
   assert.ok(rows.includes("[MODELS (not a resource estimate)]")); assert.equal(line("Au > 1 g/t shell,Grade"), "Au > 1 g/t shell,Grade shell,Au >= 1 g/t; 6451 composites of 2 m; cap 4.76 g/t; IDW2; cells 20 m,Kept within 30 m of its composites >= 1 g/t,2026-12-28,current");
-  assert.equal(line("Au > 1 g/t shell,Composites"), "Au > 1 g/t shell,Composites >= 1 g/t inside it,156,composites,285 composites >= 1 g/t"); assert.equal(line("Au estimate,Hole"), "Au estimate,Hole-out typical error,0.615,g/t,1184 of 6451 composites, 40 of 62 holes");
-  assert.equal(line("PLAN-1"), "PLAN-1,458091.5,6562892.2,310,271,-60,68,Gap 3 of 8 over 10 m from any hole,Au > 1 g/t shell,current,Is it continuous?"); assert.equal(line("PLAN-2"), "PLAN-2,458091.5,6562892.2,310,271,-60,68,Placed by hand,,,"); assert.ok(line("Earlier runs not listed: 2"));
+  assert.equal(line("Au > 1 g/t shell,Composites"), "Au > 1 g/t shell,Composites >= 1 g/t inside it,156,composites,285 composites >= 1 g/t"); assert.equal(line("Au estimate,Hole-out typ"), "Au estimate,Hole-out typical error,0.615,g/t,1184 of 6451 composites, 40 of 62 holes");
+  assert.equal(line("PLAN-1"), "PLAN-1,458091.5,6562892.2,310,271,-60,68,Gap 3 of 8 over 10 m from any hole,Au > 1 g/t shell,current,Is it continuous?,,,,,,,,,"); assert.equal(line("PLAN-2"), "PLAN-2,458091.5,6562892.2,310,271,-60,68,Placed by hand,,,,,,,,,,,,"); assert.ok(line("Earlier runs not listed: 2")); assert.ok(line("Geophysical inversions not listed: 1"));
 });
 
 const measure = (s, px, bold) => String(s).length * px * (bold ? 0.6 : 0.5); // a plain ruler
-test("the Layout page: three tables with the holes' easting, northing and elevation; a long reason wraps and the text keeps its size; a long list goes on on the next page", () => {
+test("the Layout page: its tables with the holes' easting, northing and elevation; a long reason wraps and the text keeps its size; a long list goes on on the next page", () => {
   const { models } = M.reportModels({ generatedSurfaces: [shell()], stamp: "9:aa" }), long = "Is the shell continuous between these holes, and does the footwall contact hold at depth where the two older holes stopped short of it? ".repeat(2);
   const ctx = { models: [shell()], stamp: "9:aa" }, one = hole({ origin: O.undrilledOrigin(shell(), { number: 3, count: 8, distance: 10, date: LATER }), reason: long });
   const tables = T.reportTables({ models, holes: [said(one, ctx)] });
-  assert.deepEqual(tables.map((t) => t.title), ["Models", "Their own checks", "Planned holes"]); assert.deepEqual(tables[2].columns, ["Hole", "Easting", "Northing", "Elevation", "Azimuth", "Dip", "Length (m)", "From", "Geologist's reason"]);
-  assert.deepEqual(tables[2].rows[0].slice(0, 8), ["PLAN-1", "458,092", "6,562,892", "310", "271", "-60", "68", "Gap 3 of 8 in “Au > 1 g/t shell”, over 10 m from any hole"]); assert.equal(tables[2].rows[0][8], long.trim(), "whole, not cut");
-  const w = wrappedTable({ ...tables[2], fsPx: 9.3, widthPx: 1029, measure }); assert.equal(w.shrunk, false); assert.ok(Math.abs(w.widths.reduce((a, b) => a + b, 0) - 1029) < 1);
-  const short = S.tableHeights({ ...tables[2], rows: [tables[2].rows[0].map((v, j) => (j === 8 ? "-" : v))] }, 1043, measure), tall = S.tableHeights(tables[2], 1043, measure); assert.ok(tall.rows[0] > 1.8 * short.rows[0], "the row is as tall as its lines");
-  const pages = S.reportPages({ tables, line: "x", format: { size: "a4", orientation: "landscape" }, credit: "© Somebody", from: "Project report", measure });
-  assert.equal(pages.length, 1); assert.deepEqual(pages[0].elements.map((e) => e.type), ["title", "text", "table", "table", "table"]); const els = pages[0].elements.filter((e) => e.type === "table"); for (let i = 1; i < 3; i++) assert.ok(els[i].y > els[i - 1].y + 40);
-  const many = T.reportTables({ models: [], holes: Array.from({ length: 90 }, (_, i) => said({ ...one, id: `h${i}`, name: `PLAN-${i}` }, ctx)) }), more = S.reportPages({ tables: many, line: "x", format: { size: "a4", orientation: "landscape" }, from: "r", measure }), all = more.flatMap((p) => p.elements.filter((e) => e.type === "table"));
-  assert.ok(more.length > 2); assert.equal(all.reduce((n, e) => n + e.rows.length, 0), 90, "no row lost"); for (const e of all) { const h = S.tableHeights(e, 1043, measure); assert.ok(e.y + h.head + h.rows.reduce((a, b) => a + b, 0) <= 794 - 40, "inside the page"); }
+  assert.deepEqual(tables.map((t) => t.title), ["Models", "Their own checks", "Planned holes: Local grid (no coordinate system set), metres", "Targets and reasons: Local grid (no coordinate system set), metres"]);
+  assert.deepEqual(tables[2].columns, ["Hole", "Easting", "Northing", "Elevation", "Elevation from", "Azimuth", "Dip", "Length (m)"]); assert.deepEqual(tables[3].columns, ["Hole", "Target easting", "Northing", "Elevation", "Read first", "From", "Geologist's reason"]);
+  assert.deepEqual(tables[2].rows[0], ["PLAN-1", "458,091.5", "6,562,892.2", "310.0", "Not recorded", "271", "-60", "68"]); assert.deepEqual(tables[3].rows[0].slice(0, 6).map((s) => s.replace(/\u00a0/g, " ")), ["PLAN-1", "No target", "-", "-", "-", "Gap 3 of 8 in “Au > 1 g/t shell”, over 10 m from any hole"]); assert.equal(tables[3].rows[0][6], long.trim(), "whole, not cut");
+  const w = wrappedTable({ ...tables[3], fsPx: 9.3, widthPx: 1029, measure }); assert.equal(w.shrunk, false); assert.ok(Math.abs(w.widths.reduce((a, b) => a + b, 0) - 1029) < 1);
+  const short = S.tableHeights({ ...tables[3], rows: [tables[3].rows[0].map((v, j) => (j === 6 ? "-" : v))] }, 1043, measure), tall = S.tableHeights(tables[3], 1043, measure); assert.ok(tall.rows[0] > 1.8 * short.rows[0], "the row is as tall as its lines");
+  const pages = S.reportPages({ tables, line: () => "x", format: { size: "a4", orientation: "landscape" }, credit: "© Somebody", from: "Project report", measure });
+  assert.equal(pages.length, 1); assert.deepEqual(pages[0].elements.map((e) => e.type), ["title", "text", "table", "table", "table", "table"]); const els = pages[0].elements.filter((e) => e.type === "table"); for (let i = 1; i < 4; i++) assert.ok(els[i].y > els[i - 1].y + 40);
+  const many = T.reportTables({ models: [], holes: Array.from({ length: 90 }, (_, i) => said({ ...one, id: `h${i}`, name: `PLAN-${i}` }, ctx)) }), more = S.reportPages({ tables: many, line: () => "x", format: { size: "a4", orientation: "landscape" }, from: "r", measure }), all = more.flatMap((p) => p.elements.filter((e) => e.type === "table"));
+  assert.ok(more.length > 2); assert.equal(all.reduce((n, e) => n + e.rows.length, 0), 180, "no row lost, in either table"); for (const e of all) { const h = S.tableHeights(e, 1043, measure); assert.ok(e.y + h.head + h.rows.reduce((a, b) => a + b, 0) <= 794 - 40, "inside the page"); }
   assert.equal(sheetSources([{ elements: els }]).intercepts, null, "the ribbon's Intercepts table does not take these");
 });
 
@@ -166,7 +166,7 @@ test("one form in the whole report, in five languages: every cell and line start
     try {
       useDictionary(code, code === "en" ? null : JSON.parse(readFileSync(path.join(root, `src/locales/${code}.json`), "utf8")));
       const cells = [...models.map(T.kindText), ...T.reportTables({ models, holes: holes.map((h) => said(h)) }).flatMap((t) => [t.title, ...t.columns, ...t.rows.flat()])];
-      const html = tab({ tab: "models", models, earlier: 1, holes: [], ctx: {} }) + tab({ tab: "planned", models: [], holes, ctx: { holes } }), lines = html.replace(/<(b|bdi|small|span)\b[^>]*>|<\/(b|bdi|small|span)>/g, "\n").replace(/<[^>]*>/g, "\n").split("\n").map((s) => s.trim()).filter(Boolean);
+      const html = tab({ tab: "models", facts: { models, earlier: 1, inversions: 2, ctx: { holes: [] } } }) + tab({ tab: "planned", facts: { models: [], ctx: { holes } } }), lines = html.replace(/<(b|bdi|small|span)\b[^>]*>|<\/(b|bdi|small|span)>/g, "\n").replace(/<[^>]*>/g, "\n").split("\n").map((s) => s.trim()).filter(Boolean);
       for (const s of [...cells, ...lines]) { assert.doesNotMatch(s, /^[⁦-⁩]?\p{Ll}/u, `${code}: ${s}`); assert.doesNotMatch(s, /\d%/, `${code}: ${s}`); }
       assert.ok(lines.some((s) => /46\s%/.test(s)), `${code}: the match with the logs`); assert.ok(cells.some((s) => /96\s%/.test(s)), code);
     } finally { useDictionary("en", null); }

@@ -214,7 +214,7 @@ export function tableTextFit({ columns = [], parts = [], fsPx, widthPx, gap = 14
 // while another still wraps. The text shrinks only when the longest WORD of a wrapping column has no room. Used by the page's planner (lib/reportSheet.js) and by the page, so both see the same lines.
 // -> { fs, shrunk, fits, widths: px per column }
 export function wrappedTable({ columns = [], rows = [], wrapCols = [], fsPx, widthPx, minPx = printPx(5), measure }) {
-  const wraps = new Set(wrapCols), longest = (s) => String(s ?? "").split(/\s+/).reduce((a, b) => (b.length > a.length ? b : a), "").slice(0, 24);
+  const wraps = new Set(wrapCols), longest = (s) => String(s ?? "").split(/[^\S\u00a0\u202f]+/ /* #6077: as creditLine.js BREAKS */).reduce((a, b) => (b.length > a.length ? b : a), "").slice(0, 24);
   const fit = tableTextFit({ columns: columns.map((h, j) => (wraps.has(j) ? longest(h) : h)), parts: [rows.map((r) => r.map((v, j) => (wraps.has(j) ? longest(v) : v)))], fsPx, widthPx, minPx, measure });
   const need = columns.map((h, j) => columnNeedPx(h, rows.map((r) => r[j]), fit.fs, measure)), least = columns.map((h, j) => columnNeedPx(longest(h), rows.map((r) => longest(r[j])), fit.fs, measure));
   let left = widthPx - need.reduce((n, w, j) => n + (wraps.has(j) ? 0 : w), 0), open = [...wraps];

@@ -22,6 +22,7 @@ const canvasMeasure = (px) => {
     return (t) => { measureCtx.font = `${px}px ${layoutFontStack()}`; return measureCtx.measureText(t).width * 1.04; };
   } catch { measureCtx = null; return null; }
 };
+export const BREAKS = /[^\S\u00a0\u202f]+/; // TASKS.csv #6077 — where a line may break: not at a no-break space, as on the page ("82 %", and the spaces inside a French number)
 // the lines `text` takes in a box `widthPx` wide at `px` type: words measured and wrapped, or with no canvas the estimate (about 0.54 em a letter)
 export function textLines(text, widthPx, px = 11, measure = canvasMeasure(px)) {
   const t = String(text || ""), width = Math.max(60, widthPx);
@@ -29,7 +30,7 @@ export function textLines(text, widthPx, px = 11, measure = canvasMeasure(px)) {
   let lines = 0;
   for (const para of t.split(/\r?\n/)) {
     let line = "", n = 1;
-    for (const word of para.split(/\s+/).filter(Boolean)) {
+    for (const word of para.split(BREAKS).filter(Boolean)) {
       const next = line ? `${line} ${word}` : word;
       if (line && measure(next) > width) { n++; line = word; } else line = next;
     }

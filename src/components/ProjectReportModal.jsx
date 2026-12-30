@@ -22,15 +22,10 @@ import { projectReportRows, drillLogLayers, sampleCoverage, holeDepths } from ".
 import { localStamp } from "../lib/localDate.js"; // TASKS.csv #5871
 // TASKS.csv #6001 — the report's Models and Planned holes, their Layout page and their part of the CSV
 import ReportTab from "./ProjectReportModels.jsx";
-import { originContext, originText } from "./PlannedHoleWhy.jsx";
 import { useAssayStamp } from "./useAssayStamp.jsx"; // TASKS.csv #6087
-import { reportModels } from "../lib/projectReportModels.js";
-import { originOfHole, originStates, stampMatters } from "../lib/plannedOrigin.js";
-import { reportTables, reportCsvRows } from "../lib/projectReportText.js";
+import { heading as reportName, reportFacts, reportNow, creditOf } from "./reportFacts.js"; // TASKS.csv #6091
+import { reportCsvRows } from "../lib/projectReportText.js";
 import { reportPages } from "../lib/reportSheet.js";
-import { measureTableText } from "../lib/collarTable.js";
-import { layoutFontStack } from "../lib/layoutFonts.js";
-import { projectCredits } from "../lib/credits.js";
 import { untouchedStarter } from "../lib/starterPage.js";
 import { pageFormatOf, addPagesOnPaper } from "../lib/pageFormats.js";
 import { fmtNum, inEnglish } from "../lib/i18n.js";
@@ -77,18 +72,15 @@ export default function ProjectReportModal({ store, onClose }) {
   }, [collars, survey, layers, assays, assayElements, surfaceSamples, surfaceElements, customLayers]);
 
   // TASKS.csv #6001
-  const heading = tr("Project report"); // the dialog's name, seen (a JSX title= would count it as a tooltip)
+  const heading = reportName(); // the dialog's name, seen (a JSX title= would count it as a tooltip)
   const { generatedSurfaces, voxelModels, plannedHoles } = store, [tab, setTab] = useState("data");
-  const stampNow = useAssayStamp(assays), ctx = useMemo(() => originContext({ project, generatedSurfaces, voxelModels, plannedHoles }, stampNow), [project, generatedSurfaces, voxelModels, stampNow, plannedHoles]);
-  const { models, earlier } = useMemo(() => reportModels({ generatedSurfaces, voxelModels, stamp: ctx.stamp }), [generatedSurfaces, voxelModels, ctx]);
-  const unsure = stampNow == null && (models.some((m) => m.stale == null) || ctx.holes.some((h) => stampMatters(h, originOfHole(h, ctx.programs), ctx.models))); // #6087 — nothing leaves the window as "current" before it is known
+  const stampNow = useAssayStamp(assays), facts = useMemo(() => reportFacts({ project, collars, generatedSurfaces, voxelModels, plannedHoles }, stampNow), [project, collars, generatedSurfaces, voxelModels, stampNow, plannedHoles]);
+  const { ctx, models, earlier, unsure } = facts; // unsure: #6087 — nothing leaves the window as "current" before it is known
   const tabs = models.length || ctx.holes.length ? [["data", tr("Data")], ...(models.length ? [["models", tr("Models"), models.length]] : []), ...(ctx.holes.length ? [["planned", tr("Planned holes"), ctx.holes.length]] : [])] : null;
   const shown = tabs?.some(([k]) => k === tab) ? tab : "data";
-  const holesSaid = () => ctx.holes.map((hole) => { const origin = originOfHole(hole, ctx.programs); return { hole, origin, kind: origin?.kind, states: originStates(hole, origin, ctx.models, ctx.stamp), text: originText(hole, ctx) }; });
   const addToLayout = () => {
-    const pages = store.layoutPages || [], open = pages.find((pg) => pg.id === store.activeLayoutPageId), format = { ...pageFormatOf(open), orientation: "landscape" }, credit = projectCredits(store.terrain, store.rasters, project?.dataCredit), stamp = Date.now(), name = only;
-    const line = tr("Models and planned holes, {date}. Not a resource estimate: no volumes, tonnes or mean grades.", { date: new Date(stamp).toLocaleDateString(document.documentElement.lang || "en", { day: "numeric", month: "long", year: "numeric" }) });
-    const made = reportPages({ tables: reportTables({ models, holes: holesSaid() }), line, format, credit, from: heading, stamp, measure: measureTableText(layoutFontStack()) });
+    const pages = store.layoutPages || [], open = pages.find((pg) => pg.id === store.activeLayoutPageId), format = { ...pageFormatOf(open), orientation: "landscape" }, credit = creditOf(store), stamp = Date.now(), name = only;
+    const made = reportPages({ ...reportNow(facts, stamp), format, credit, stamp });
     addPagesOnPaper(store.addLayoutPages, store.setLayoutPageFormat, made.map((p, i) => ({ ...p, name: i ? `${name} (${i + 1})` : name, ...(made.length > 1 ? { batch: `report_${stamp}` } : {}) })), format, untouchedStarter(open, credit) ? open.id : null);
     store.goToModule("layout");
     onClose();
@@ -96,7 +88,7 @@ export default function ProjectReportModal({ store, onClose }) {
 
   const exportCSV = () => {
     const rows = [...projectReportRows({ project, collars, survey, surfaceSampleCount: surfaceSamples.length, report, generated: localStamp().slice(0, 19).replace("T", " ") }), // #1083 — in lib, tested
-      ...reportCsvRows({ models, earlier, holes: inEnglish(holesSaid) })]; // #6001
+      ...reportCsvRows({ models, earlier, inversions: facts.inversions, holes: inEnglish(facts.holes) })]; // #6001
 
     const csv = toExportCsv(rows);
     saveFile({ suggestedName: `${(project.name || "project").replace(/[^\w\- ]/g, "")}_report.csv`, filters: [{ name: "CSV", extensions: ["csv"] }], content: csv });
@@ -107,10 +99,10 @@ export default function ProjectReportModal({ store, onClose }) {
   // composited or capped) stays seen above its table; with nothing imported, the hint says what is missing.
   const empty = !collars.length && !surfaceSamples.length && !tabs, only = tr("Report");
   const steps = [
-    { key: "report", label: only, primary: { label: tr("Export report (CSV)"), onClick: exportCSV, disabled: empty || unsure }, ...(tabs ? { secondary: { label: <span style={{ display: "inline-flex", alignItems: "center", gap: 6, whiteSpace: "nowrap" }}><PageIcon />{tr("Add to Layout")}</span>, onClick: addToLayout, disabled: unsure } } : {}), hint: empty ? tr("Import drillholes or surface samples to generate a report.") : "", render: () => (
+    { key: "report", label: only, primary: { label: tr("Export report (CSV)"), onClick: exportCSV, disabled: empty || unsure }, ...(tabs ? { secondary: { label: <span style={{ display: "inline-flex", alignItems: "center", gap: 6, whiteSpace: "nowrap" }}><PageIcon />{tr("Add to Layout")}</span>, onClick: addToLayout, disabled: unsure } } : {}), hint: empty ? tr("Import holes or samples first.") : "", render: () => (
       <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 14 }}>
         {tabs && <div className="tl-seg tl-seg--page">{tabs.map(([k, label, n]) => <button key={k} type="button" data-btn-own="" aria-pressed={shown === k} onClick={() => setTab(k)}>{label}{n && <> <bdi>{fmtNum(n)}</bdi></>}</button>)}</div>}
-        {shown !== "data" ? <ReportTab tab={shown} models={models} earlier={earlier} holes={ctx.holes} ctx={ctx} /> : <>
+        {shown !== "data" ? <ReportTab tab={shown} facts={facts} /> : <>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 8 }}>
           <StatCard label={tr("Drillholes")} value={collars.length} />
           <StatCard label={tr("Total metres")} value={report.totalMetres.toFixed(0)} />

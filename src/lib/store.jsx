@@ -2357,6 +2357,8 @@ export function StoreProvider({ children }) {
     setActiveLayoutPageId(id);
     return id;
   });
+  // TASKS.csv #6091 — several pages changed, added and taken away at once, as one undo step. fn(pages) -> { pages, show: the page to open when the open one is gone }
+  const changeLayoutPages = useLatestCallback((fn) => { const r = fn(liveRef.current.layoutPages); if (!r?.show) return; pageStep(); setLayoutPages(r.pages); setActiveLayoutPageId((id) => (r.pages.some((p) => p.id === id) ? id : r.show)); });
   const renameLayoutPage = useCallback((id, name) => setLayoutPages((p) => p.map((pg) => (pg.id === id ? { ...pg, name } : pg))), []);
   // TASKS.csv #1484 (review #1352) — an element copied or moved from the active page to another (a section snapshot landed on the
   // plan's page with nowhere else to go); a copy gets a new id, a move keeps its own
@@ -2482,7 +2484,7 @@ export function StoreProvider({ children }) {
     generatedSurfaces, setGeneratedSurfaces, surfaceIds, setSurfaceIds /* #3494 */, modelDomains, setModelDomains, // TASKS.csv #52
     layerGroups, addLayerGroup, renameLayerGroup, deleteLayerGroup, toggleLayerGroupCollapsed, setLayerGroupFor,
     layoutElements, setLayoutElements, setLayoutElementsQuietly /* #3960 */,
-    layoutPages, activeLayoutPageId, switchLayoutPage, addLayoutPage, addLayoutPages, renameLayoutPage, deleteLayoutPage, setLayoutPageFormat, mapLayoutPagesElements /* #3331 */, setLastCompositing /* #2883 */, sendLayoutElement, // sendLayoutElement: #1484
+    layoutPages, activeLayoutPageId, switchLayoutPage, addLayoutPage, addLayoutPages, changeLayoutPages, renameLayoutPage, deleteLayoutPage, setLayoutPageFormat, mapLayoutPagesElements /* #3331 */, setLastCompositing /* #2883 */, sendLayoutElement, // sendLayoutElement: #1484
     layoutTemplates, addLayoutTemplate, renameLayoutTemplate, deleteLayoutTemplate,
     viewportRenderRequest, viewportRenderRequestSeq, requestViewportRender, viewportPendingRequest,
     requestViewportBatch, cancelViewportBatch, viewportBatchDone, setViewportBatchDone, // TASKS.csv #1644

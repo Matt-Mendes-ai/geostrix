@@ -42,7 +42,7 @@ export const INTO = new Set((
   "setGuideRoute setGuideSkipped setGuideAt setExplicitSurfaces setAlterationBoxes addOmfObject updateOmfObject removeOmfObject addTerrain updateTerrain " +
   "removeTerrain setGeophysPtsStops setGeophysPtsColorMode setGeophysPtsMin setGeophysPtsMax addVoxelModel updateVoxelModel removeVoxelModel " +
   "addPlannedHole updatePlannedHole updatePlannedHoles removePlannedHole setGeneratedSurfaces setModelDomains addLayerGroup renameLayerGroup " +
-  "deleteLayerGroup toggleLayerGroupCollapsed setLayerGroupFor setLayoutElements setLayoutElementsQuietly switchLayoutPage addLayoutPage addLayoutPages " +
+  "deleteLayerGroup toggleLayerGroupCollapsed setLayerGroupFor setLayoutElements setLayoutElementsQuietly switchLayoutPage addLayoutPage addLayoutPages changeLayoutPages " +
   "renameLayoutPage deleteLayoutPage setLayoutPageFormat mapLayoutPagesElements setLastCompositing addLayoutTemplate renameLayoutTemplate " +
   "deleteLayoutTemplate setAssaysWithInverse"
 ).split(" "));

@@ -16,7 +16,7 @@ const ICONS = {
 const Icon = ({ id }) => <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--color-tile-icon)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0, marginTop: 1 }}>{ICONS[id]}</svg>;
 const small = { fontSize: "var(--font-size-sm)", lineHeight: 1.4 };
 
-const num = (v) => fmtNum(v, { maximumSignificantDigits: 6 }), whole = (v) => fmtNum(Math.round(v)), cutText = (o) => (o.cutoff == null ? "" : `${num(o.cutoff)} ${gradeUnitLabel(o.element, o.unit)}`);
+const num = (v) => fmtNum(v, { maximumSignificantDigits: 6 }), cutText = (o) => (o.cutoff == null ? "" : `${num(o.cutoff)} ${gradeUnitLabel(o.element, o.unit)}`);
 // "Kick-off 120 m on DH-01", as the holes list says it
 export const kickOffText = (hole, parent) => tr("Kick-off {md} m on {parent}", { md: Math.round(hole.kickoffMd * 10) / 10, parent: parent?.name || "?" });
 
@@ -41,18 +41,17 @@ export function originText(hole, ctx = {}) {
     default: return name ? out("gap", name, cutText(o) && `≥ ${cutText(o)}`) : out("hand", tr("Origin not kept"));
   }
 }
-export const aimText = (target) => (target && [target.x, target.y, target.z].every(Number.isFinite) ? tr("aims at {x} E, {y} N, {z} m", { x: whole(target.x), y: whole(target.y), z: whole(target.z) }) : "");
 // stamp: useAssayStamp's (null: not known yet)
 export const originContext = ({ project, generatedSurfaces, voxelModels, plannedHoles }, stamp) => ({ programs: project?.drillPrograms || [], models: [...(generatedSurfaces || []), ...(voxelModels || [])], stamp, holes: plannedHoles || [] });
 
-// the origin with its icon: the line, what it adds and, in amber, what happened since. aim: with the target's place (the report; the form and the card show it in their own boxes)
-export function OriginLine({ hole, ctx, aim = false }) {
-  const t = originText(hole, ctx), unsure = ctx.stamp == null && stampMatters(hole, originOfHole(hole, ctx.programs), ctx.models), sub = [...t.sub, aim && aimText(hole.target)].filter(Boolean).map((s, i) => (i ? s : s.replace(/^\p{Ll}/u, (c) => c.toLocaleUpperCase())));
+// the origin with its icon: the line, what it adds and, in amber, what happened since. more: what the report adds; said: the report says what happened since at the top of its card (#6091)
+export function OriginLine({ hole, ctx, more = [], said = false }) {
+  const t = originText(hole, ctx), unsure = ctx.stamp == null && stampMatters(hole, originOfHole(hole, ctx.programs), ctx.models), sub = [...t.sub, ...more].map((s, i) => (i ? s : s.replace(/^\p{Ll}/u, (c) => c.toLocaleUpperCase())));
   return (
     <div data-hole-origin="" style={{ display: "flex", gap: 7, ...small }}><Icon id={t.icon} />
       <div style={{ minWidth: 0, overflowWrap: "anywhere" }}><div>{t.line}</div>
         {sub.length > 0 && <div style={{ color: "var(--color-text-secondary)" }}>{pieces(sub, " · ")}</div>}
-        {t.states.map((s) => <div key={s} style={{ color: "var(--color-warn-text)" }}>{s}</div>)}
+        {!said && t.states.map((s) => <div key={s} style={{ color: "var(--color-warn-text)" }}>{s}</div>)}
         {unsure && <CheckingAssays />}</div></div>
   );
 }
