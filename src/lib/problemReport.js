@@ -34,18 +34,22 @@ export function buildProblemReport({ what, steps = "", crashed = false, info = {
   return { bytes: buildZip(zipFiles), names: zipFiles.map((f) => f.name), version };
 }
 
-// TASKS.csv #6044 — an idea or a comment as an email: the text alone, no .zip and nothing about the computer. Windows opens a link of at most 2,081 characters, and a letter outside A to Z takes 6 of
-// them or more; a text that does not fit is never cut (long: true): the window copies it and the email holds the sentence `paste` in its place.
+// TASKS.csv #6044, #6062 — the emails. Windows opens a link of at most 2,081 characters, and a letter outside A to Z takes 6 of them or more; a text that does not fit is never cut (long: true): the
+// window copies it and the email holds the sentence `paste` in its place.
 export const MAIL_LINK = 2000;
+const fits = (subject, body) => `mailto:support@geostrix.com?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`.length <= MAIL_LINK;
+
+// an idea or a comment: the text alone, no .zip and nothing about the computer
 export function feedbackEmail({ kind, text, version = "?", paste = "" }) {
   const subject = `GeoStrix ${version} — ${kind}`, body = String(text || "").trim();
-  const long = body.length > 1800 /* electron/main.js, email-support */ || `mailto:support@geostrix.com?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`.length > MAIL_LINK;
+  const long = !fits(subject, body);
   return { subject, body: long ? paste : body, long };
 }
 
-// the email body (a mailto: link carries text only, so it asks for the zip to be attached)
-export function problemReportEmail({ what, steps = "", version = "?", fileName, bytes = 0, emailLimit = 20e6 }) {
-  const subject = `GeoStrix ${version} — problem report`;
-  const body = `${String(what || "").trim()}\n\n${String(steps || "").trim() ? `What I was doing:\n${String(steps).trim()}\n\n` : ""}---\nPlease attach ${fileName} (in your Downloads folder) to this email before sending.${bytes > emailLimit ? `\nIt is ${(bytes / 1e6).toFixed(0)} MB — too big for most email services: share it through a cloud link instead.` : ""}`;
-  return { subject, body };
+// a problem (a mailto: link carries text only, so it asks for the zip to be attached, whatever the length); text: what to copy when it is long
+export function problemReportEmail({ what, steps = "", version = "?", fileName, bytes = 0, emailLimit = 20e6, paste = "" }) {
+  const subject = `GeoStrix ${version} — problem report`, text = `${String(what || "").trim()}${String(steps || "").trim() ? `\n\nWhat I was doing:\n${String(steps).trim()}` : ""}`;
+  const attach = `\n\n---\nPlease attach ${fileName} (in your Downloads folder) to this email before sending.${bytes > emailLimit ? `\nIt is ${(bytes / 1e6).toFixed(0)} MB — too big for most email services: share it through a cloud link instead.` : ""}`;
+  const long = !fits(subject, text + attach);
+  return { subject, body: (long ? paste : text) + attach, long, text };
 }

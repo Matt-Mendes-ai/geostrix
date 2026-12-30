@@ -579,7 +579,9 @@ ipcMain.handle("save-problem-report", (_e, { bytes, name }) => {
   return { ok: true, path: target, name: path.basename(target) };
 });
 ipcMain.handle("email-support", (_e, { subject, body }) => {
-  const q = `subject=${encodeURIComponent(String(subject || "").slice(0, 200))}&body=${encodeURIComponent(String(body || "").slice(0, 1800))}`;
+  const q = `subject=${encodeURIComponent(String(subject || ""))}&body=${encodeURIComponent(String(body || ""))}`;
+  // #6062: Windows opens at most 2,081 characters. src/lib/problemReport.js keeps every email shorter; nothing is cut here
+  if (`mailto:${SUPPORT_EMAIL}?${q}`.length > 2081) return { ok: false, error: "The email is too long to open." };
   shell.openExternal(`mailto:${SUPPORT_EMAIL}?${q}`);
   return { ok: true, to: SUPPORT_EMAIL };
 });

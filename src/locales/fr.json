@@ -18951,7 +18951,7 @@
   "It goes into a .zip you attach to an email.": "Il va dans un .zip que vous joignez à un courriel.",
   "Nothing is sent without you.": "Rien n'est envoyé sans vous.",
   "Paste your message here.": "Collez votre message ici.",
-  "Too long for an email link. It was copied: paste it into the email.": "Trop long pour un lien de courriel. Il a été copié : collez-le dans le courriel.",
+  "Your message was too long for an email link. It was copied: paste it into the email.": "Votre message était trop long pour un lien de courriel. Il a été copié : collez-le dans le courriel.",
   "Your email app should have opened a message to {SUPPORT_EMAIL}.": "Votre application de courriel devrait avoir ouvert un message à {SUPPORT_EMAIL}.",
   "No email app? Write to {SUPPORT_EMAIL} from your webmail.": "Pas d'application de courriel ? Écrivez à {SUPPORT_EMAIL} depuis votre webmail.",
   "({v}) in your Downloads folder.": "({v}) dans votre dossier Téléchargements."
