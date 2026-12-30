@@ -33,7 +33,7 @@ export function expandTerrain(t) {
   return { ...rest, elevations: Array.from(b64ToF32(elevationsF32)) };
 }
 import { compactLayers, expandLayers } from "./compactRows.js"; // TASKS.csv #374
-import { compactTable, compactTableSliced /* #3104 */, expandTable, expandTableSliced, budgetPause /* #3423 */, compactIntervalLayers, expandIntervalLayers, compactCustomLayers, expandCustomLayers } from "./compactTable.js"; // TASKS.csv #555; custom layers: #2334
+import { compactTable, compactTableSliced /* #3104 */, expandTable, expandTableSliced, budgetPause /* #3423 */, nextTask /* #6086 */, compactIntervalLayers, expandIntervalLayers, compactCustomLayers, expandCustomLayers } from "./compactTable.js"; // TASKS.csv #555; custom layers: #2334
 import { compactSurfaces, expandSurfaces } from "./compactSurfaces.js"; // TASKS.csv #483
 import { layerWith, layerRowCount, rowsRefOf } from "./tableFields.js"; // TASKS.csv #5718
 import { isTable, rowsOf, tableOps } from "./rowTable.js"; // TASKS.csv #3424 — the light half: a Table's save and decode go through tableOps (filled
@@ -532,8 +532,7 @@ export function projectParts(live, extra = {}) {
 // TASKS.csv #3104 (review #2876) — the same parts, built a piece at a time: each uncached big table encoded a column at a time and each changed
 // field stringified in its own step, with `pause()` between (the autosave's 146,970 assays were one ~1.2 s main-thread task, landing inside an
 // estimate run). The text is projectParts' exactly (the same cachedJson, the tables' caches warmed first). live: values that do not change
-// while it runs (the autosave's snapshot).
-const nextTask = () => new Promise((r) => setTimeout(r, 0));
+// while it runs (the autosave's snapshot). TASKS.csv #6086 — paused with nextTask, never a timer: at some 700 pauses, 222,000 assays took 5-9 s to save after one edit.
 let building = 0; // TASKS.csv #5312 — the builds under way: nothing a snapshot holds may be let go (lib/mapLayerRelease.js) before its text is made
 export const partsBuilding = () => building > 0;
 export async function projectPartsSliced(live, extra = {}, pause = nextTask) {
