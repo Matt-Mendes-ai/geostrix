@@ -40,7 +40,7 @@ export function StepPreview({ preview, style = null }) {
 }
 
 export const stepDialogStyles = {
-  body: { padding: 16, overflow: "auto", display: "flex", gap: 16, flex: 1, flexWrap: "wrap", minHeight: 360 },
+  body: { padding: 16, overflow: "auto", display: "flex", gap: 16, flex: 1, flexWrap: "wrap", minHeight: "min(360px, 125vh - 600px)" /* TASKS.csv #6085 — as before from 768 px up; on a lower screen it gives way (150 at 600), or a long message pushed the foot's buttons out of the window */ },
   label: { fontSize: "var(--font-size-sm)", letterSpacing: "0.08em", textTransform: "uppercase", color: "var(--color-text-muted)" },
   note: { fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.45 },
   warn: { padding: "6px 10px", background: "var(--color-warn-bg)", border: "1px solid var(--color-warn-border)", borderRadius: 6, fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)" },

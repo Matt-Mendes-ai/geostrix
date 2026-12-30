@@ -62,6 +62,16 @@ test("#4073 a dialog of one step has no bar: Cancel and the primary", () => {
   assert.ok(stepDialogStyles.body && stepDialogStyles.warn && stepDialogStyles.error && stepDialogStyles.label && stepDialogStyles.note);
 });
 
+test("#6085 on a low screen the middle gives way, so a long message leaves the foot's buttons in the window; from 768 up it is as tall as before", () => {
+  const min = String(stepDialogStyles.body.minHeight), m = min.match(/^min\(360px, (\d+)vh - (\d+)px\)$/);
+  assert.ok(m, `the middle's least height follows the window: ${min}`);
+  const least = (h) => Math.min(360, Math.max(0, (Number(m[1]) / 100) * h - Number(m[2])));
+  assert.equal(stepDialogStyles.body.overflow, "auto", "what no longer fits scrolls");
+  assert.deepEqual([768, 900, 1080].map(least), [360, 360, 360]);
+  // measured at 1024 x 600 in larger text with a message of 420 characters open: title 57, step bar 43, foot 61; the message 147 in a wide window, 223 in a narrow one (Surface query)
+  assert.ok(57 + 43 + least(600) + 223 + 61 <= 0.92 * 600, "title, step bar, middle, message and foot fit in the window");
+});
+
 test("#4073 the shell owns Esc (Help first, then the dialog), the focus trap and the dialog role; StepPane's parts are the family", () => {
   const d = read("src/components/StepDialog.jsx");
   assert.ok(d.includes("useEscapeKey(() => (helpOpen ? setHelpOpen(false) : onClose()))") && d.includes("useFocusTrap()"));
