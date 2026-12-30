@@ -112,9 +112,9 @@ test("a finished test and fit: verdicts, the bar, what the survey notices and th
   const p = await pane(); await p.choose("grav.csv");
   const r = { ...record(), extent: [0, 2000, 0, 2000, -1000, 0], resolution: [24, 24, 24], relation: "erode" }; p.v.s.setLastImplicitRequest(r); await wait();
   const tested = resultRows(answer(r), r);
-  p.kept.set("inversion.structfit", { props: { 1: "2.67", 2: "2.97", 3: "2.99" }, surface: "Basalt", picked: tested.map(({ surface, index }) => ({ surface, index })), maxM: "100", resolve: false, bounds: {} });
-  p.kept.set("structfit.out", { result: { points: [] }, rows: tested, units: [], request: { properties: {} } });
-  p.kept.set("structfit.fit", { result: { stopped: "target", rmsStart: 2.84, rmsEnd: 0.938, history: [{}, { reasons: ["units would touch"] }] }, rows: fitRows({ points: [{ ...at(r, "Basalt", 3), zStart: 237.36 - O.z, z: 199.34 - O.z, movedM: -38.02, maxM: 38.02, constrained: true }] }, r) });
+  p.kept.set("inversion.structfit", { surface: "Basalt", picked: tested.map(({ surface, index }) => ({ surface, index })), maxM: "100", by: { grav: { props: { 1: "2.67", 2: "2.97", 3: "2.99" }, resolve: false, bounds: {} } } });
+  p.kept.set("structfit.out|grav.csv|grav", { result: { points: [] }, rows: tested, units: [], request: { properties: {} } });
+  p.kept.set("structfit.fit|grav.csv|grav", { result: { stopped: "target", rmsStart: 2.84, rmsEnd: 0.938, history: [{}, { reasons: ["units would touch"] }] }, rows: fitRows({ points: [{ ...at(r, "Basalt", 3), zStart: 237.36 - O.z, z: 199.34 - O.z, movedM: -38.02, maxM: 38.02, constrained: true }] }, r) });
   await press(p, /^Forward model$/); await press(p, /^Contacts$/); await until(() => tables(p).length === 1, "the table");
   const lines = tables(p)[0].findAll((n) => n.type === "tr").map((t) => t.findAll((n) => n.type === "td").map(words));
   assert.deepEqual(lines[1].slice(1), ["Basalt #2", "457,600", "6,563,400", "299.6", "27.1", "seen", "–", "–"]);
@@ -124,4 +124,22 @@ test("a finished test and fit: verdicts, the bar, what the survey notices and th
   assert.match(words(p.v.root), /4 of at most 20/); assert.match(words(p.v.root), /Fit the 2 points/);
   tables(p)[0].findAll((n) => n.type === "input")[0].props.onChange(); await wait();
   assert.match(words(p.v.root), /Fit the point/); assert.match(words(p.v.root), /3 of at most 20/);
+});
+
+test("the values, the test and the fit are the survey's and its method's own: densities are not susceptibilities, and a gravity test is not shown or fitted as a magnetic one", async () => {
+  const p = await pane(); await p.choose("grav.csv");
+  const r = { ...record(), extent: [0, 2000, 0, 2000, -1000, 0], resolution: [24, 24, 24], relation: "erode" }; p.v.s.setLastImplicitRequest(r); await wait();
+  await press(p, /^Forward model$/); await press(p, /^Contacts$/); await until(() => tables(p).length === 1, "the table");
+  const box = (label) => p.v.root.findAll((n) => n.props?.["aria-label"] === label && n.props.onChange && "value" in n.props)[0]?.props;
+  for (const [k, v] of [["Background", 2.67], ["Basalt", 2.97], ["Ultramafic", 2.99]]) { box(`${k} (g/cm³)`).onChange(v); await wait(); }
+  assert.equal(box("Basalt (g/cm³)").value, "2.97");
+  const tested = resultRows(answer(r), r);
+  p.kept.set("structfit.out|grav.csv|grav", { result: { points: [] }, rows: tested, units: [], request: { properties: {} } });
+  const choose = async (s) => { await p.choose(s); await wait(); };
+  await choose("mag.csv"); await until(() => box("Basalt (SI)"), "the susceptibility boxes");
+  assert.deepEqual(["Background", "Basalt", "Ultramafic"].map((k) => box(`${k} (SI)`).value ?? null), [null, null, null], "a density is not a susceptibility");
+  assert.ok(!has(p, /Test again|Fit the/), "no gravity test on the magnetic survey");
+  box("Basalt (SI)").onChange(0.03); await wait();
+  await choose("grav.csv"); await until(() => box("Basalt (g/cm³)"), "gravity again");
+  assert.equal(box("Basalt (g/cm³)").value, "2.97"); assert.ok(has(p, /Test again/), "and its test is there");
 });

@@ -79,6 +79,10 @@ test("#5516 air: nothing above the terrain, 0 less the background under it, cut 
   assert.equal(b.cells.length - holes.length, 36 * 4 - 8);
   assert.deepEqual(b.units.find((u) => u.label === "Air"), { label: "Air", cells: 80, value: 0, contrast: -2.7 });
   for (const ground of [null, () => NaN]) assert.ok(modelBody(v, p, 2.7, { air, groundAt: ground }).cells.every((c) => c[6] > 0), "no ground there: no air");
+  // the result names air as a contrast only when some of it was sent
+  const said = (o) => modelBody(v, p, 2.7, { air, ...o }).units.find((u) => u.label === "Air");
+  for (const o of [{}, { groundAt: () => NaN }, { groundAt: flat(0) }]) assert.deepEqual(said(o), { label: "Air", cells: 80, value: 0, contrast: -2.7, left: true }, "all of it left out");
+  assert.equal(said({ groundAt: flat(48) }).left, undefined);
 });
 
 test("#5516 air by its name is only suggested", () => {

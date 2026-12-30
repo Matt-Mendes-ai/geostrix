@@ -2,6 +2,7 @@
 // first project's rows in it, and its Save wrote them into the project then shown. Through the real store and the real modal, rendered as the app
 // renders (no act): a save reaches the store on the next render, as it does there.
 import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
+import { effectsLife } from "./helpers/effectsLife.mjs"; // #5944
 import test from "node:test";
 import assert from "node:assert/strict";
 import { buildSync } from "esbuild";
@@ -39,7 +40,7 @@ async function app() {
     if (!open) return null;
     return React.createElement(Modal, { title: "t", rows: s.collars, onSave: (rows) => s.setCollars(rows), onClose: () => setOpen(false), owner: m.owner || { getProjectToken: s.getProjectToken, isSameProject: s.isSameProject } });
   }
-  const r = TestRenderer.create(React.createElement(StoreProvider, null, React.createElement(Probe)), { unstable_isConcurrent: true });
+  const { Life, gone } = effectsLife(), r = TestRenderer.create(React.createElement(StoreProvider, null, React.createElement(Probe), React.createElement(Life)), { unstable_isConcurrent: true });
   for (let i = 0; i < 200 && !m.s; i++) await wait(25); // until the store is up: a fixed 60 ms failed on a busy machine, and the open timers then kept the file from ending
   await wait(60);
   asked.length = 0;
@@ -53,7 +54,7 @@ async function app() {
   m.answer = async (value) => { await until(() => asked.length > 0); return m.run(() => asked.shift().resolve(value), 400); };
   // hole id, x, unsaved — the shown tab from the live state, the others from their stored payload
   m.tabs = () => m.s.workspaceTabs.map((t) => { const c = t.id === m.s.activeTabId ? m.s.collars[0] : t.payload?.collars?.[0]; return [c?.hole_id, c?.x, t.id === m.s.activeTabId ? m.s.activeTabDirty : !!t.dirty]; });
-  m.end = async () => { r.unmount(); await wait(20); };
+  m.end = async () => { r.unmount(); await gone(); };
   return m;
 }
 

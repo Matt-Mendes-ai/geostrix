@@ -1,6 +1,7 @@
 // The real store, the Strat. stack pane's interpretation row, the 3D view's sync and the surfaces' Undo hook, in one esbuild bundle over react-test-renderer
 // (TASKS.csv #5321, #5322; after the data loss review's harness). `view` stands in for ViewerModule: the surfaces' state, their meshes and the last model.
 import { mkTemp } from "./mkTemp.mjs"; // #5782
+import { effectsLife } from "./effectsLife.mjs"; // #5944
 import { buildSync } from "esbuild";
 import { afterEach } from "node:test";
 import { mkdirSync, writeFileSync, rmSync } from "node:fs";
@@ -49,9 +50,9 @@ export async function mount() {
     return React.createElement(React.Fragment, null, React.createElement(B.Bar, { surfaces, removeSurface: v.remove, unitField: null }),
       s.interpretations && React.createElement(B.Sync, { run, show, surfaces, last, setLast, setNotices: say }));
   }
-  const r = TestRenderer.create(React.createElement(B.StoreProvider, null, React.createElement(View)), { unstable_isConcurrent: true });
+  const { Life, gone } = effectsLife(), r = TestRenderer.create(React.createElement(B.StoreProvider, null, React.createElement(View), React.createElement(Life)), { unstable_isConcurrent: true });
   const run = async (fn, ms = 60) => { const x = fn?.(); await wait(ms); return x; };
-  const unmount = async () => { mounted.delete(unmount); r.unmount(); await wait(20); };
+  const unmount = async () => { mounted.delete(unmount); r.unmount(); await gone(); };
   mounted.add(unmount);
   await until(() => v.s, "the store");
   await wait(80);

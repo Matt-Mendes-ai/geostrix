@@ -104,6 +104,13 @@ test("which models: the last run of one run again, one card for a stack and for 
   assert.deepEqual([T.checkLines(models[3]), T.madeFrom(models[3]), T.madeFrom(models[4])], [[], ["pit.dxf"], ["blocks.csv"]], "a file: its name only, and not 'Not checked'");
 });
 
+test("the line under the page's title: read from the right in Arabic, its full stop at the end of it; no mark in any other language", () => {
+  const under = (line) => S.reportPages({ tables: [], line, format: { size: "a4", orientation: "landscape" }, from: "r", measure: (x, px) => x.length * px * 0.55 })[0]?.elements.find((e) => e.type === "text").text;
+  assert.equal(under("Models and planned holes."), "Models and planned holes.");
+  useDictionary("ar", {}); const ar = under("النماذج والثقوب المخططة."); useDictionary("en", null);
+  assert.equal(ar, "\u2068النماذج والثقوب المخططة.\u2069", "on a page laid out from the left the sentence keeps its own direction");
+});
+
 test("the CSV: plain English in any language, one line per check and per hole", () => {
   const { models } = M.reportModels({ generatedSurfaces: [shell()], voxelModels: [estimate()], stamp: "9:aa" }), ctx = { models: [shell()], stamp: "9:aa" };
   const holes = [hole({ origin: O.undrilledOrigin(shell(), { number: 3, count: 8, distance: 10, date: LATER }), reason: "Is it continuous?" }), hole({ id: "h2", name: "PLAN-2", origin: O.handOrigin() })];

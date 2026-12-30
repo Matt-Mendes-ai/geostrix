@@ -23,7 +23,7 @@ ${cut("let sectionUnsavedText = ", "\n}\n", "\n}\n")}
 ${cut("let closeAsking = false", "  // #5328 — Windows signing out")}
 ${cut("ipcMain.on(\"set-dirty-state\"", "\n")}
 ipcMain.handle(${cut("\"updater-install\"", "  try { stopPythonSidecar()", "return { ok: true }; });")}
-return { dirty: () => rendererDirty, failed: () => { ${/installing = false;/.exec(cut("autoUpdater.on(\"error\"", "\n"))?.[0] ?? ""} } };`;
+return { dirty: () => rendererDirty, failed: () => { ${/installing = false;/.exec(cut("onInstallFailed: ", "\n") /* #6045: updateChecks.js calls it on the installer's error */)?.[0] ?? ""} } };`;
   const dirtyNow = new Function("mainWindow", "askRenderer", "saveForClose", "sectionTabs", "sectionUnsaved", "ipcMain", code)(mainWindow,
     async (_w, spec) => { w.questions.push(spec); return w.answers.shift(); }, async () => { w.saved++; return saves; }, new Map(sections.map((s) => [s, 1])), new Set(sections),
     { on: (n, f) => { w.ipc = f; }, handle: (n, f) => { w.install = f; } });

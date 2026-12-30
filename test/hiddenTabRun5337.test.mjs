@@ -2,6 +2,7 @@
 // read that project, and the view's own restore then wrote over what the job had just added (or, while hidden behind another module, the job added
 // it to the other project's list). The real store over react-test-renderer on React's own scheduler, with a stand-in for the 3D view.
 import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
+import { effectsLife } from "./helpers/effectsLife.mjs"; // #5944
 import test from "node:test";
 import assert from "node:assert/strict";
 import { buildSync } from "esbuild";
@@ -44,8 +45,8 @@ function mount() {
     setShown = set;
     return React.createElement(B.FreezeStore, { frozen: !shown }, React.createElement(View));
   }
-  const r = TestRenderer.create(React.createElement(B.StoreProvider, null, React.createElement(App)), { unstable_isConcurrent: true });
-  return Object.assign(v, { show: (on) => { setShown(on); }, unmount: async () => { r.unmount(); await wait(20); } });
+  const { Life, gone } = effectsLife(), r = TestRenderer.create(React.createElement(B.StoreProvider, null, React.createElement(App), React.createElement(Life)), { unstable_isConcurrent: true });
+  return Object.assign(v, { show: (on) => { setShown(on); }, unmount: async () => { r.unmount(); await gone(); } });
 }
 
 const surface = (id) => ({ id, name: id, vertices: [0, 0, 0, 1, 0, 0, 0, 1, 0], indices: [0, 1, 2], visible: true });

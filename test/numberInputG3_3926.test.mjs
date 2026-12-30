@@ -80,7 +80,7 @@ test("the surface, codes, fitting, long section, catchments, gridding, undrilled
   const m = read("components/ModellingCodesPane.jsx");
   assert.match(m, /<UnitBox label=\{tr\("Search \(m\)"\)\} min=\{0\} step=\{50\} value=\{unitBody\.search \|\| null\} placeholder=\{tr\("auto"\)\} onChange=\{\(n\) => setUnitBody\(\(b\) => \(\{ \.\.\.b, search: n \?\? 0 \}\)\)\}/);
   assert.match(m, /type = \(k\) => \(n\) => setSheetAtt\(\(a\) => \(\{ \.\.\.a, \[k\]: n == null \? "" : String\(n\) \}\)\)/);
-  assert.match(read("components/StructFitPanel.jsx"), /set\(\{ bounds: \{ \.\.\.st\.bounds, \[u\.id\]: \{ \.\.\.st\.bounds\?\.\[u\.id\], lo: text\(n\) \} \} \}\)/);
+  assert.match(read("components/StructFitPanel.jsx"), /setValues\(\{ bounds: \{ \.\.\.st\.bounds, \[u\.id\]: \{ \.\.\.st\.bounds\?\.\[u\.id\], lo: text\(n\) \} \} \}\)/);
   assert.match(read("components/StructFitPanel.jsx"), /text = \(n\) => \(n == null \? "" : String\(n\)\)/);
   assert.match(read("components/LongSectionGT.jsx"), /onChange=\{\(n\) => setAzText\(n == null \? "" : String\(n\)\)\}/); // #5779: a changed choice greys the figure
   const c = read("components/CatchmentsPanel.jsx");

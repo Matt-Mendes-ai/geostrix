@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { wait, until } from "./helpers/twoTabStore.mjs";
-import { pane, words, started } from "./helpers/inversionPane.mjs";
+import { pane, words, started, ends } from "./helpers/inversionPane.mjs";
 import { guessBlockModelMapping, importBlockModelAttrs } from "../src/lib/blockModelCsv.js";
 import { unitLook } from "../src/lib/unitLook.js";
 
@@ -68,6 +68,23 @@ test("#5516 an imported model: its unit column, a density each, air by a click, 
   assert.equal(pick(p, "Rock units from").value, "LITH"); assert.match(text(p), /256 blocks/); assert.match(text(p), /32 not drawn: no value/);
   await press(p, /^Use the values of mine/); await press(p, /^Air\?$/);
   assert.equal(go(p).disabled, false);
+});
+
+test("#5516 with no terrain the result says the air was left out, not that it counted", async () => {
+  const p = await pane(705);
+  p.v.s.addVoxelModel(imported("mine (AU)")); await wait(); await p.choose("grav.csv");
+  p.all(p.body("data")).find((e) => e.type === "input" && e.props.type === "checkbox").props.onChange({ target: { checked: true } });
+  p.field("Station heights", "data").onChange("sensor"); await wait();
+  p.field("Core cell").onChange(25); await wait(); p.field("Model depth").onChange(400); await wait();
+  await press(p, /^Forward/); await until(() => all(p, (n) => n.type === "button" && n.props["data-square"]).length === 4, "the squares"); await press(p, /^Geology$/);
+  pick(p, "Rock units from").onChange("LITH"); await wait();
+  await type(p, "Andesite (g/cm³)", 2.7); await type(p, "Sulphide (g/cm³)", 4.1); await type(p, "Background (g/cm³)", 2.67); await press(p, /^Air\?$/);
+  assert.match(text(p), /No terrain: air is left out/);
+  const n = started.length; await go(p).onClick(); await until(() => started.length > n, "the run");
+  assert.ok(started.at(-1).model.cells.every((c) => c[6] > 0), "no air in the run");
+  const stations = started.at(-1).stations;
+  ends.at(-1)({ kind: "forward", body: "model", method: "grav", rmsObserved: 0.2, runs: [{ predicted: stations.map(() => 0.1), baseLevel: 0, rmsResidual: 0.1, correlation: 0.5, modelCells: 40, volumeRatio: 1 }] }); await wait(200);
+  assert.match(text(p), /Stope \(left out\)/); assert.match(text(p), /Sulphide 4\.1 \(contrast \+1\.43\)/); assert.doesNotMatch(text(p), /Stope 0 \(contrast/);
 });
 
 test("#5304 a model turned onto a mine grid keeps its units and is not forward-modelled: its blocks leave gaps and overlaps", async () => {

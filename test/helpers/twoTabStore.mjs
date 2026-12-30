@@ -1,5 +1,6 @@
 // The real store over react-test-renderer, for tests that switch project tabs (TASKS.csv #5487). `v.s` is the latest store value.
 import { mkTemp } from "./mkTemp.mjs"; // #5782
+import { effectsLife } from "./effectsLife.mjs"; // #5944
 import { afterEach } from "node:test";
 import { mkdirSync, writeFileSync, rmSync } from "node:fs";
 import path from "node:path";
@@ -49,9 +50,10 @@ export async function mount(B) {
   const v = { s: null };
   // v.put((s) => element): a component under the same store, re-rendered with it
   const View = () => { const s = B.useStore(), [extra, setExtra] = React.useState(null); v.s = s; v.put = (make) => setExtra(() => make); return extra ? extra(s) : null; };
-  const r = TestRenderer.create(React.createElement(B.StoreProvider, null, React.createElement(View)), { unstable_isConcurrent: true });
-  const unmount = async () => { mounted.delete(unmount); r.unmount(); await wait(20); };
-  mounted.add(unmount);
+  const { Life, gone } = effectsLife();
+  const r = TestRenderer.create(React.createElement(B.StoreProvider, null, React.createElement(View), React.createElement(Life)), { unstable_isConcurrent: true });
+  const unmount = async () => { mounted.delete(unmount); r.unmount(); await gone(); };
+  mounted.add(unmount); v.unmount = unmount;
   Object.defineProperty(v, "root", { get: () => r.root });
   await until(() => v.s, "the store");
   await wait(120); // the parts loaded just after startup
