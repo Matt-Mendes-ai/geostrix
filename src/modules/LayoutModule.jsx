@@ -7,7 +7,7 @@ import { Ribbon, RibbonGroup, RibbonButton } from "../components/Ribbon.jsx"; //
 import { confirmDestructive } from "../lib/confirmDestructive.js"; // TASKS.csv #386
 import { MapPinned, Sheet, Rows3, Scissors, Plus, X, Maximize2, Image as ImageIcon, Compass, Ruler, FileDown, MonitorPlay, RefreshCw, Grid3x3, Trash2, Square, ArrowUpRight, Pencil, MessageSquare, Save, FolderOpen, LogIn, Camera, LayoutGrid, Lock, Download, Upload, HardDrive } from "../components/icons.js";
 import { projectTitleOf } from "../lib/projectTitle.js"; // TASKS.csv #3611 / #3612
-import { newTitleBlock, STOCK_TEMPLATES, stockTemplateElements, templateFile, parseTemplateFile, templateElements, furnitureOfOnePictureReset /* #3709 */, sharedTitleRows /* #3714 */, titleBlockHeight /* #3868 */, refitStockTemplate, documentTitle /* #3612 */, titleBlockSpot } from "../lib/layoutTitleBlock.js"; // refitStockTemplate: #2312; // TASKS.csv #1868; templateElements: #1487
+import { newTitleBlock, STOCK_TEMPLATES, stockTemplateElements, templateFile, parseTemplateFile, templateElements, templateOnPage /* #6089 */, sharedTitleRows /* #3714 */, titleBlockHeight /* #3868 */, refitStockTemplate, documentTitle /* #3612 */, titleBlockSpot } from "../lib/layoutTitleBlock.js"; // refitStockTemplate: #2312; // TASKS.csv #1868; templateElements: #1487
 import ComputerTemplates from "../components/ComputerTemplates.jsx"; // TASKS.csv #1487
 import { keepTemplateOnComputer } from "../lib/computerTemplates.js"; // TASKS.csv #1487
 import { hasComputerTemplates } from "../lib/desktop.js"; // TASKS.csv #1487
@@ -539,7 +539,7 @@ export default function LayoutModule() {
       // ViewerModule's buildSectionPayload): the exact {label,color} pairs actually drawn in this
       // section, so a legend bound to this image (see syncLegendFromView below) can match it
       // without needing a live theme, which a flattened snapshot doesn't have.
-      return { id: img.id, type: "image", label: img.label || "Snapshot", src: img.depthHeightAtCaptureM > 0 ? patternsAsVectors(img.src, img.naturalH) /* TASKS.csv #3875 - a strip log's pattern fills as vector tiles, not bitmaps */ : img.src, aspect, x: spot.x, y: spot.y, w, h, worldWidthAtCaptureM: img.worldWidthAtCaptureM, plotW: img.plotW ?? null, barDrawn: img.barDrawn, verticalExaggeration: img.verticalExaggeration ?? null /* #944 */, sectionAzimuth: Number.isFinite(img.sectionAzimuth) ? img.sectionAzimuth : null /* #1489 */, ...(img.sheetData ? { sheetData: img.sheetData } : {}), /* #5705 */ depthHeightAtCaptureM: img.depthHeightAtCaptureM ?? null /* #1480 */, planMap: !!img.planMap /* #1864 */, ...(img.planView && img.targetWorld && img.worldHeightAtTarget ? { mapsView: !!img.mapsView, planView: true, trueScale: true, targetWorld: img.targetWorld, worldHeightAtTarget: img.worldHeightAtTarget, cameraAzimuthDeg: 0, utmGrid: !!img.utmGrid, ...(img.mapsCapture ? { mapsCapture: img.mapsCapture } : {}) /* #3491 */ } : {}) /* #3194 — a Maps snapshot: north up at a known scale, for the coordinate grid */, naturalW: img.naturalW, naturalH: img.naturalH, legendItems: img.legendItems || null, sectionTabId: img.sectionTabId || null, textFactor: img.textFactor || 1 /* #1485 */, ...(img.keyDrawn ? { keyDrawn: true } : {}) /* #2739 — the image draws its own key */, ...(img.stripSpec ? { stripSpec: img.stripSpec } : {}) /* TASKS.csv #3873 (a) — the choices the strip log window reopens with */, ...(img.stripFootPx > 0 ? { stripFootPx: img.stripFootPx } : {}) /* #4291 */, ...(img.logSheet ? { logSheet: img.logSheet } : {}) /* #5705 — its heading and keys as words, for the Hole log sheet */ };
+      return { id: img.id, type: "image", made: true /* TASKS.csv #6089 — a picture GeoStrix drew: never in a template */, label: img.label || "Snapshot", src: img.depthHeightAtCaptureM > 0 ? patternsAsVectors(img.src, img.naturalH) /* TASKS.csv #3875 - a strip log's pattern fills as vector tiles, not bitmaps */ : img.src, aspect, x: spot.x, y: spot.y, w, h, worldWidthAtCaptureM: img.worldWidthAtCaptureM, plotW: img.plotW ?? null, barDrawn: img.barDrawn, verticalExaggeration: img.verticalExaggeration ?? null /* #944 */, sectionAzimuth: Number.isFinite(img.sectionAzimuth) ? img.sectionAzimuth : null /* #1489 */, ...(img.sheetData ? { sheetData: img.sheetData } : {}), /* #5705 */ depthHeightAtCaptureM: img.depthHeightAtCaptureM ?? null /* #1480 */, planMap: !!img.planMap /* #1864 */, ...(img.planView && img.targetWorld && img.worldHeightAtTarget ? { mapsView: !!img.mapsView, planView: true, trueScale: true, targetWorld: img.targetWorld, worldHeightAtTarget: img.worldHeightAtTarget, cameraAzimuthDeg: 0, utmGrid: !!img.utmGrid, ...(img.mapsCapture ? { mapsCapture: img.mapsCapture } : {}) /* #3491 */ } : {}) /* #3194 — a Maps snapshot: north up at a known scale, for the coordinate grid */, naturalW: img.naturalW, naturalH: img.naturalH, legendItems: img.legendItems || null, sectionTabId: img.sectionTabId || null, textFactor: img.textFactor || 1 /* #1485 */, ...(img.keyDrawn ? { keyDrawn: true } : {}) /* #2739 — the image draws its own key */, ...(img.stripSpec ? { stripSpec: img.stripSpec } : {}) /* TASKS.csv #3873 (a) — the choices the strip log window reopens with */, ...(img.stripFootPx > 0 ? { stripFootPx: img.stripFootPx } : {}) /* #4291 */, ...(img.logSheet ? { logSheet: img.logSheet } : {}) /* #5705 — its heading and keys as words, for the Hole log sheet */ };
     });
     for (const a of additions) { const f = fits.get(a.id); if (f && Math.abs(a.w - f.w) < 0.5) a.autoFit = f; } // TASKS.csv #5228
     // TASKS.csv #1128 — a cross-section snapshot comes with its legend as a Layout element (movable, editable, bound to
@@ -981,12 +981,12 @@ export default function LayoutModule() {
       // the whole view can run off the page: Load from view brings the rest. #1482 — samples and grades first, and a line says what was left out
       const ranked = rankLegendGroups(items), kept = firstLegendGroups(ranked), left = legendGroupCount(ranked) - legendGroupCount(kept);
       if (newGroups.length) base.loadedGroups = newGroups.map((g) => g.label); // #3130 — its arrows record the order it is given
-      base.items = items.length ? (left > 0 ? [...kept, [tr("+ {n} more group(s): Load from view adds them", { n: left }), null, { heading: true }]] : kept) : [["Item", "#55606e"]];
+      base.items = items.length ? (left > 0 ? [...kept, [tr("+ {n} more group(s): Load from view adds them", { n: left }), null, { heading: true }]] : kept) : [["Item", "#55606e"]]; if (!items.length) base.typed = true; // #6089 — its rows are the person's
       // TASKS.csv #3419 — a page whose only map is one drill plan: the rows are the plan's own key, not the 3D View's (a copy, as a loaded legend is)
       const plans = elements.filter((el) => el.type === "drillplan");
       if (!only.length && plans.length === 1) {
         const pk = planKeyItems(drillPlanDrawing(plans[0], tableCollars || [], assays, assayElements, plannedHoles, planTraces(tableCollars || [], survey, project?.desurveyMethod), project?.desurveyMethod, project?.displayUnits));
-        if (pk.length) { base.items = pk; delete base.loadedGroups; }
+        if (pk.length) { base.items = pk; delete base.loadedGroups; delete base.typed; }
       }
       const viewports = elements.filter((el) => el.type === "viewport");
       if (viewports.length === 1) Object.assign(base, { boundViewportId: viewports[0].id, loadedItems: base.items, loadedCapturedAt: viewports[0].capturedAt || null }); // stamp: #2471
@@ -1141,30 +1141,33 @@ export default function LayoutModule() {
       const t = templateElements(elements);
       addLayoutTemplate(name.trim(), t.elements, pageFormat);
       setPanelTab("templates");
-      setTemplateMsg(t.dropped || t.cleared ? tr("Saved the template \"{name}\" in this project: the page's layout without this project's pictures ({d} snapshot(s) left out, {v} viewport(s) kept as empty frames to refresh).", { name: name.trim(), d: t.dropped, v: t.cleared }) : tr("Saved the template \"{name}\" in this project.", { name: name.trim() }));
+      setTemplateMsg(t.held ? tr("Saved the template \"{name}\", without this project's results ({n} left out).", { name: name.trim(), n: t.held }) /* #6089 */ : tr("Saved the template \"{name}\" in this project.", { name: name.trim() }));
     });
   };
   // TASKS.csv #1487 — a project template kept on this computer, for every project
   const [computerTplKey, setComputerTplKey] = useState(0);
+  // TASKS.csv #6089 — an older template, or someone else's, that still held results: said where it is kept, exported, read in or applied
+  const leftOutText = (n) => (n ? tr("Left out {n} result(s) of the project it was saved in.", { n }) : ""), withLeftOut = (n) => (text) => [text, leftOutText(n)].filter(Boolean).join(" ");
   const keepOnComputer = async (tpl) => {
     const r = await keepTemplateOnComputer(tpl);
     if (!r.ok) { setTemplateMsg(r.error); return; }
-    setTemplateMsg(r.replaced ? tr("Replaced the template \"{name}\" on this computer: every project now offers this version.", { name: tpl.name }) : tr("Kept the template \"{name}\" on this computer: every project offers it now.", { name: tpl.name }));
+    setTemplateMsg(withLeftOut(r.held)(r.replaced ? tr("Replaced the template \"{name}\" on this computer: every project now offers this version.", { name: tpl.name }) : tr("Kept the template \"{name}\" on this computer: every project offers it now.", { name: tpl.name })));
     setComputerTplKey((k) => k + 1);
   };
   const loadTemplate = async (tpl) => {
     if (elements.length && !await askConfirm(tr("Replace the current page with \"{name}\"? (Ctrl+Z undoes this.)", { name: tr(tpl.name) }))) return; // #1487 — layoutPages are in the undo history
     if (tpl.format) setLayoutPageFormat(activeLayoutPageId, tpl.format); // #1868 — a template keeps its paper size and orientation
     if (tpl.stock) { setElements(stockTemplateElements(tpl, Date.now(), { credit: !!credits, creditText: credits, shared: sharedTitleRows(layoutPages) /* #3714 */ })); setSelected(null); setPanelTab((t) => nextTab(t, "used")); return; } // #1868 — a starter template
-    const idMap = new Map(tpl.elements.map((el) => [el.id, `${el.type}_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`]));
-    setElements(relinkCopies(furnitureOfOnePictureReset(tpl.elements).map((el) => ({ ...el, id: idMap.get(el.id) || el.id })), idMap, true)); // #924; #3709 — a template saved before keeps no picture's bar, label or legend
+    // #924; #3709 — a template saved before keeps no picture's bar, label or legend; #6089 — nor any result
+    const put = templateOnPage(tpl, { stamp: Date.now(), planRows: planRowsOf, fitPlan: (plan) => fitDrillPlan(holesToFit(plan, tableCollars || [], plannedHoles), plan.w, plan.h, SCALE_PRESETS, planTraces(tableCollars || [], survey, project?.desurveyMethod)) });
+    setElements(put.elements); setTemplateMsg(put.held ? { text: leftOutText(put.held), page: true } : null); // page: the Page tab opens now (the page bar cut the line off in a narrow window)
     setSelected(null);
     setPanelTab((t) => nextTab(t, "used"));
   };
 
   // TASKS.csv #1868 — a template as a small file, so next year's report starts from it in another project
   const [templateMsg, setTemplateMsg] = useState(null);
-  const exportTemplate = (tpl) => saveFile({ suggestedName: `${String(tpl.name).replace(/[^\w.-]+/g, "_").slice(0, 60) || "template"}.geostrix-layout.json`, filters: [{ name: "GeoStrix layout template", extensions: ["json"] }], content: templateFile(tpl) });
+  const exportTemplate = async (tpl) => { const held = templateElements(tpl.elements).held, r = await saveFile({ suggestedName: `${String(tpl.name).replace(/[^\w.-]+/g, "_").slice(0, 60) || "template"}.geostrix-layout.json`, filters: [{ name: "GeoStrix layout template", extensions: ["json"] }], content: templateFile(tpl) }); if (held && r?.ok) setTemplateMsg(leftOutText(held)); }; // #6089
   const onTemplateFile = (e) => {
     const f = e.target.files?.[0]; e.target.value = ""; if (!f) return;
     if (f.size > 25 * 1024 * 1024) { setTemplateMsg(tr("That file is too large for a layout template.")); return; }
@@ -1172,7 +1175,7 @@ export default function LayoutModule() {
       try {
         const t = parseTemplateFile(text, f.name.replace(/\.(geostrix-layout\.)?json$/i, ""));
         addLayoutTemplate(t.name, t.elements, t.format);
-        setTemplateMsg(t.dropped ? tr("Imported the template \"{name}\" ({n} element(s)); {d} element(s) it could not use were left out.", { name: t.name, n: t.elements.length, d: t.dropped }) : tr("Imported the template \"{name}\" ({n} element(s)).", { name: t.name, n: t.elements.length }));
+        setTemplateMsg(withLeftOut(t.held)(t.dropped ? tr("Imported the template \"{name}\" ({n} element(s)); {d} element(s) it could not use were left out.", { name: t.name, n: t.elements.length, d: t.dropped }) : tr("Imported the template \"{name}\" ({n} element(s)).", { name: t.name, n: t.elements.length })));
       } catch (err) { setTemplateMsg(failure(tr("Couldn't import the template."), err, f.name)); }
     });
   };
@@ -2091,6 +2094,7 @@ export default function LayoutModule() {
             {gridBoundViewportId && !metersPerPx && <Note>{tr("Refresh that viewport once to get a scale to bind to.")}</Note>}
             {metersPerPx && <Note>{acrossFilled(tr("Grid spacing is {gridMeters} m on the ground, following that viewport."), { gridMeters })}</Note>}
           </div>
+          {templateMsg?.page && <Note warn role="status">{templateMsg.text}</Note>}
           <Note>{elements.length ? (<>{tr("Click an element to edit it, Ctrl+click for several.")}<MoreFold style={{ marginTop: 2, marginBottom: 0 }}>{tr("Drag handles to resize (Shift keeps the shape, Alt ignores guides); arrows nudge 1 mm, Shift+arrow 10 mm.")}</MoreFold></>) : tr("The sheet is empty: pick a sheet on the page.")}{/* TASKS.csv #993, #3939 — the page's interactions, said once where they are used */}</Note>
         </PanelPart>
         <PanelPart id="templates" tab={tab}>{/* TASKS.csv #18, #1868 — starter templates first, then this project's, this computer's, then Import */}

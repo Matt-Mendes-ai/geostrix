@@ -31,6 +31,6 @@ test("a real key: a plan coloured by series gives one row per series", () => {
 test("the Layout legend takes the plan's key when the page's only map is one drill plan (no viewport), else the view's rows as before", () => {
   const l = fs.readFileSync(new URL("../src/modules/LayoutModule.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
   assert.match(l, /const plans = elements\.filter\(\(el\) => el\.type === "drillplan"\);\n\s*if \(!only\.length && plans\.length === 1\) \{\n\s*const pk = planKeyItems\(drillPlanDrawing\(plans\[0\], tableCollars/);
-  assert.match(l, /if \(pk\.length\) \{ base\.items = pk; delete base\.loadedGroups; \}/);
+  assert.match(l, /if \(pk\.length\) \{ base\.items = pk; delete base\.loadedGroups; delete base\.typed; \}/);
   assert.match(l, /import \{ planKeyItems \} from "\.\.\/lib\/planKeyLegend\.js";/);
 });

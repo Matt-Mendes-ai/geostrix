@@ -55,7 +55,7 @@ export function sheetBoxElements({ format, credit = "", stamp = 0, figure, proje
   const out = [
     { id: `sheetbox_${stamp}`, type: "rect", x: box.x, y: box.y, w: box.w, h: box.h, stroke: INK, strokeWidth: 1.2, fill: "#ffffff", fillOpacity: 0 },
     { id: "title", type: "title", x, y: box.y + PAD + under, w: column, fontSize: 18, text: "{project}" },
-    text(`sheetname_${stamp}`, nameY, figure, 13, { fit: { h: 20, px: 13 } /* #6046: one line, over the rule */ }),
+    text(`sheetname_${stamp}`, nameY, figure, 13, { fit: { h: 20, px: 13 } /* #6046: one line, over the rule */, ...(String(figure || "").includes("{") ? {} : { made: figure }) /* #6089: a hole's or a section's name, never in a template */ }),
     rule(1, upper),
     rule(2, lower),
     text(`sheetfacts_${stamp}`, factsY, "{crs}\n{sheetdate}", 11),

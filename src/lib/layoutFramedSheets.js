@@ -108,7 +108,7 @@ export function framedLogPage({ format, credit = "", stamp, logo = null, project
   const by = (id) => items.find((e) => e.id === `${id}_${stamp}`), column = by("sheetname").w;
   const area = strip ? { x: box.x + 2 * PAD + column, y: box.y + PAD, w: 2 * column + PAD - (logo ? by("sheetlogo").w + 8 : 0), end: box.y + box.h - PAD } : { x: box.x + PAD, y: by("sheetrule1").y + 10, w: column, end: by("sheetrule2").y - 8 };
   if (facts) {
-    els.push({ id: `sheetlog_${stamp}`, type: "text", x: Math.round(area.x), y: Math.round(area.y), w: Math.round(area.w), fontSize: 11, text: facts });
+    els.push({ id: `sheetlog_${stamp}`, type: "text", x: Math.round(area.x), y: Math.round(area.y), w: Math.round(area.w), fontSize: 11, text: facts, made: facts /* #6089 */ });
     area.y += facts.split("\n").reduce((n, l) => n + textLines(l, area.w, 11), 0) * LINE + 6;
   }
   if (key.length) els.push({ id: `legend_${stamp}`, type: "legend", flow: true, items: key, frameWidth: 0, x: Math.round(area.x), y: Math.round(area.y), w: Math.floor(area.w), h: Math.floor(area.end - area.y) });
@@ -216,7 +216,7 @@ export function framedInterceptPage({ format, credit = "", stamp, logo = null, p
   const map = holeMapSvg(holes, new Set(kept.map((r) => String(r[0]))), Math.round(mapAt.w), Math.round(mapAt.h));
   const extra = map ? [
     { id: `legend_${stamp}`, type: "legend", flow: true, stack: true, items: map.others ? [inTable(), other()] : [inTable()], frameWidth: 0, x: Math.round(key.x), y: Math.round(key.y), w: Math.round(column), h: 36 },
-    { id: `sheetmap_${stamp}`, type: "image", label: "Holes", src: `data:image/svg+xml;base64,${btoa(map.svg)}`, ...mapAt, x: Math.round(mapAt.x), y: Math.round(mapAt.y), w: Math.round(mapAt.w), h: Math.round(mapAt.h), aspect: mapAt.w / mapAt.h }] : [];
+    { id: `sheetmap_${stamp}`, type: "image", made: true /* #6089 */, label: "Holes", src: `data:image/svg+xml;base64,${btoa(map.svg)}`, ...mapAt, x: Math.round(mapAt.x), y: Math.round(mapAt.y), w: Math.round(mapAt.w), h: Math.round(mapAt.h), aspect: mapAt.w / mapAt.h }] : [];
   return { stamp, elements: [el, ...items, ...extra], room };
 }
 const DIGITS = /\d+/;

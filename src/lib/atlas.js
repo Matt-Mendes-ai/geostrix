@@ -106,7 +106,7 @@ export function substituteTokens(text, values) {
 
 function substituteElement(el, values) {
   const next = { ...el };
-  if (typeof next.text === "string") next.text = substituteTokens(next.text, values);
+  if (typeof next.text === "string") { next.text = substituteTokens(next.text, values); if (next.text !== el.text) next.made = next.text; } // made: #6089 — left out of a template
   return next;
 }
 
@@ -232,7 +232,7 @@ export function layOutHolePage(holeId, templateElements, { collars, layers, incl
   let textPt = null, narrowed = 0, overlapping = 0, noHeading = false, logBox = null;
   if (holeHeading) { // #4300 — the hole id as the page's heading (text heights as drawn, so a tall template text counts)
     const sized = withTextHeights(elements), head = holeIdHeading(sized.list, page || undefined);
-    if (head) elements = [...elements, { ...head, text: substituteTokens(head.text, values) }]; else noHeading = true;
+    if (head) elements = [...elements, substituteElement(head, values)]; else noHeading = true;
   }
   if (built) {
     const sized = withTextHeights(elements); // #3875 - the texts as tall as they draw once their tokens are filled
@@ -252,7 +252,7 @@ async function buildOneHolePage(holeId, templateElements, { collars, layers, inc
   const laid = layOutHolePage(holeId, templateElements, { collars, layers, includeStripLog, page, holeHeading, built }), { box, textPt, narrowed, overlapping, noHeading } = laid;
   let elements = laid.elements;
   if (built) {
-    elements = [...elements, { id: `striplog_${holeId}_${Date.now()}`, type: "image", label: `Strip log — ${holeId}`, src: built.dataUrl, aspect: built.aspect, ...box, depthHeightAtCaptureM: built.depthHeightAtCaptureM ?? null /* #1480 */ }];
+    elements = [...elements, { id: `striplog_${holeId}_${Date.now()}`, type: "image", made: true /* #6089 */, label: `Strip log — ${holeId}`, src: built.dataUrl, aspect: built.aspect, ...box, depthHeightAtCaptureM: built.depthHeightAtCaptureM ?? null /* #1480 */ }];
   }
   noStripLog = includeStripLog && !stripLogFailed && !elements.some(isStripLogImage); // TASKS.csv #3710 — the hole has no log, no density and no assay track chosen: the page has no strip log, and the result says so
   return { name: String(holeId), elements, stripLogFailed, noStripLog, textPt, narrowed, overlapping, noHeading };

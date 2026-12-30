@@ -56,5 +56,6 @@ test("a second 'north' is not made when the page already has one", () => {
 
 test("wired: a template's elements pass through the reset when loaded", () => {
   const l = read("../src/modules/LayoutModule.jsx");
-  assert.match(l, /relinkCopies\(furnitureOfOnePictureReset\(tpl\.elements\)\.map\(/);
+  assert.match(l, /templateOnPage\(tpl, \{/); // #6089 — through templateElements, which resets it
+  assert.match(read("../src/lib/layoutTitleBlock.js"), /export function templateOnPage[^]*?const t = templateElements\(tpl\.elements\)/);
 });

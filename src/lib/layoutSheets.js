@@ -94,7 +94,7 @@ export function fillFrame({ format = null, credit = "", elements = [], selectedI
 // the arrow that sits in the frame's top band (over the easting labels) -> true: it is moved to fillFrame's north
 export const northInBand = (el, frame) => el?.type === "north" && (Number(el.x) || 0) + NORTH_W > frame.x && (Number(el.x) || 0) < frame.x + frame.w && (Number(el.y) || 0) < frame.y + EASTING_BAND && (Number(el.y) || 0) + NORTH_H > frame.y;
 
-const titleEl = (text, frame) => ({ id: "title", type: "title", x: M, y: 30, text, w: frame ? frame.page.w - 2 * M : 600 }); // #4268 — the page's width (was 600 px)
+const titleEl = (text, frame) => ({ id: "title", type: "title", x: M, y: 30, text, w: frame ? frame.page.w - 2 * M : 600, ...(/^\{project\}: (drill plan|best intercepts)$/i.test(text) ? {} : { made: text }) /* #6089: a section's or a hole's name */ }); // #4268 — the page's width (was 600 px)
 // TASKS.csv #5300 — a Plan map's key is held to this share of the page's width inside its margins (at least 260 px): a map layer with 100-character class names gave the key
 // 760 px of A4 landscape's 1,043 and the plan 110, its caption running off the sheet's left edge. A long label wraps in the key's box, and its rows take a second column.
 export const PLAN_KEY_SHARE = 0.36;
@@ -104,7 +104,7 @@ const legendEl = (items, frame, idSuffix, maxW = Infinity) => {
   const box = { ...legendBoxSize(items), w: Math.min(legendBoxSize(items).w, maxW) }, x = frame.page.w - M - box.w, y = Math.max(TOP + 40, frame.y); // under the north arrow
   // #5247 — a sized box keeps 40 px for its head over its rows (legendFit.js legendBoxFit): with the map layers' group headings the key lost its last rows to the bare legendBoxSize height
   const h = Math.max(box.h, 40 + 8 + items.reduce((n, it) => n + legendRowH(it), 0));
-  return { id: `legend_${idSuffix}`, type: "legend", items, x, y, w: box.w, h: Math.min(h, frame.s.scale.y - 12 - y) };
+  return { id: `legend_${idSuffix}`, type: "legend", made: true /* #6089: rows from the data, never in a template */, items, x, y, w: box.w, h: Math.min(h, frame.s.scale.y - 12 - y) };
 };
 // the starter's north arrow and 100 m bar, at the starter's places, for tieStarterFurniture to tie to the map or picture
 const furniture = (frame) => [{ id: "north", type: "north", x: frame.s.north.x, y: frame.s.north.y }, { id: "scale", type: "scale", x: M, y: frame.s.scale.y, meters: 100 }];
@@ -167,8 +167,8 @@ export function sectionSheet({ format = null, credit = "", source, presets, stam
   const w = L.fit ? L.fit.w : Math.min(L.room.w, L.room.h * aspect), h = L.fit ? L.fit.h : w / aspect;
   const pic = { ...source, id: `image_${stamp}`, x: frame.x, y: frame.y, w, h, aspect, boundTo: undefined, sheetCopy: true };
   const keyY = Math.max(TOP + 40, frame.y);
-  const key = !box ? null : L.under ? { id: `legend_${stamp}`, type: "legend", items, x: M, y: Math.round(frame.y + h + GAP), w: box.w, h: Math.min(box.h, frame.s.scale.y - 12 - Math.round(frame.y + h + GAP)) }
-    : { id: `legend_${stamp}`, type: "legend", items, x: frame.page.w - M - keyW, y: keyY, w: keyW, h: Math.min(keyH, frame.s.scale.y - 12 - keyY) };
+  const key = !box ? null : L.under ? { id: `legend_${stamp}`, type: "legend", made: true, items, x: M, y: Math.round(frame.y + h + GAP), w: box.w, h: Math.min(box.h, frame.s.scale.y - 12 - Math.round(frame.y + h + GAP)) }
+    : { id: `legend_${stamp}`, type: "legend", made: true, items, x: frame.page.w - M - keyW, y: keyY, w: keyW, h: Math.min(keyH, frame.s.scale.y - 12 - keyY) };
   const els = [titleEl(title, frame), pic, ...furniture(frame), key].filter(Boolean);
   // TASKS.csv #4612 — a tall section at the largest round scale its height allows left half the frame's width empty (1 : 5,000 because 1 : 2,500
   // was too tall). widen: the strip of section, in metres, that fills the frame's width at that same scale; the page module asks the section window
