@@ -20,13 +20,14 @@ const make = (more = {}) => ({ holes: [hole("DH-1", 0), hole("DH-2", 110)], poin
 const data = make();
 const rowsOf = (d) => reportIntercepts(sectionAssayRows(d), d.bestRule, d.holes).rows;
 
-let render;
+let render, mounted;
 test.before(async () => {
   const cache = path.join(here, "..", "node_modules", ".cache");
   mkdirSync(cache, { recursive: true });
   const out = path.join(mkTemp(path.join(cache, "gs-co6063-")), "sr.bundle.mjs"), resolveDir = path.join(here, "..", "src", "components");
   writeFileSync(out, buildSync({ stdin: { contents: 'export { default } from "./SectionReport.jsx";', resolveDir }, bundle: true, write: false, format: "esm", platform: "node", jsx: "transform", external: ["react", "react-dom"], loader: { ".js": "jsx" }, logLevel: "error" }).outputFiles[0].text);
   const { default: SectionReport } = await import(pathToFileURL(out).href), React = (await import("react")).default, { renderToStaticMarkup } = await import("react-dom/server");
+  mounted = async (props) => { const T = (await import("react-test-renderer")).default; let v; T.act(() => { v = T.create(React.createElement(SectionReport, { svgRef: null, contacts: [], labels: {}, ...props })); }); return { act: T.act, box: () => v.root.findAll((n) => n.type === "g" && n.props["data-result-box"] != null)[0], end: () => T.act(() => v.unmount()) }; };
   render = (props) => renderToStaticMarkup(React.createElement(SectionReport, { svgRef: null, contacts: [], labels: {}, ...props }));
 });
 const live = { onMoveLabel: () => {}, onCallouts: () => {} };
@@ -109,6 +110,25 @@ test("#6063 the title block's text: typed over, left out, marked when what it sa
   const other = make({ bestRule: { ...data.bestRule, dilution: 3 } });
   assert.match(render({ data: other, labels, ...live }), /Now: ≤ 3 m dilution/);
   assert.ok(!/Now:/.test(render({ data: other, labels, printing: true, ...live })));
+});
+
+test("#6063 a call-out let go at once stands where it was let go: the last step of the pointer counts, drawn or not; a press or a shake of 2 px moves nothing", async () => {
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  const moved = [], v = await mounted({ data, ...live, onMoveLabel: (key, off) => moved.push(off) });
+  const target = { ownerSVGElement: { getScreenCTM: () => ({ a: 1 }) }, setPointerCapture() {}, focus() {} }, at = (x, y) => ({ clientX: x, clientY: y, pointerId: 1, currentTarget: target, preventDefault() {} });
+  const p = v.box().props;
+  v.act(() => { p.onPointerDown(at(100, 100)); }); v.act(() => { v.box().props.onPointerMove(at(130, 110)); });
+  v.act(() => { const q = v.box().props; q.onPointerMove(at(160, 120)); q.onPointerUp(at(160, 120)); });
+  v.act(() => { const q = v.box().props; q.onPointerDown(at(100, 100)); q.onPointerMove(at(150, 90)); q.onPointerUp(at(150, 90)); });
+  v.act(() => { const q = v.box().props; q.onPointerDown(at(100, 100)); q.onPointerMove(at(102, 100)); q.onPointerUp(at(102, 100)); });
+  v.act(() => { const q = v.box().props; q.onPointerDown(at(100, 100)); q.onPointerUp(at(100, 100)); });
+  v.end();
+  assert.equal(moved.length, 2);
+  const [[x, y], [x2, y2]] = moved;
+  assert.deepEqual([x2 - x, y2 - y], [-10, -30], "from the same place, let go at (60, 20) and at (50, -10)");
+  const slow = await mounted({ data, ...live, onMoveLabel: (key, off) => moved.push(off) });
+  slow.act(() => { slow.box().props.onPointerDown(at(100, 100)); }); slow.act(() => { slow.box().props.onPointerMove(at(160, 120)); }); slow.act(() => { slow.box().props.onPointerUp(at(160, 120)); }); slow.end();
+  assert.deepEqual(moved[2], [x, y], "the same as a slow drag");
 });
 
 test("#6063 the handles are on the screen's own figure only", () => {

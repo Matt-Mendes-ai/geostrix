@@ -738,8 +738,8 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   const dragProps = (key, start = () => offsetOf(key)) => (onMoveLabel && !printing ? {
     style: { cursor: "move", touchAction: "none" },
     onPointerDown: (e) => { e.preventDefault(); /* #5701 — or the drag selects the text of the boxes it passes */ if (live) e.currentTarget.focus({ preventScroll: true }); /* #6063: and ends the typing elsewhere */ const m = e.currentTarget.ownerSVGElement.getScreenCTM(); if (!m) return; e.currentTarget.setPointerCapture(e.pointerId); dragRef.current = { x: e.clientX, y: e.clientY, k: m.a || 1, from: start() }; },
-    onPointerMove: (e) => { const d = dragRef.current; if (d && (drag?.key === key || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 3 /* #6063: a double-click moves nothing */)) setDrag({ key, off: [d.from[0] + (e.clientX - d.x) / d.k, d.from[1] + (e.clientY - d.y) / d.k] }); },
-    onPointerUp: () => { if (dragRef.current && drag) onMoveLabel(key, drag.off.map(Math.round)); dragRef.current = null; setDrag(null); },
+    onPointerMove: (e) => { const d = dragRef.current; if (d && (d.off || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 3 /* #6063: a double-click moves nothing */)) { d.off = [d.from[0] + (e.clientX - d.x) / d.k, d.from[1] + (e.clientY - d.y) / d.k]; setDrag({ key, off: d.off }); } },
+    onPointerUp: () => { const off = dragRef.current?.off; /* #6063: not the one last drawn, which can be a step behind */ if (off) onMoveLabel(key, off.map(Math.round)); dragRef.current = null; setDrag(null); },
   } : {});
   // #6063 — the text being typed. A call-out's is all of it, its hole's name on the first line; the title block's is one paragraph
   const autoText = (b) => { const at = spotOf(b.key), f = (at.two && b.two) || b; return [b.id, ...f.lines].map(plainText).join("\n"); };
