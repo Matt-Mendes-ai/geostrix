@@ -413,6 +413,7 @@ export default function GradeTonnageModal({ model, epsg, onClose, setModels = nu
           </table>
         </div>
         {one.error && <div role="alert" style={{ ...line, color: "var(--color-danger-icon-strong)" }}>{oneName}: {one.error.message}</div>}
+        {oneShown && rows.some((r) => one.rowAt(r.cutoff)?.surface === "whole") && <div data-one-surface="" style={line}>{tr("The surface used every hole.")}</div>}{/* #5990: drawn through the ore of the hole left out too */}
         {(anyVolumeOnly || partMeans || merged || needDens) && <div style={line}>{[anyVolumeOnly && tr("No density: weighted by volume, no tonnes."), partMeans && tr("* mean over the blocks with a value."), merged && tr("Partial blocks: filled share only."), needDens && tr("Blocks with none need a Density.")].filter(Boolean).join(" ")}</div>}{/* #3270; #4629; #5779: whole sentences in "In full" */}
         {solid && inside && <div style={line}>{insideMode === "share" ? tr("Inside \"{name}\": {a} wholly, {b} by their share, {c} outside.", { name: solid.name, a: inside.inside, b: inside.partial, c: inside.outside }) : tr("Inside \"{name}\": {a} by centre, {c} outside.", { name: solid.name, a: inside.inside, c: inside.outside })}{closureNote(solid)}</div>}
         <HeightsRecord params={model.params} />{/* #5543 */}

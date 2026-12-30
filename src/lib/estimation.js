@@ -242,7 +242,14 @@ export function countOk(okCounts, r) {
   if (r.okResidual) okCounts.residualHeld = (okCounts.residualHeld || 0) + 1; // #6052 — likewise
   if (r.okDriftHeld) okCounts.driftHeld = (okCounts.driftHeld || 0) + 1; // #4964 — the key only when a drift was held
 }
+// TASKS.csv #6055 with #5990 — opts.leaveOut: the estimate without that hole. A surface GeoStrix drew through every hole's ore (surface.made) is drawn again without it, as in the hole-out
+// check; surfaceMade: "again", or "whole" when it could not be. Any other surface stays
+function estimateWithout(points, { leaveOut, ...opts }) {
+  const w = surfaceWithout(points, opts), surface = w?.of ? w.of(leaveOut) : opts.surface;
+  return { ...estimateBlockModel(points.filter((p) => p.hole_id !== leaveOut), { ...opts, surface }), ...(w ? { surfaceMade: w.of && !w.kept ? "again" : "whole" } : {}) };
+}
 export function estimateBlockModel(samplePoints, opts) {
+  if (opts.leaveOut != null) return estimateWithout(samplePoints, opts);
   const { bounds, cellSize, method = "idw2", searchRadius = null, minSamples = 1, maxSamples = 16, minHoles = 1, maxPerHole = 0, lengthWeight = true, restrictToDomain = false, noCodeAsDomain = false } = opts; // noCodeAsDomain: #2541
   // TASKS.csv #1416 — the blocks any composite can reach (lib/blockReach.js): the budget counts them, the loop skips the rest
   // (opts.noReach: the whole box, for the tests that hold the two equal)
