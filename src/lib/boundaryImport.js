@@ -13,7 +13,7 @@ const withDatum = (note, ...codes) => { const d = [datumNote(codes[0], codes[1])
 import { t as tr } from "./i18n.js"; // TASKS.csv #1974 — the CRS notes in the interface language
 import { readsAsMineGrid, mineToProject, kmFromCollars, partsBox, isMineSource, mineSourceNote } from "./mineGrid.js"; // TASKS.csv #2586; isMineSource, mineSourceNote: #2684
 import { fileToLocal, tieOf } from "./localGridTie.js"; // TASKS.csv #2587
-import { placeIn, unsetProjectCrs } from "./adoptCrs.js"; // TASKS.csv #5417
+import { takeFileCrs } from "./geophysFileCrs.js"; // TASKS.csv #6060
 import { projectTargetEpsg } from "./projectTarget.js"; // TASKS.csv #5417
 
 // parsed: { features: [{ geometry, parts? }], geomType, epsg?, prjWkt? } (parseShapefileZip / a parseGeoPackage layer)
@@ -25,7 +25,7 @@ import { projectTargetEpsg } from "./projectTarget.js"; // TASKS.csv #5417
 // MGA numbers, 6,240 km from the collars, saying 'the project has no coordinate system yet'.
 // source / mineSource (TASKS.csv #2684): a Source CRS chosen in the Boundaries / Claims pane (components/SourceCrsField.jsx) over the file's
 // own: an EPSG code, or "mine" with mineSource = lib/mineGrid.js mineSourceOf(project) ('Local mine grid (no CRS)')
-const epsgOf = (parsed) => Number(parsed.epsg) || (parsed.prjWkt ? guessEpsgFromPrjWkt(parsed.prjWkt) : null) || null;
+export const epsgOf = (parsed) => Number(parsed.epsg) || (parsed.prjWkt ? guessEpsgFromPrjWkt(parsed.prjWkt) : null) || null;
 export const statesCrs = (parsed) => !!epsgOf(parsed); // TASKS.csv #6051
 export const partsOf = (features) => (features || []).flatMap((f) => (f.parts?.length ? f.parts : [f.geometry || []]));
 export async function vectorToBoundaryPolylines(parsed, projectEpsg, { mineGrid = null, collars = null, tie = null, source = null, mineSource = null } = {}) {
@@ -130,14 +130,15 @@ export function keptNote(src) { const note = tr("the project has no coordinate s
 // TASKS.csv #5417 (Codex review 2, A2-011) — src: the code the file states (a GeoJSON's 'crs' member; null when it states none and is not in
 // degrees). It was always read as degrees, so a file in UTM left the project with no CRS. batch: one import's files share it, so the second file
 // meets the CRS the first one gave the project (`project` is the one the import started with).
-export async function boundaryTarget({ project, batch = {}, src = 4326, points = [], fileName = null, setEpsg }) {
+// data: () => the store, gone: the pick's startBatch() (#6060 — asked first when the project's data would lie far from the file); batch.took: the CRS given, for the message. undefined: another project is shown
+export async function boundaryTarget({ project, batch = {}, src = 4326, points = [], fileName = null, setEpsg, data = null, gone = null }) {
   if (tieOf(project)) return null;
   let t = batch.epsg || projectTargetEpsg(project);
   if (!src) return t;
   await getProj4Def(src); // a registry code loads on demand (#834)
   if (!t && project?.crsSet === false && !project?.localGrid) {
-    t = unsetProjectCrs(src, placeIn(src, points), fileName);
-    if (t) { setEpsg(t); batch.epsg = t; }
+    t = await takeFileCrs({ project, src, points, fileName, data, batch, gone });
+    if (t) { setEpsg(t); batch.epsg = batch.took = t; }
   }
   if (t) await getProj4Def(Number(t));
   return t;

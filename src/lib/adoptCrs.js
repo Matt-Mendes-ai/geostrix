@@ -48,14 +48,14 @@ export function shouldOfferCrs({ isEmpty, currentEpsg, declaredEpsg }) {
 // its declared CRS without a question (#615, as the 3D View's import takes it), or for latitude / longitude the metric CRS of its place (`at`,
 // #1148); null when neither, and the import keeps the file's coordinates (projectTargetEpsg, #2287). It used to ask 'This project is empty and
 // its CRS is NAD83(CSRS) / UTM zone 9N' of an empty project, and to reproject a non-empty one's data into the placeholder without a word.
-export function unsetProjectCrs(declaredEpsg, at = null, fileName = null) {
+export function unsetProjectCrs(declaredEpsg, at = null, fileName = null, say = fileName != null) { // say: #6060 — a file asked about first is spoken of after the answer
   const d = Number(declaredEpsg);
   if (!(Number.isInteger(d) && d > 0) || !crsName(d)) return null;
   const foot = isFootCrs(d); // TASKS.csv #5334 — GeoStrix works in metres: a foot CRS is never taken, the file is converted into the metric CRS of its place
   if (!isGeographicCrs(d) && !foot) return d;
   if (foot && !at) at = areaCentre(d);
   const m = at && Number.isFinite(at.lon) && Number.isFinite(at.lat) ? crsCandidatesAt(at.lon, at.lat)[0] : null;
-  if (foot && m) sayConverted(fileName, m.name);
+  if (foot && m && say) sayConverted(fileName, m.name);
   return m?.code ?? null;
 }
 // #5334 — said here, for every importer (some set the CRS without a word); it stays until dismissed

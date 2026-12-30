@@ -12,7 +12,8 @@ import { Upload, Play, Download, Trash2, Sheet, MapPin, Save } from "./icons.js"
 import CardPane, { Chip } from "./CardPane.jsx"; // TASKS.csv #5779
 import { PanelFigures, PickBox, RowPick, Squares, StepBox, UnitBox } from "./tileParts.jsx";
 import { Segmented } from "./toolParts.jsx";
-import { useAskCrs } from "../modules/viewer/useAskCrs.js"; // TASKS.csv #6051
+import { useAskCrs, useFileCrs /* #6060 */ } from "../modules/viewer/useAskCrs.js"; // TASKS.csv #6051
+import { crsSetText } from "../lib/geophysFileCrs.js"; // TASKS.csv #6060
 import { useStore, useSetTaskProgress } from "../lib/store.jsx";
 import { parseTableFile, decodeTableBytes, toExportCsv } from "../lib/tabular.js";
 import { dcipRevision, newDcipLineId, placementChanged } from "../lib/dcipBind.js"; // TASKS.csv #4816
@@ -79,7 +80,7 @@ const askCurrentUnit = (needs) => {
 };
 
 export default function DcipPanel({ numInput, resultSlot = null }) {
-  const { terrain, project, voxelModels, addVoxelModelToTab, getProjectToken, startProjectJob /* #3953 */, dcipLines, saveDcipLine, removeDcipLine, attachDcipSection, projectIsEmpty, setEpsg } = useStore(), asking = useAskCrs(project); // asking: #6051 — the project's CRS, for a line placed by coordinates whose CRS no file states
+  const { terrain, project, voxelModels, addVoxelModelToTab, getProjectToken, startProjectJob /* #3953 */, dcipLines, saveDcipLine, removeDcipLine, attachDcipSection, projectIsEmpty, setEpsg } = useStore(), asking = useAskCrs(project), giveCrs = useFileCrs() /* #6060 */; // asking: #6051 — the project's CRS, for a line placed by coordinates whose CRS no file states
   const keptScope = scopeOf(getProjectToken()); // TASKS.csv #1284 — survives a tab switch
   const setTaskProgress = useSetTaskProgress();
   const fileRef = useRef(null);
@@ -104,18 +105,18 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
   const ubcRef = useRef(null);
   const [ubc, setUbc] = useState(null);
   const onUbcFiles = async (fileList) => {
-    const ask = asking();
+    const ask = asking(); let took = null;
     try {
       const files = [...(fileList || [])];
       const texts = await Promise.all(files.map((f) => f.text()));
-      let meshText = null, conText = null, chgText = null, topo = null, stations = null, inEpsg = null, nameHint = "";
+      let meshText = null, conText = null, chgText = null, topo = null, stations = null, inEpsg = null, stationName = "", nameHint = "";
       files.forEach((f, i) => {
         const t = texts[i], n = f.name.toLowerCase();
         if (isDcip2dMeshText(t)) { meshText = t; return; }
         if (looksLikeDcip2dModel(t)) { if (/\.chg$/.test(n) || /ip/.test(n) && !/\.con$/.test(n)) chgText = t; else conText = t; return; }
         const tp = parseDcip2dTopo(t);
         if (tp) { topo = tp; nameHint = nameHint || f.name.replace(/[_ -]?topo.*$/i, "").replace(/\.[a-z0-9]+$/i, ""); return; }
-        try { const sf = parseStationFile(t, f.name); const key = Object.keys(sf.lines)[0]; if (key != null && sf.lines[key].length >= 2) { stations = sf.lines[key]; inEpsg = sf.epsg || null; nameHint = nameHint || f.name.replace(/[_ -]?survey.*$/i, "").replace(/\.[a-z0-9]+$/i, ""); } } catch { /* not a station file */ }
+        try { const sf = parseStationFile(t, f.name); const key = Object.keys(sf.lines)[0]; if (key != null && sf.lines[key].length >= 2) { stations = sf.lines[key]; inEpsg = sf.epsg || null; stationName = f.name; nameHint = nameHint || f.name.replace(/[_ -]?survey.*$/i, "").replace(/\.[a-z0-9]+$/i, ""); } } catch { /* not a station file */ }
       });
       if (!meshText) { // TASKS.csv #3812 — a 3D UBC mesh (nx ny nz, then the origin) is a block model, not a line: said where it goes
         const k = texts.findIndex((t) => isUBCMeshText(t));
@@ -133,9 +134,10 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
       const name = (nameHint || files.find((f) => !/^dcinv2d|^ipinv2d/i.test(f.name) && /\.msh$/i.test(f.name))?.name.replace(/\.msh$/i, "") || tr("DCIP2D section {n}", { n: dcipLines.length + 1 })).trim();
       const rho = result.cells.resistivity.filter(Number.isFinite);
       const summary = tr("{nx} x {nz} mesh: {cells} cells kept ({air} air and {padding} padding cells left out), {x0}–{x1} m along the line, mesh {depth} m deep{rho}{ip}{topo}.", { nx: mesh.nx, nz: mesh.nz, cells: result.counts.cells.toLocaleString(), air: result.counts.air.toLocaleString(), padding: result.counts.padding.toLocaleString(), x0: core[0], x1: core[1], depth: Math.round(mesh.z[mesh.nz]), rho: rho.length ? tr("; resistivity {lo}–{hi} ohm·m", { lo: sig3(arrMin(rho)), hi: sig3(arrMax(rho)) }) : "", ip: chg ? tr("; with chargeability") : "", topo: topo ? tr("; mesh top at {z} m from the topography file", { z: topo.topElevation }) : tr("; no topography file: enter the mesh top elevation") });
+      if (pts.x0 !== "" && inEpsg && (took = await giveCrs({ src: inEpsg, points: stations, fileName: stationName })) === undefined) return; // #6060
       if (pts.x0 !== "" && !inEpsg && await ask(name, [{ x: Number(pts.x0), y: Number(pts.y0) }, { x: Number(pts.x1), y: Number(pts.y1) }]) === undefined) return; // #6051
       setUbc({ name, result, thick, sEnd, topElevation, pts, summary, placeNote, mesh, con, chg });
-      setMsg(null); setMesh3d(null);
+      setMsg(took ? { ok: true, text: crsSetText(took) } : null); setMesh3d(null);
     } catch (e) { setMsg({ ok: false, text: e.message }); }
   };
   const addUbcSection = () => {
@@ -150,7 +152,7 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
     saveDcipLine({ name, readings: [], rho: [], ip: null, line: placement, opts: { cell: String(thick) }, savedAt: ranAt, section: { result: slimDcipResult(result), line: placement, opts: { cell: String(thick), imported: "UBC-GIF DCIP2D" }, ranAt } });
     setLast({ result, geom: geomU, name, thick, obs: { readings: [], rho: [], ip: null }, imported: true });
     setUbc(null);
-    setMsg({ ok: true, text: tr("{name}: {cells} section cells added to the project (UBC-GIF DCIP2D import). Send it to the 3D view with the buttons under the section.", { name, cells: result.counts.cells.toLocaleString() }) + (name === asked ? "" : " " + keptAs(name)) });
+    setMsg({ ok: true, text: tr("{name}: {cells} section cells added (UBC-GIF DCIP2D import). Send it to the 3D view with the buttons under the section.", { name, cells: result.counts.cells.toLocaleString() }) + (name === asked ? "" : " " + keptAs(name)) });
   };
 
   useEffect(() => subscribeInversionJob((j) => setJob(j ? { ...j } : null)), []);
@@ -324,7 +326,9 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
     const unit = [...new Set(unitOf.values())].join(" / "); // said at the end
     const stated = read.find((x) => x.epsg)?.epsg;
     const { files, note: gridNote } = await stationFilesOntoGrid(project, read); // #5304
-    const crs = await adoptImportCrs({ project, projectIsEmpty, declaredEpsg: stated || null, fileName: read.find((x) => x.epsg)?.name || "" }); // #4966
+    const named = read.filter((x) => x.epsg && x.epsg === stated), took = await giveCrs({ src: stated, points: named.flatMap((x) => Object.values(x.lines || {}).flat()), fileName: named[0]?.name }); // #6060
+    if (took === undefined) return;
+    const crs = project?.crsSet === false && !project.localGrid ? { target: took } : await adoptImportCrs({ project, projectIsEmpty, declaredEpsg: stated || null, fileName: read.find((x) => x.epsg)?.name || "" }); // #4966
     if (!crs) return; // #5436 taken down
     const { adopted, target } = crs;
     if (adopted) setEpsg(adopted);
@@ -355,6 +359,7 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
     }
     setMsg({ ok: !problems.length, text: [
       tr("Kept {kept} lines in the project ({readings} readings).", { kept, readings: readings.toLocaleString() }),
+      crsSetText(took),
       gridNote.trim(),
       renamed.length ? keptAs(renamed.join(", ")) : "",
       unplaced.length ? tr("No stations found for: {names}. Place those lines before inverting.", { names: unplaced.join(", ") }) : "",
@@ -421,9 +426,11 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
   const applyStations = async (sf, lineKey) => {
     setStationFile(null);
     if (!sf.epsg && await asking()(sf.name, sf.lines[lineKey]) === undefined) return; // #6051
+    const took = await giveCrs({ src: sf.epsg, points: sf.lines[lineKey], fileName: sf.name }); // #6060
+    if (took === undefined) return;
     let list = sf.lines[lineKey].map((p) => ({ s: p.s, x: p.x, y: p.y, z: p.z }));
     let crsText = sf.crsNote ? ` (${sf.crsNote})` : "";
-    const dst = Number(projectTargetEpsg(project)); // #2242 — no reprojection INTO the placeholder while the CRS is not set (#2287's rule)
+    const dst = took || Number(projectTargetEpsg(project)); // #2242 — no reprojection INTO the placeholder while the CRS is not set (#2287's rule)
     const onto = await rowsOntoGrid(project, list, sf.epsg); // #5304
     if (onto) list = onto.rows;
     else if (sf.epsg && dst && sf.epsg !== dst) {
@@ -441,7 +448,7 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
     const scaleText = scale ? tr(fit.scale < 1 ? " Chaining scale {scale}: the file's distances are {v}% longer than the ground between the stations (slope chaining?) — applied to the 3D placement only." : " Chaining scale {scale}: the file's distances are {v}% shorter than the ground between the stations (slope chaining?) — applied to the 3D placement only.", { scale, v: Math.abs((1 / fit.scale - 1) * 100).toFixed(1) }) : "";
     const sp = parsed?.span;
     const reach = sp && (sp[0] < list[0].s || sp[1] > list[list.length - 1].s) ? ` Electrodes ${sp[0]}–${sp[1]} m reach past the stations (${list[0].s}–${list[list.length - 1].s} m).` : "";
-    setMsg({ ok: true, text: tr("{name}: line {lineKey}, {list} stations {s}–{s2} m{crsText}. Placed by a best fit, azimuth {azimuth}°; stations sit within {maxAcross} m of the line.{scaleText}{v}{reach}{v2}", { name: sf.name, lineKey, list: list.length, s: list[0].s, s2: list[list.length - 1].s, crsText, azimuth: fit.azimuth.toFixed(1), maxAcross: fit.maxAcross.toFixed(1), scaleText, v: zs.length >= 2 ? tr(" Ground profile from {zs} station elevations ({v}–{v2} m).", { zs: zs.length, v: arrMin(zs).toFixed(1), v2: arrMax(zs).toFixed(1) }) : tr(" The file has no elevations — terrain or the flat ground is used."), reach, v2: sf.other?.length ? tr(" Not stations: {v}.", { v: sf.other.map((o) => (/infin/i.test(o.name) ? tr("{name} (the remote \"infinite\" current electrode, for pole arrays)", { name: o.name }) : o.name)).join(", ") }) : "" }) + (onto?.note || "") });
+    setMsg({ ok: true, text: tr("{name}: line {lineKey}, {list} stations {s}–{s2} m{crsText}. Placed by a best fit, azimuth {azimuth}°; stations sit within {maxAcross} m of the line.{scaleText}{v}{reach}{v2}", { name: sf.name, lineKey, list: list.length, s: list[0].s, s2: list[list.length - 1].s, crsText, azimuth: fit.azimuth.toFixed(1), maxAcross: fit.maxAcross.toFixed(1), scaleText, v: zs.length >= 2 ? tr(" Ground profile from {zs} station elevations ({v}–{v2} m).", { zs: zs.length, v: arrMin(zs).toFixed(1), v2: arrMax(zs).toFixed(1) }) : tr(" The file has no elevations — terrain or the flat ground is used."), reach, v2: sf.other?.length ? tr(" Not stations: {v}.", { v: sf.other.map((o) => (/infin/i.test(o.name) ? tr("{name} (the remote \"infinite\" current electrode, for pole arrays)", { name: o.name }) : o.name)).join(", ") }) : "" }) + (onto?.note || "") + (took ? ` ${crsSetText(took)}` : "") });
   };
   const onStationFile = async (f) => {
     if (!f) return;

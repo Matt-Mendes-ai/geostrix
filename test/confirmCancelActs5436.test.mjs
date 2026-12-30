@@ -59,6 +59,7 @@ const LISTED = [
   ["src/lib/adoptCrs.js", "await confirm(text)", /a === null \? undefined/],
   ["src/components/PlannedHoleParts.jsx", "Every dip in {f} is positive", /flip === null\) return/],
   ["src/components/PlannedHoleParts.jsx", "Are the azimuths in {f}", /fromRef === null\) return/],
+  ["src/lib/geophysFileCrs.js", "const yes = await askConfirm(", /yes === null \|\| gone\?\.\(true\)\) return undefined/], // #6060
   ["src/modules/GeochemModule.jsx", "const ok = await askConfirm(", /ok === null\) return/],
   ["src/modules/GeochemModule.jsx", "const update = await askConfirm(", /update === null\) return/],
   ["src/modules/GeochemModule.jsx", "anyway? They sit on samples", /nothing was added/],

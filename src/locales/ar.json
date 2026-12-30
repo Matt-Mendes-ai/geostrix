@@ -9272,7 +9272,7 @@
   "X at {s} m": "X عند {s} م",
   "Y at 0 m": "Y عند 0 م",
   "Y at {s} m": "Y عند {s} م",
-  "{name}: {cells} section cells added to the project (UBC-GIF DCIP2D import). Send it to the 3D view with the buttons under the section.": "{name}: أُضيفت {cells} خلية مقطع إلى المشروع (استيراد UBC-GIF DCIP2D). أرسله إلى العرض ثلاثي الأبعاد بالأزرار أسفل المقطع.",
+  "{name}: {cells} section cells added (UBC-GIF DCIP2D import). Send it to the 3D view with the buttons under the section.": "{name}: أُضيفت {cells} خلية مقطع (استيراد UBC-GIF DCIP2D). أرسله إلى العرض ثلاثي الأبعاد بالأزرار أسفل المقطع.",
   "{nx} x {nz} mesh: {cells} cells kept ({air} air and {padding} padding cells left out), {x0}–{x1} m along the line, mesh {depth} m deep{rho}{ip}{topo}.": "شبكة {nx} x {nz}: {cells} خلية محفوظة (استُبعدت {air} خلية هواء و{padding} خلية حشو)، {x0}–{x1} م على طول الخط، عمق الشبكة {depth} م{rho}{ip}{topo}.",
   "Type the line's coordinates at distance 0 and at {sEnd} m (project CRS), or add the line's station file to the selection.": "اكتب إحداثيات الخط عند المسافة 0 وعند {sEnd} م (نظام إحداثيات المشروع)، أو أضف ملف محطات الخط إلى الاختيار.",
   "Placed from {n} stations (azimuth {az}°, chaining scale {scale}); the coordinates are taken as the project's CRS.": "وُضع من {n} محطة (سمت {az}°، مقياس التسلسل {scale})؛ تُؤخذ الإحداثيات بنظام إحداثيات المشروع.",
@@ -18951,5 +18951,6 @@
   "\"{name}\": the holes cross only extrapolated ground.": "«{name}»: لا تمر الثقوب إلا عبر أرض مستقراة.",
   "{n} hole(s) ({list})": "{n} ثقب ({list})",
   " Replaced {n} earlier row(s) in {v} — Ctrl+Z to undo.": " استُبدلت {n} من الصفوف السابقة في {v}؛ Ctrl+Z للتراجع.",
-  "structure picks": "قياسات البنى"
+  "structure picks": "قياسات البنى",
+  "In {crs}, {file} lies {km} km from your data.": "في {crs}، يقع {file} على بعد {km} كم من بياناتك."
 }

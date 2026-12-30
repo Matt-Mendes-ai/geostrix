@@ -9272,7 +9272,7 @@
   "X at {s} m": "X em {s} m",
   "Y at 0 m": "Y em 0 m",
   "Y at {s} m": "Y em {s} m",
-  "{name}: {cells} section cells added to the project (UBC-GIF DCIP2D import). Send it to the 3D view with the buttons under the section.": "{name}: {cells} células de seção adicionadas ao projeto (importação UBC-GIF DCIP2D). Envie-a à vista 3D com os botões sob a seção.",
+  "{name}: {cells} section cells added (UBC-GIF DCIP2D import). Send it to the 3D view with the buttons under the section.": "{name}: {cells} células de seção adicionadas (importação UBC-GIF DCIP2D). Envie-a à vista 3D com os botões sob a seção.",
   "{nx} x {nz} mesh: {cells} cells kept ({air} air and {padding} padding cells left out), {x0}–{x1} m along the line, mesh {depth} m deep{rho}{ip}{topo}.": "Malha {nx} x {nz}: {cells} células mantidas ({air} de ar e {padding} de preenchimento descartadas), {x0}–{x1} m ao longo da linha, malha com {depth} m de profundidade{rho}{ip}{topo}.",
   "Type the line's coordinates at distance 0 and at {sEnd} m (project CRS), or add the line's station file to the selection.": "Digite as coordenadas da linha na distância 0 e em {sEnd} m (CRS do projeto), ou adicione o arquivo de estações da linha à seleção.",
   "Placed from {n} stations (azimuth {az}°, chaining scale {scale}); the coordinates are taken as the project's CRS.": "Posicionada a partir de {n} estações (azimute {az}°, escala de encadeamento {scale}); as coordenadas são tomadas no CRS do projeto.",
@@ -18951,5 +18951,6 @@
   "\"{name}\": the holes cross only extrapolated ground.": "\"{name}\": os furos só atravessam terreno extrapolado.",
   "{n} hole(s) ({list})": "{n} furo(s) ({list})",
   " Replaced {n} earlier row(s) in {v} — Ctrl+Z to undo.": " Substituídas {n} linha(s) anteriores em {v}; Ctrl+Z para desfazer.",
-  "structure picks": "estruturas"
+  "structure picks": "estruturas",
+  "In {crs}, {file} lies {km} km from your data.": "Em {crs}, {file} fica a {km} km dos seus dados."
 }

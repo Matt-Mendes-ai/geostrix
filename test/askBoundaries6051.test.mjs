@@ -37,7 +37,7 @@ test("not asked: degrees, a project with a CRS, a local grid, a Source CRS chose
   assert.equal(w.asked.length, 0);
 });
 test("a GeoPackage table: the same question, before it is read into the project's CRS (its reader needs the app)", () => {
-  assert.match(geophysicsSource(), /if \(layer\.geomType !== "point" && !statesCrs\(layer\)\) await askBatchCrs\(batch, file, \(\) => partsOf\(layer\.features\)\);\n\s+const r = await vectorToBoundaryPolylines\(layer, batch\.epsg/);
+  assert.match(geophysicsSource(), /if \(layer\.geomType !== "point" && !statesCrs\(layer\)\) await askBatchCrs\(batch, file, \(\) => partsOf\(layer\.features\)\);\n\s+const r = await vectorToBoundaryPolylines\(layer, await shapeTarget\(batch, file, layer\)/);
   assert.deepEqual([{ epsg: null }, { epsg: 32609 }, { prjWkt: "LOCAL_CS[\"x\"]" }].map(statesCrs), [false, true, false]);
 });
 test("a second file that names another CRS goes into the one chosen for the first", async (t) => {
