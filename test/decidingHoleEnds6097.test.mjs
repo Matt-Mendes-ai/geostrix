@@ -44,3 +44,8 @@ test("#6098 a run at the toe is cut to the hole first, then held to the limit; t
   }
   for (const L of [147, 148, 149, 150, 151]) { const r = score(host, () => 2, L); assert.equal(r.metres, L); assert.equal(r.score, 1, `all of ${L} m: 100 %, never more`); }
 });
+
+test("#6099 one bit everywhere is one bit per metre, at any length", () => {
+  const H = cellsSampler(Array.from({ length: N }, (_, i) => ({ x: 0, y: 0, z: 2 * i, dx: 2, dy: 2, dz: 2, value: 1 })), null);
+  for (const L of [1, 2, 99, 100, 101, 147, 149, 150, 150.5]) { const r = entropyScoreHole(hole(L), H); assert.ok(Math.abs(r.metres - L) < 1e-9 && Math.abs(r.score - 1) < 1e-12, `${L} m: ${r.metres}`); }
+});

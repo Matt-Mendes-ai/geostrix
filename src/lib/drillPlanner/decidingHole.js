@@ -160,7 +160,7 @@ export function entropyScoreHole(hole, H, { step = STEP_M, rates = null, type = 
   let sum = 0, peak = 0, peakMd = null;
   for (let md = 0; md <= L + 1e-9; md += step) {
     const [x, y, z] = pointAt(hole.trace, md, hint), h = H.value(x, y, z);
-    sum += h * step;
+    sum += h * metresAt(md, step, L); // one step too many made 1 bit everywhere 1.02 bits per metre
     if (h > peak) { peak = h; peakMd = md; }
   }
   const { cost, money } = holeCost({ length: L }, rates, { type });
