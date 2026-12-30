@@ -368,16 +368,16 @@ export function buildZip(files) { // exported for TASKS.csv #328 (model export p
   const centralParts = [];
   let offset = 0;
   files.forEach(({ name, data }) => {
-    const nameBytes = strBytes(name);
+    const nameBytes = strBytes(name), utf8 = nameBytes.length > name.length ? 0x0800 : 0; // TASKS.csv #6075 — a name outside plain ASCII is marked as UTF-8 (Explorer read "Se├º├úo"), as in kmzZip.js
     const crc = crc32(data);
     const local = concat([
-      u32le(0x04034b50), u16le(20), u16le(0), u16le(0), u16le(0), u16le(0),
+      u32le(0x04034b50), u16le(20), u16le(utf8), u16le(0), u16le(0), u16le(0),
       u32le(crc), u32le(data.length), u32le(data.length),
       u16le(nameBytes.length), u16le(0), nameBytes, data,
     ]);
     localParts.push(local);
     const central = concat([
-      u32le(0x02014b50), u16le(20), u16le(20), u16le(0), u16le(0), u16le(0), u16le(0),
+      u32le(0x02014b50), u16le(20), u16le(20), u16le(utf8), u16le(0), u16le(0), u16le(0),
       u32le(crc), u32le(data.length), u32le(data.length),
       u16le(nameBytes.length), u16le(0), u16le(0), u16le(0), u16le(0), u32le(0),
       u32le(offset), nameBytes,
