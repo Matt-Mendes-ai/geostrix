@@ -18897,7 +18897,6 @@
   "{n} blocks left out: two {domain} codes tie.": "{n} blocos de fora: dois códigos de {domain} empatam.",
   "{n} blocks left out: no {domain} code.": "{n} blocos de fora: sem código de {domain}.",
   "Their nearest composite has no code ({c} of {all} have none). Tick 'No code is a domain' to fill them.": "O composto mais próximo não tem código ({c} de {all} não têm). Marque 'Sem código é um domínio' para preenchê-los.",
-  "{pct} % of the blocks lie beyond the holes, where MLS can overstate.": "{pct} % dos blocos ficam além dos furos, onde o MLS pode superestimar.",
   "{n} block centre(s) hold samples that disagree: mean used.": "{n} centro(s) de bloco têm amostras que divergem: foi usada a média.",
   ", residual held in {n}": ", resíduo limitado em {n}",
   "\"{label}\": most holes cut it more than once with other rock between: {n} sheets.": "\"{label}\": a maioria dos furos o corta mais de uma vez, com outra rocha no meio: {n} lâminas.",
@@ -18912,7 +18911,6 @@
   "About the share of the metal from the readings of the log that filled the unsampled metres": "Cerca da parcela do metal vinda das leituras da perfilagem que preencheram os metros sem amostra",
   "A block counts only if it meets every limit typed; a block missing a limited element is left out.": "Um bloco conta só se atende a todos os limites digitados; um bloco sem valor de um elemento limitado fica de fora.",
   "Runs from an Estimation result.": "Roda a partir de um resultado da Estimativa.",
-  "Choose a cap near the break in this table, and report the capped and uncapped models side by side.": "Escolha um corte perto da quebra nesta tabela e relate lado a lado os modelos com e sem corte.",
   "Set a search radius (default 50 m): without one, all {totalBlocksPreview} blocks use every sample, slowly.": "Defina um raio de busca (50 m é o padrão): sem ele, todos os {totalBlocksPreview} blocos usam todas as amostras, com lentidão.",
   "Share of composites (by length) and of blocks at or above this cut-off. More blocks: the grade was spread.": "Proporção de compostos (por comprimento) e de blocos iguais ou acima deste teor de corte. Mais blocos: o teor se espalhou.",
   "Its samples give the most metal at this cut-off. Without it: estimated again, brown when {p} % lower or more. Only listed holes were tested.": "Suas amostras dão a maior quantidade de metal neste teor de corte. Sem ele: estimado de novo, em marrom se cair {p} % ou mais. Só os furos listados foram testados.",
@@ -18994,7 +18992,6 @@
   "In {crs}, {file} lies {km} km from your data.": "Em {crs}, {file} fica a {km} km dos seus dados.",
   "The holes' GT is on the Maps tab's plan, as circles sized by GT.": "O GT dos furos está na planta da aba Mapas, como círculos dimensionados pelo GT.",
   "Along the plane of the {n} samples at or above {cutoff} {unit} ({dip}° towards {dir}°, {holes} holes), the cut-off of the grade shell \"{shell}\", as the grade shell searches.": "Ao longo do plano das {n} amostras iguais ou acima de {cutoff} {unit} ({dip}° para {dir}°, {holes} furos), o teor de corte do envelope de teor \"{shell}\", como o envelope de teor busca.",
-  "Along the plane of the {n} samples at or above {cutoff} {unit} ({dip}° towards {dir}°, {holes} holes), their 90th percentile, as the grade shell searches.": "Ao longo do plano das {n} amostras iguais ou acima de {cutoff} {unit} ({dip}° para {dir}°, {holes} furos), o seu percentil 90, como o envelope de teor busca.",
   "The search follows the plane of the samples at or above {cutoff} {unit} (an ellipsoid; choose \"No direction: a sphere\" for a sphere), there is": "A busca segue o plano das amostras iguais ou acima de {cutoff} {unit} (um elipsoide; escolha \"Sem direção: uma esfera\" para uma esfera), há",
   "{vertices} of {totalVertices} vertices under the brush ({triangles} triangles). Falloff is smooth to zero at the rim.": "{vertices} de {totalVertices} vértices sob o pincel ({triangles} triângulos). O decaimento é suave até zero na borda.",
   "Only the intervals whose field is at or above this value become altered samples.": "Só os intervalos cujo campo é igual ou superior a este valor se tornam amostras alteradas.",
@@ -19058,5 +19055,8 @@
   "Holes in ore": "Furos em minério",
   "How far each hole's ore lies from what its neighbours say": "A que distância o minério de cada furo fica do que dizem os vizinhos",
   "Maybe two lodes: {n} of {total} holes.": "Talvez dois filões: {n} de {total} furos.",
-  "The surface used every hole: the error reads low.": "A superfície usou todos os furos: o erro sai baixo."
+  "The surface used every hole: the error reads low.": "A superfície usou todos os furos: o erro sai baixo.",
+  "Along the plane of the {n} samples ≥ {cutoff} {unit} ({dip}° towards {dir}°, {holes} holes), their 90th percentile, as the grade shell searches.": "Ao longo do plano das {n} amostras ≥ {cutoff} {unit} ({dip}° para {dir}°, {holes} furos), o seu percentil 90, como o envelope de teor busca.",
+  "Choose a cap near the break in this table; report capped and uncapped models side by side.": "Escolha um corte perto da quebra nesta tabela; relate lado a lado os modelos com e sem corte.",
+  "{pct} % of blocks lie beyond holes, where MLS can overstate.": "{pct} % dos blocos ficam além dos furos, onde o MLS pode superestimar."
 }
