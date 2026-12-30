@@ -20,19 +20,42 @@ import { reprojectImageRGBA } from "./reprojectMore.js"; // TASKS.csv #3590
 import { arrMin, arrMax } from "./arrayStats.js"; // TASKS.csv #371 — no Math.min/max(...spread)
 import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the interface language
 
-function stripTrailingParams(url) {
-  return url.split("?")[0];
+// TASKS.csv #6069 — the address as it was typed. What it holds after the "?" used to be dropped, so a MapServer (…/mapserv?map=/maps/geology.map) answered with an error or
+// another map, and a server that wants a key refused. Now it all stays, character for character, but for the settings of a WMS / WFS request (every one GeoStrix sends is in this list): it sends its own, and what is
+// left of a request pasted from a browser (an old bbox, a style, exceptions as a picture, a start index) would spoil them. "#…" is never sent; "&amp;" is an address copied out of XML.
+const REQUEST_SETTINGS = new Set(("service request version wmtver updatesequence sections acceptversions acceptformats exceptions layers styles srs crs bbox width height format transparent bgcolor sld sld_body "
+  + "typename typenames namespace namespaces srsname outputformat count maxfeatures startindex resulttype propertyname sortby filter featureid resourceid storedquery_id").split(" "));
+const plain = (s) => { try { return decodeURIComponent(s.replace(/\+/g, " ")); } catch { return s; } };
+function readAddress(url) {
+  const [whole] = String(url).split("#"), q = whole.indexOf("?");
+  const pairs = q < 0 ? [] : whole.slice(q + 1).replace(/&amp;/gi, "&").split("&").filter(Boolean).map((raw) => { const i = raw.indexOf("="); return { raw, name: plain(i < 0 ? raw : raw.slice(0, i)).trim().toLowerCase(), value: i < 0 ? raw : raw.slice(i + 1) }; });
+  return { base: q < 0 ? whole : whole.slice(0, q), kept: pairs.filter((p) => !REQUEST_SETTINGS.has(p.name)) };
 }
 function buildQuery(baseUrl, params) {
-  const base = stripTrailingParams(baseUrl);
-  const qs = Object.entries(params).map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join("&");
+  const { base, kept } = readAddress(baseUrl);
+  const qs = [...kept.map((p) => p.raw), ...Object.entries(params).map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`)].join("&");
   return `${base}?${qs}`;
 }
-
-async function fetchText(url) {
-  const { arrayBuffer } = await fetchWebLayerUrl(url);
-  return new TextDecoder("utf-8").decode(arrayBuffer);
+// #6069 — a failure's own words can repeat the address (the server's page, the fetch itself), and the address can hold a key or a login. Of an address only the server's name stays in a
+// message, and none of the values typed after its "?", but for those that say which map or features were asked for.
+const TELLING = /^(map|time|cql_filter|viewparams|env|lang(uage)?)$/;
+function withoutAddress(message, baseUrl) {
+  const { base, kept } = readAddress(baseUrl);
+  let host = "", out = String(message);
+  try { host = new URL(base).host; } catch { /* not an address: nothing of it to look for */ }
+  out = out.replace(/\b(https?:\/\/)(?:[^\s\/?#"'<>]*@)?([^\s\/?#"'<>]+)([^\s?#"'<>]*)([?#][^\s"'<>]*)?/gi, (_, scheme, h, path, rest) => scheme + h + (h.toLowerCase() === host ? "/…" : path + (rest ? "?…" : "")));
+  const secret = [...kept.filter((p) => !TELLING.test(p.name)).map((p) => p.value), ...base.split("/").slice(3).filter((s) => s.length >= 16 && /\d/.test(s))]; // a key can be part of the path too
+  for (const v of secret.flatMap((s) => [s, plain(s), encodeURIComponent(plain(s))]).filter((s) => s.length >= 4).sort((a, b) => b.length - a.length)) out = out.split(v).join("…");
+  return out;
 }
+// a request and the reading of its answer; what fails says so without the address
+async function asking(baseUrl, params, read, opts) {
+  try { return await read(await fetchWebLayerUrl(buildQuery(baseUrl, params), opts)); } catch (err) {
+    if (isCancelledError(err)) throw err;
+    throw Object.assign(new Error(withoutAddress(err?.message ?? err, baseUrl)), err?.serverRejected ? { serverRejected: true } : {});
+  }
+}
+const fetchXml = (baseUrl, params) => asking(baseUrl, params, ({ arrayBuffer }) => parseXml(new TextDecoder("utf-8").decode(arrayBuffer)));
 
 function parseXml(text) {
   const doc = new DOMParser().parseFromString(text, "text/xml");
@@ -67,8 +90,7 @@ function num(v) { const n = parseFloat(v); return Number.isFinite(n) ? n : null;
 // its own <Name> (a pure grouping/container Layer with no Name isn't individually requestable via
 // GetMap, so it's skipped, matching how a real WMS client's layer tree works).
 export async function fetchWmsLayers(baseUrl) {
-  const xml = await fetchText(buildQuery(baseUrl, { SERVICE: "WMS", REQUEST: "GetCapabilities", VERSION: "1.1.1" }));
-  const doc = parseXml(xml);
+  const doc = await fetchXml(baseUrl, { SERVICE: "WMS", REQUEST: "GetCapabilities", VERSION: "1.1.1" });
   // TASKS.csv #840 — the largest GetMap image the server will draw (WMS 1.1.1 <Service><MaxWidth>/<MaxHeight>,
   // optional; most servers that omit it still cap a request somewhere around 2048-4096 px)
   const maxWidth = num(text(doc, "Service > MaxWidth")), maxHeight = num(text(doc, "Service > MaxHeight"));
@@ -150,22 +172,22 @@ export function defaultWmsArea(layerBboxLonLat, projectBboxLonLat) {
   return projectBboxLonLat || layerBboxLonLat || null;
 }
 async function getMapTile(baseUrl, layerName, [lonMin, latMin, lonMax, latMax], width, height, transparent, format, signal) { // signal: #3963
-  const url = buildQuery(baseUrl, {
+  return asking(baseUrl, {
     SERVICE: "WMS", REQUEST: "GetMap", VERSION: "1.1.1",
     LAYERS: layerName, STYLES: "", SRS: "EPSG:4326",
     BBOX: `${lonMin},${latMin},${lonMax},${latMax}`,
     WIDTH: width, HEIGHT: height, FORMAT: format, TRANSPARENT: transparent ? "TRUE" : "FALSE",
-  });
-  const { contentType, arrayBuffer } = await fetchWebLayerUrl(url, { signal });
-  if (contentType.includes("xml") || contentType.includes("text")) {
-    // A GetMap failure comes back as an XML exception with an image content-type NOT set — same
-    // exception shape GetCapabilities uses, so the same parser/message extraction applies.
-    const bodyText = new TextDecoder("utf-8").decode(arrayBuffer);
-    let message = tr("Server rejected the map request — check the layer name and area.");
-    try { message = parseXml(bodyText).querySelector("ServiceException, Exception")?.textContent?.trim() || message; } catch { /* fall through to the generic message */ }
-    throw new Error(message);
-  }
-  return createImageBitmap(new Blob([arrayBuffer], { type: contentType || format }));
+  }, ({ contentType, arrayBuffer }) => {
+    if (contentType.includes("xml") || contentType.includes("text")) {
+      // A GetMap failure comes back as an XML exception with an image content-type NOT set — same
+      // exception shape GetCapabilities uses, so the same parser/message extraction applies.
+      const bodyText = new TextDecoder("utf-8").decode(arrayBuffer);
+      let message = tr("Server rejected the map request — check the layer name and area.");
+      try { message = parseXml(bodyText).querySelector("ServiceException, Exception")?.textContent?.trim() || message; } catch { /* fall through to the generic message */ }
+      throw new Error(message);
+    }
+    return createImageBitmap(new Blob([arrayBuffer], { type: contentType || format }));
+  }, { signal });
 }
 
 export async function fetchWmsMapAsRaster({ baseUrl, layerName, bboxLonLat, projectEpsg, width, height, longPx = 1024, maxRequest = null, transparent = true, format = "image/png", onProgress, signal }) { // signal: TASKS.csv #3963 — a cancelled job stops its tile reads
@@ -224,8 +246,7 @@ export async function fetchWmsMapAsRaster({ baseUrl, layerName, bboxLonLat, proj
 // Chromium's XML parser and this app's other DOMParser-based parsers, e.g. shapefile .prj handling,
 // already rely on this) finds them without needing an explicit namespace resolver.
 export async function fetchWfsFeatureTypes(baseUrl) {
-  const xml = await fetchText(buildQuery(baseUrl, { SERVICE: "WFS", REQUEST: "GetCapabilities", VERSION: "2.0.0" }));
-  const doc = parseXml(xml);
+  const doc = await fetchXml(baseUrl, { SERVICE: "WFS", REQUEST: "GetCapabilities", VERSION: "2.0.0" });
   return Array.from(doc.querySelectorAll("FeatureType")).map((el) => ({
     name: text(el, "Name"),
     title: text(el, "Title") || text(el, "Name"),
@@ -273,16 +294,18 @@ function epsgFromCrsName(name) {
   return m ? Number(m[1]) : null;
 }
 async function wfsGetFeature(baseUrl, params, signal) { // signal: #3963
-  const { contentType, arrayBuffer } = await fetchWebLayerUrl(buildQuery(baseUrl, params), { signal });
-  const bodyText = new TextDecoder("utf-8").decode(arrayBuffer);
-  if (contentType.includes("xml")) throw Object.assign(new Error(parseXml(bodyText).querySelector("ServiceException, Exception")?.textContent?.trim() || tr("Server rejected the feature request — check the layer name.")), { serverRejected: true });
-  try { return JSON.parse(bodyText); } catch { throw new Error(tr("Try another layer: the server did not return valid GeoJSON. It may not support OUTPUTFORMAT=application/json, or it may need GML, which GeoStrix does not read.")); }
+  return asking(baseUrl, params, ({ contentType, arrayBuffer }) => {
+    const bodyText = new TextDecoder("utf-8").decode(arrayBuffer);
+    if (contentType.includes("xml")) throw Object.assign(new Error(parseXml(bodyText).querySelector("ServiceException, Exception")?.textContent?.trim() || tr("Server rejected the feature request — check the layer name.")), { serverRejected: true });
+    try { return JSON.parse(bodyText); } catch { throw new Error(tr("Try another layer: the server did not return valid GeoJSON. It may not support OUTPUTFORMAT=application/json, or it may need GML, which GeoStrix does not read.")); }
+  }, { signal });
 }
 const WFS_NORTHING_FIRST = new Set([2193]); // projected CRSs in this app whose EPSG axis order is northing, easting
 export async function fetchWfsFeaturesAsBoundary({ baseUrl, typeName, projectEpsg, maxFeatures = 2000, clipBboxLonLat = null, signal }) { // signal: TASKS.csv #3963
   const base = { SERVICE: "WFS", REQUEST: "GetFeature", VERSION: "2.0.0", TYPENAMES: typeName, OUTPUTFORMAT: "application/json", COUNT: maxFeatures };
   let areaProj = null;
-  if (clipBboxLonLat && projectEpsg && ![4326, 4269, 4617, 4258, 4283].includes(Number(projectEpsg))) {
+  const ownFilter = readAddress(baseUrl).kept.some((p) => p.name === "cql_filter"); // #6069 — a server takes a filter or a BBOX, not both: the area is then cut below
+  if (clipBboxLonLat && !ownFilter && projectEpsg && ![4326, 4269, 4617, 4258, 4283].includes(Number(projectEpsg))) {
     const [cxMin, cyMin, cxMax, cyMax] = clipBboxLonLat;
     const pts = [[cxMin, cyMin], [cxMax, cyMin], [cxMax, cyMax], [cxMin, cyMax]].map(([x, y]) => reprojectXY(x, y, 4326, projectEpsg));
     if (pts.every(Boolean)) areaProj = [arrMin(pts.map((q) => q.x)), arrMin(pts.map((q) => q.y)), arrMax(pts.map((q) => q.x)), arrMax(pts.map((q) => q.y))];
