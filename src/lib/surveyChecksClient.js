@@ -69,7 +69,7 @@ const numsPrint = (a) => printOf(a, (h, xs) => {
   for (let i = 0; i < xs.length; i++) h.num(xs[i]);
 });
 const terrainPrint = (t) => (t ? [t.gridW || 0, t.gridH || 0, numsPrint(t.bbox), numsPrint(t.elevations), numsPrint(t.noDataMask)].join(":") : "-");
-const collarsPrint = (cs) => printOf(cs, (h, xs) => { h.word(xs.length); for (const c of xs) { h.num(c?.x); h.num(c?.y); h.num(c?.z); } });
+const collarsPrint = (cs) => printOf(cs, (h, xs) => { h.word(xs.length); for (const c of xs) { h.num(c?.x); h.num(c?.y); h.num(c?.z); h.word((c?.zSuspect ? 1 : 0) + (!c?.zAssumed ? 0 : c.zAssumed === "terrain" ? 2 : 4)); /* #6082 */ } });
 // TASKS.csv #4665 — for the tests: requests waiting on the worker
 export const pendingRequests = () => pending.size;
 export function surveyChecksKey(survey, rows, terrain, collars) {

@@ -21,7 +21,7 @@ import { unitShell } from "../lib/unitVolumes.js";
 import { defaultCellSize, defaultCoverM, undrilledBlockCount, shellOwnCells, shellOrigin /* #5727 */, shellFills /* #5758 */, shellCellsVolume /* #2966 */ } from "../lib/undrilledZones.js"; // defaultCoverM: #2452; the run itself is in a worker (#2258)
 import { drilledSiteSpacing, holeTraces } from "../lib/evidenceSources.js"; // TASKS.csv #2452; drilledSiteSpacing: #2949; holeTraces: #3820
 import { traceSpacing, effectiveSpacing } from "../lib/traceSpacing.js"; // TASKS.csv #3820
-import { collarsForGround } from "../lib/collarGround.js"; // TASKS.csv #3582
+import { groundForWorker, collarVerdict } from "../lib/collarHandOff.js"; // TASKS.csv #6082
 import { collarsLookUnderground } from "../lib/pitShell.js"; // TASKS.csv #1557 — the ground between the collars (collarGround, in the worker since #2258); #2249: unless they are underground
 import { unitSupport } from "../lib/unitSupport.js"; // TASKS.csv #1725 — a one-hole / extrapolated shell is said
 import { t as tr } from "../lib/i18n.js";
@@ -138,16 +138,17 @@ export default function UndrilledZonesPane({ solids = [], onAdd, onClose, onPlan
     // #1557 — blocks above the ground are not the unit: the terrain, else the ground between the collars (as the pit shell, #1353)
     // TASKS.csv #2249 — collars drilled from underground are not the ground: 15 % of a 1 g/t shell (48 % of the 3 g/t) was dropped as "air"
     const ug = terrain ? null : collarsLookUnderground(collars, survey);
-    const onCollars = !terrain && !ug?.underground && collars.some((c) => Number.isFinite(c?.x) && Number.isFinite(c?.y) && Number.isFinite(c?.z));
+    const made = terrain ? null : collarVerdict(collars, survey); // #6082 — whether the collars make a ground: the worker's own rule
+    const onCollars = !!made && !made.why;
     const args = { solid: { positions: unit.positions, indices: unit.indices }, traces: t.traces, coverM: Number(coverM), cellM: Number(cellText) > 0 ? Number(cellText) : own ? own.cellM : 0, cellZM: cellZ > 0 ? cellZ : 0 /* #2966 */, origin, fills: own && !(Number(cellText) > 0) && !(Number(cellZText) > 0) ? shellFills(unit, voxelModels) : null /* #5758 */, insideOnly, minZoneM3: minText === "" ? null : Number(minText) || 0, minZoneBlocks: MIN_ZONE_BLOCKS /* #2256 — blank: under 8 blocks */ };
     const inputs = { unitId, coverM, cellText, cellZText, insideOnly, withPlanned, minText, assayedOnly /* #3345 */ }, unitName = unit.name;
     now().job?.cancel();
-    const j = runUndrilledZonesAsync(args, terrain ? { terrain } : onCollars ? { collars: collarsForGround(collars, survey) } : null); // #3582
+    const j = runUndrilledZonesAsync(args, terrain ? { terrain } : onCollars ? groundForWorker(collars, survey) : null); // #3582
     const pj = startProjectJob ? startProjectJob({ label: tr("Undrilled zones"), cancel: () => j.cancel() }) : noJob(tr("Undrilled zones")); // #5486 — closing its project stops the worker
     keep({ job: j, inputs, result: null, msg: null });
     j.promise.then((r) => {
       if (now().job !== j || r?.cancelled) return;
-      setResult({ ...r, unitName, coverM: Number(coverM), insideOnly, holes: t, groundFrom: terrain ? "terrain" : onCollars ? "collars" : null, underground: ug?.underground ? ug : null, inputs /* #1732 */ });
+      setResult({ ...r, unitName, coverM: Number(coverM), insideOnly, holes: t, groundFrom: terrain ? "terrain" : onCollars ? "collars" : null, fewReal: made?.why === "few" ? made : null /* #6082 */, underground: ug?.underground ? ug : null, inputs /* #1732 */ });
     }).catch((e) => { if (now().job === j) setMsg({ ok: false, notice: failedNotice(tr("The undrilled zones run failed."), e) }); })
       .finally(() => { pj.end(); if (now().job === j) keep({ job: null }); });
   };
@@ -237,8 +238,9 @@ export default function UndrilledZonesPane({ solids = [], onAdd, onClose, onPlan
               { id: "details", Icon: DetailsIcon, label: tr("Details"), onClick: () => setDetails(!details), on: details },
             ]} />
             <details open hidden={!details}><summary style={{ display: "none" }} /><div className="tl-card" data-undrilled-details="">
-              {result.underground && <div style={note}>{tr("No air was cut: the collars look underground ({upward} hole(s) drilled upward, {stacked} pair(s) stacked). Load a terrain to cut at the surface.", { upward: result.underground.upward, stacked: result.underground.stacked })}</div>}{/* #2249 */}
-              {result.aboveGroundCells > 0 && <div style={note}>{tr(result.groundFrom === "terrain" ? "{v} of the solid lies above the terrain and was left out (air, not the unit)." : "{v} of the solid lies above the ground between the collars and was left out (air, not the unit; load a terrain for the real surface).", { v: part(result.aboveGroundCells * result.cellVolume, unitV + result.aboveGroundCells * result.cellVolume) })}</div>}
+              {result.underground && <div style={note}>{tr("No air was cut: the collars look underground ({upward} hole(s) drilled upward, {stacked} pair(s) stacked). Load a terrain.", { upward: result.underground.upward, stacked: result.underground.stacked })}</div>}{/* #2249 */}
+              {result.fewReal && <div style={note}>{tr("No air was cut: only {n} of {m} collars give a ground elevation. Load a terrain.", { n: result.fewReal.real, m: result.fewReal.of })}</div>}{/* #6082 */}
+              {result.aboveGroundCells > 0 && <div style={note}>{tr(result.groundFrom === "terrain" ? "{v} of the solid lies above the terrain and was left out (air)." : "{v} of the solid lies above the ground between the collars and was left out (air; load a terrain for the real surface).", { v: part(result.aboveGroundCells * result.cellVolume, unitV + result.aboveGroundCells * result.cellVolume) })}</div>}
               {result.groundFrom === "collars" && <CollarLevelsNote collars={collars} survey={survey} /* TASKS.csv #3634: #3551's upward / station check too */ />}
               {result.ignored.zones > 0 && <div style={note}>{tr(result.ignored.zones === 1 ? "1 gap under {m} ({v}) left out." : "{n} gaps under {m} ({v}) left out.", { n: result.ignored.zones, v: part(result.ignored.cells * result.cellVolume), m: mm3(result.minZoneM3 ?? 0) }) /* #2256 — the size it was cut at */}</div>}
               <div style={note}>{tr(result.holes.planned ? "{drilled} drilled and {planned} planned holes; {b} m blocks. A block partly within reach of a hole counts in part." : "{drilled} drilled holes; {b} m blocks. A block partly within reach of a hole counts in part.", { drilled: result.holes.drilled, planned: result.holes.planned, b: result.cellZM > 0 && Math.abs(result.cellZM - result.cellM) > 1e-6 ? `${+result.cellM.toFixed(2)} × ${+result.cellM.toFixed(2)} × ${+result.cellZM.toFixed(2)}` : +result.cellM.toFixed(2) /* #2966 */ })}{result.holes.assumed ? " " + tr("{n} of the drilled holes have no survey and no azimuth / dip and are taken as vertical.", { n: result.holes.assumed }) : ""}{result.holes.proposed ? " " + tr("{n} collar(s) whose status is proposed are not counted.", { n: result.holes.proposed }) : ""}</div>

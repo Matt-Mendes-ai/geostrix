@@ -5,7 +5,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import Papa from "papaparse";
-import { collarGround, collarsForGround, surfaceCollars, undergroundCollars } from "../src/lib/collarGround.js";
+import { collarGround, collarsLookUnderground, surfaceCollars, undergroundCollars } from "../src/lib/collarGround.js";
+import { groundForWorker, collarSurface } from "../src/lib/collarHandOff.js"; // #6082
 import { normalizeHoleType } from "../src/lib/holeType.js";
 
 const read = (p) => fs.readFileSync(new URL(p, import.meta.url), "utf8").replace(/\r\n/g, "\n");
@@ -20,13 +21,15 @@ test("Macpass: the ground 13.8 m from TS083 / TS084 (1,533.85 m) is 1,534.2 m, n
   assert.ok(Math.abs(collarGround(untyped)(s.x + 13.8, s.y) - 1441.6) < 0.1, "the rehearsal's 92 m low");
 });
 
-test("collarsForGround: the 479 surface collars for the workers; a project with fewer than 3 left goes whole so the underground check still refuses it", () => {
-  assert.equal(collarsForGround(collars).length, 479);
-  assert.equal(collarsForGround(collars), surfaceCollars(collars));
-  const allUg = collars.slice(0, 40).map((c) => ({ ...c, attrs: { hole_type: "UDDH" } }));
-  assert.equal(collarsForGround(allUg), allUg);
+test("the workers' ground (collarHandOff.js, #6082) is of the 479 surface collars; a project that is all underground is still refused there", () => {
+  const s = collars.find((c) => c.hole_id === "TS083"), h = groundForWorker(collars), g = collarSurface(h.collars, h.survey);
+  assert.equal(surfaceCollars(h.collars).length, 479);
+  assert.equal(g.at(s.x + 13.8, s.y), collarGround(collars)(s.x + 13.8, s.y));
+  const allUg = groundForWorker(collars.slice(0, 40).map((c) => ({ ...c, attrs: { hole_type: "UDDH" } })));
+  assert.equal(collarSurface(allUg.collars, allUg.survey).why, "underground");
+  assert.ok(collarsLookUnderground(allUg.collars).underground);
   const none = collars.slice(0, 40);
-  assert.equal(collarsForGround(none), none, "the same array when nothing is left out");
+  assert.equal(surfaceCollars(none), none, "the same array when nothing is left out");
 });
 
 test("a hole that starts upward only in the survey is left out when the survey is passed (the pit tools, #3582)", () => {
@@ -42,12 +45,12 @@ test("a hole that starts upward only in the survey is left out when the survey i
 
 test("the pit, nested-pit, design and undrilled-zones panes send the ground collars; the pit tools pass the survey (source pins)", () => {
   for (const [f, re] of [
-    ["../src/components/PitShellPane.jsx", /\(phases\) => setBusy\(phases\), collarsForGround\(collars, survey\), byIn,/],
-    ["../src/components/PitDesignPane.jsx", /\{ \.\.\.opts, density: coded\.density \|\| 1 \}, terrain, collarsForGround\(collars, survey\),/],
-    ["../src/components/NestedPitsPane.jsx", /terrain, collars: collarsForGround\(collars, survey\), byModel/],
-    ["../src/components/UndrilledZonesPane.jsx", /\{ collars: collarsForGround\(collars, survey\) \}/],
+    ["../src/components/PitShellPane.jsx", /\(phases\) => setBusy\(phases\), groundForWorker\(collars, survey\), byIn,/],
+    ["../src/components/PitDesignPane.jsx", /\{ \.\.\.opts, density: coded\.density \|\| 1 \}, terrain, groundForWorker\(collars, survey\),/],
+    ["../src/components/NestedPitsPane.jsx", /terrain, ground: groundForWorker\(collars, survey\), byModel/],
+    ["../src/components/UndrilledZonesPane.jsx", /onCollars \? groundForWorker\(collars, survey\) : null/],
     ["../src/lib/pitShell.js", /collarGround\(collars, survey\) : null\); \/\/ survey: #3551/],
-    ["../src/lib/pitShell.js", /collarGround\(collars, survey \|\| undefined\) : null; \/\/ #1353; survey: #3582/],
+    ["../src/lib/pitShell.js", /collarSurface\(collars, survey \|\| undefined\); \/\/ survey: #3582/],
     ["../src/lib/modelGround.js", /collarGround\(pts, survey\)/],
     ["../src/components/PlannedHoleParts.jsx", /collarGround\(collars, survey \|\| undefined\)/],
     ["../src/components/DesignLinesPane.jsx", /collarGround\(collars, survey\)\), \[terrain, collars, survey\]/],

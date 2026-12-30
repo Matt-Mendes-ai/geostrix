@@ -6,13 +6,17 @@
 // readings sit tens to hundreds of metres below the ground close to a collar in plan: their drop is far steeper than any slope.
 // downholeLikeness(points, collars, groundAt) -> { n, withZ, compared, below, share, medianDropM, maxDropM, nearCollarShare,
 // isDownhole } or null (no elevations, or nothing to compare with). groundAt(x, y) -> z | NaN is optional (the terrain).
+// TASKS.csv #6082 — a collar whose elevation is not ground (0 m among far higher ones, a stray, or assumed at import) is still a collar in plan, never the ground beside it
+import { suspectElevationIds, elevationTrust } from "./collarElevationTrust.js";
+
 export const SAMPLE_MAX = 20000;
 export function downholeLikeness(points, collars, groundAt = null, { tolM = 10, slope = 0.2, padM = 15 } = {}) {
   const pts = (points || []).filter((p) => Number.isFinite(p?.x) && Number.isFinite(p?.y));
   const withZ = pts.filter((p) => Number.isFinite(p.z));
   const cs = (collars || []).filter((c) => Number.isFinite(c?.x) && Number.isFinite(c?.y) && Number.isFinite(c?.z));
+  const suspect = suspectElevationIds(collars), real = cs.filter((c) => c.zAssumed === "terrain" || (elevationTrust(c) === "measured" && !suspect.has(c.hole_id)));
   if (!withZ.length || (!cs.length && typeof groundAt !== "function")) return null;
-  const nearest = (p) => { let best = null, bd = Infinity; for (const c of cs) { const d = Math.hypot(c.x - p.x, c.y - p.y); if (d < bd) { bd = d; best = c; } } return { c: best, d: bd }; };
+  const nearest = (p, of) => { let best = null, bd = Infinity; for (const c of of) { const d = Math.hypot(c.x - p.x, c.y - p.y); if (d < bd) { bd = d; best = c; } } return { c: best, d: bd }; };
   const drops = [];
   let below = 0, nearCollar = 0, compared = 0;
   // TASKS.csv #3803 — the shares from a stride sample of at most SAMPLE_MAX points: a 250,000-point IP cloud against 84 collars took 1.8 s on the main
@@ -20,8 +24,8 @@ export function downholeLikeness(points, collars, groundAt = null, { tolM = 10, 
   const step = Math.max(1, Math.ceil(withZ.length / SAMPLE_MAX));
   for (let w = 0; w < withZ.length; w += step) {
     const p = withZ[w];
-    const nc = cs.length ? nearest(p) : null;
-    if (nc && nc.d <= padM) nearCollar++;
+    const any = cs.length ? nearest(p, cs) : null, nc = !any || real.length === cs.length ? any : real.length ? nearest(p, real) : null;
+    if (any && any.d <= padM) nearCollar++;
     let ground = typeof groundAt === "function" ? groundAt(p.x, p.y) : NaN, allow = tolM;
     if (!Number.isFinite(ground) && nc) { ground = nc.c.z; allow = tolM + slope * nc.d; } // a collar some way off: a hillside between
     if (!Number.isFinite(ground)) continue;

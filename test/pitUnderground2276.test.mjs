@@ -23,7 +23,7 @@ test("the pit shell and the pit series refuse a ground made of underground colla
 
 test("pit design, dumps and design strings do not use them either; the panes say why", () => {
   const rd = (p) => readFileSync(new URL(p, import.meta.url), "utf8");
-  assert.ok(rd("../src/lib/pitDesign.worker.js").includes('if (ug.underground) { self.postMessage({ failed: "underground", underground: ug }); return; }'));
+  assert.ok(rd("../src/lib/pitDesign.worker.js").includes('if (between?.why === "underground") { self.postMessage({ failed: "underground", underground: between.underground }); return; }'));
   for (const p of ["../src/components/DumpPane.jsx", "../src/components/DesignStringsPane.jsx"]) assert.ok(rd(p).includes(": ug?.underground ? null : collarGround(collars)), [terrain, collars, ug]);"), p);
   for (const p of ["../src/components/PitShellPane.jsx", "../src/components/NestedPitsPane.jsx", "../src/components/PitDesignPane.jsx"]) assert.ok(rd(p).includes("undergroundCollarsText(r)"), p); // #5288 — the one sentence lives in lib/mineDesignText.js, said once for the three panes
   assert.ok(rd("../src/lib/mineDesignText.js").includes('"The collars look like underground drill positions ({upward} hole(s) drilled upward'));
