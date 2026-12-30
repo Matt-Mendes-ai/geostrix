@@ -9,6 +9,7 @@ import { companionLayers, companionPreset, companionsThere } from "../src/lib/vi
 import { blankShare, skippedRowsText } from "../src/lib/viewer/importHelpers.js";
 import { guessMapping } from "../src/lib/layersImport.js";
 import { parseTableText } from "../src/lib/tabular.js";
+import { dbImportRecord } from "../src/lib/dbImports.js";
 globalThis.window ||= { dispatchEvent() {}, addEventListener() {}, removeEventListener() {} };
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 
@@ -98,6 +99,11 @@ test("one layer: the lines with no hole ID are a sentence of their own, and no b
   const rows = [{ h: "A", f: 0, l: "X" }, { h: "", f: 5, l: "" }, { h: "", f: "", l: "" }], at = { hole_id: "h", from: "f" };
   assert.deepEqual(blankShare(rows, "l", at), { blank: 1, total: 2 }, "a continuation row is its hole's; an empty line is no row");
   assert.deepEqual(blankShare(rows, "l"), { blank: 2, total: 3 });
+});
+
+test("a database table's record keeps the choices, not the message list: a reload would write its messages there and show none", () => {
+  const rec = dbImportRecord({ target: "litho", mapping: { value: "code" }, companionsOff: ["alt"], results: [{ text: "x" }], resultLead: "x", resultFrom: "PY", resultNoHole: 2 }, { profile: "p", table: "log" });
+  const text = JSON.stringify(rec); assert.match(text, /companionsOff/); assert.doesNotMatch(text, /result/);
 });
 
 test("the New project window passes the tile's layer on; the drop area and its Browse pass none", () => {
