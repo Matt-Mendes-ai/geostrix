@@ -44,7 +44,7 @@ test("#4104 no value in src is prefixed with '~' (it reads as a minus in Exo 2):
   // the two values of the screenshot
   const inv = read("src/components/InversionPanel.jsx");
   assert.match(inv, /\{nData\} stations × \{v\}\{nActiveEst\} underground cells", \{ nData: plan\.nData\.toLocaleString\(\), v: plan\.octree \? "" : "≈ "/);
-  assert.match(inv, /peak memory ≈ \{v3\}, ≈ \{v4\} s to build it/);
+  assert.match(inv, /peak memory ≈ \{v3\}, ≈ \{v4\} s to build, then/);
   // the sidecar's own messages, shown as they come (found live: "would need ~171.70 GB" under the estimate)
   const py = read("python-sidecar/app/geophys/potential.py") + read("python-sidecar/app/main.py");
   assert.doesNotMatch(py, /f"[^"\n]*~\{/);
@@ -82,7 +82,7 @@ test("#4104 the coverage line: 'every station' only when none is outside, else t
   assert.deepEqual(coverageCount({ outside: 3, total: 16633 }, { nData: 16633 }), { outside: 3, total: 16633 });
   assert.deepEqual(coverageCount(null, null), null);
   const inv = read("src/components/InversionPanel.jsx");
-  assert.match(inv, /covered\?\.outside === 0 \? tr\("The terrain covers every station\."\)[\s\S]*covered\?\.outside > 0 && [^\n]*tr\("\{n\} of \{total\} stations are outside the terrain and would be left out\."/);
+  assert.match(inv, /covered\?\.outside === 0 \? tr\("The terrain covers every station\."\)[\s\S]*covered\?\.outside > 0 && [^\n]*tr\("\{n\} of \{total\} stations outside the terrain would be left out\."/);
   assert.doesNotMatch(inv, /pct >= 99\.95/);
   assert.match(read("python-sidecar/app/geophys/potential.py"), /"stationsOutside": outside\}/);
 });
