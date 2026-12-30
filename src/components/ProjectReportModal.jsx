@@ -23,7 +23,7 @@ import { localStamp } from "../lib/localDate.js"; // TASKS.csv #5871
 // TASKS.csv #6001 — the report's Models and Planned holes, their Layout page and their part of the CSV
 import ReportTab from "./ProjectReportModels.jsx";
 import { useAssayStamp } from "./useAssayStamp.jsx"; // TASKS.csv #6087
-import { heading as reportName, reportFacts, reportNow, creditOf } from "./reportFacts.js"; // TASKS.csv #6091
+import { reportFacts, reportNow, creditOf } from "./reportFacts.js"; // TASKS.csv #6091
 import { reportCsvRows } from "../lib/projectReportText.js";
 import { reportPages } from "../lib/reportSheet.js";
 import { untouchedStarter } from "../lib/starterPage.js";
@@ -72,7 +72,7 @@ export default function ProjectReportModal({ store, onClose }) {
   }, [collars, survey, layers, assays, assayElements, surfaceSamples, surfaceElements, customLayers]);
 
   // TASKS.csv #6001
-  const heading = reportName(); // the dialog's name, seen (a JSX title= would count it as a tooltip)
+  const heading = tr("Project report"); // the dialog's name, seen (a JSX title= would count it as a tooltip)
   const { generatedSurfaces, voxelModels, plannedHoles } = store, [tab, setTab] = useState("data");
   const stampNow = useAssayStamp(assays), facts = useMemo(() => reportFacts({ project, collars, generatedSurfaces, voxelModels, plannedHoles }, stampNow), [project, collars, generatedSurfaces, voxelModels, stampNow, plannedHoles]);
   const { ctx, models, earlier, unsure } = facts; // unsure: #6087 — nothing leaves the window as "current" before it is known

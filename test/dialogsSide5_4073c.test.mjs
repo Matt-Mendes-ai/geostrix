@@ -34,7 +34,7 @@ const D = {
   ProjectReportModal: { steps: ["report"], help: false,
     reach: ["onClick: exportCSV, disabled: empty", '<StatCard label={tr("Drillholes")}', '<StatCard label={tr("Total metres")}', '<StatCard label={tr("Surface samples")}', 'tr("Drillhole log layer") : tr("Drillhole log layers")}',
       "<MiniTable rows={report.assayStats} />", "<MiniTable rows={report.surfaceStats} />", "overlayProps={backdropProps(onClose)}", 'cancelLabel={tr("Close")}'],
-    seen: { report: ["Length-weighted mean; QAQC inserts excluded{v}; all domains combined, not composited or capped.", "Import drillholes or surface samples to generate a report."] } },
+    seen: { report: ["Length-weighted mean; QAQC inserts excluded{v}; all domains combined, not composited or capped.", "Import holes or samples first."] } },
   BlockCalculatorModal: { steps: ["calculator"], help: true, // #5779: one window
     reach: ["setInputs((cur) => cur.map((y) => (y.key === x.key ? { ...y, var: v } : y)))", "setInputs((cur) => cur.filter((y) => y.key !== x.key))", "add([m])", "add(set)", "setFormula(e.target.value)", "onClick: run, disabled: !ready",
       "acRef.current?.abort()", "setName(e.target.value)", "setUnit(e.target.value)", "setLikeFirst(e.target.checked)", "onClick: addModel, disabled: !canAdd", 'openHelp("block-calculator")', "error={error}", 'tr("no value in a model")', 'tr("no number there (e.g. division by zero)")', "if (e.target.value === REST) add(set)", "const ready = namesOk &&"],
