@@ -93,7 +93,7 @@ export default function AddWebLayerModal({ onClose, addRaster, addBoundary, addM
         setResult({ ok: !raster.failedTiles, warn: !!raster.failedTiles, text: tr("Imported \"{title}\" as a raster drape: {w} × {h} px, ≈ {m} m pixels ({tiles} map requests).", { title, w: raster.width, h: raster.height, m: fmtM(raster.pixelM), tiles: raster.tiles }) + failedNote });
       } else {
         const clip = clipToArea && defaultBboxLonLat ? defaultBboxLonLat : null;
-        const boundary = await fetchWfsFeaturesAsBoundary({ baseUrl: url.trim(), typeName: selectedLayer.name, projectEpsg, clipBboxLonLat: clip, signal: job.signal /* #3963 */ });
+        const boundary = await fetchWfsFeaturesAsBoundary({ baseUrl: url.trim(), typeName: selectedLayer.name, projectEpsg, areaBboxLonLat: defaultBboxLonLat || null, clipBboxLonLat: clip, signal: job.signal /* #3963 */ });
         if (!(await landed(job))) return; // TASKS.csv #3953
         const title = selectedLayer.title || selectedLayer.name;
         const clipNote = boundary.clippedCount ? tr(" ({clippedCount} part(s) outside the project area were skipped)", { clippedCount: boundary.clippedCount }) : "";

@@ -1775,7 +1775,7 @@
   "Server rejected the request.": "رفض الخادم الطلب.",
   "Server rejected the map request — check the layer name and area.": "رفض الخادم طلب الخريطة — تحقق من اسم الطبقة والمنطقة.",
   "Can't reproject WGS84 into the project's EPSG:{projectEpsg} — unrecognized target CRS.": "تعذّرت إعادة إسقاط WGS84 إلى EPSG:{projectEpsg} للمشروع — نظام الإحداثيات الهدف غير معروف.",
-  "Server rejected the feature request — check the layer name.": "رفض الخادم طلب المعالم — تحقق من اسم الطبقة.",
+  "This layer is in EPSG:{code}, which GeoStrix doesn't read. Try another layer.": "هذه الطبقة في EPSG:{code}، وهو نظام لا يقرؤه GeoStrix. جرّب طبقة أخرى.",
   "Server didn't return valid GeoJSON — it may not support OUTPUTFORMAT=application/json (try a different layer, or this server may need GML support this app doesn't have).": "لم يُرجع الخادم GeoJSON صالحًا — قد لا يدعم OUTPUTFORMAT=application/json (جرّب طبقة أخرى، أو قد يتطلب الخادم دعم GML غير الموجود في هذا التطبيق).",
   "No features of this layer fall inside the project area.": "لا معالم من هذه الطبقة داخل منطقة المشروع.",
   "No features returned for this layer.": "لم تُرجع أي معالم لهذه الطبقة.",

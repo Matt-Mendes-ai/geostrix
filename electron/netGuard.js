@@ -128,9 +128,16 @@ async function guardedFetch(urlString, { timeoutMs = 60000, maxBytes = 64 * 1024
   }
 }
 
+// TASKS.csv #127, #6071 — what the window gets for a WMS / WFS request. A refusal can come with an HTTP error: its page goes along (body) so that the server's reason can be read whole.
+function webLayerReply(res) {
+  if (res.message) return { ok: false, status: res.status, message: res.message, ...(res.cancelled ? { cancelled: true } : {}) };
+  if (res.ok) return { ok: true, status: res.status, contentType: res.contentType, base64: res.buffer.toString("base64") };
+  return { ok: false, status: res.status, message: `Request failed (HTTP ${res.status}).`, body: /xml|text|json/.test(res.contentType) ? res.buffer.toString("utf8").slice(0, 20000) : "" };
+}
+
 // Slippy-map tile indices: integers, 0 <= z <= maxZoom, 0 <= x, y < 2^z.
 function validTileIndex(z, x, y, maxZoom = 15) {
   return [z, x, y].every(Number.isInteger) && z >= 0 && z <= maxZoom && x >= 0 && y >= 0 && x < 2 ** z && y < 2 ** z;
 }
 
-module.exports = { addressBlocked, urlBlockReason, guardedFetch, validTileIndex };
+module.exports = { addressBlocked, urlBlockReason, guardedFetch, webLayerReply, validTileIndex };

@@ -65,6 +65,15 @@ test("a local mine grid: its own numbers as before, never asked; a named CRS goe
   const w = await open(t, { setup: (s) => s.setLocalGridTie(tieFromOrigin({ lx: 1000, ly: 2000, wx: 500000, wy: 6000000, epsg: 32609 })), xy: M });
   await w.crs("32609"); await w.type(); near(await w.go(), [1000, 2000, 2000, 3000]); assert.equal(w.asked.length, 0);
 });
+test("#6073 what the control points are in: the project's coordinates while it has no CRS, its CRS once it has one", async (t) => {
+  for (const [setup, says] of [[null, /Control points are in\s*the project's coordinates(?! ·)/], [(s) => s.setLocalGrid("Mine"), /Control points are in\s*the project's coordinates(?! ·)/], [(s) => s.setEpsg(32609), /Control points are in\s*the project's CRS · EPSG:32609/]]) assert.match((await open(t, { setup, xy: M })).text(), says);
+});
+test("#6073 the sentence joins in every language, whatever follows", () => {
+  for (const l of ["es", "pt", "fr", "ar"]) {
+    const L = JSON.parse(readFileSync(new URL(`../src/locales/${l}.json`, import.meta.url), "utf8")), head = L["Control points are in"]; assert.ok(head, l);
+    for (const what of ["the project's CRS", "the project's coordinates", "Local mine grid (no CRS)"]) { assert.ok(L[what], `${l}: ${what}`); assert.doesNotMatch(`${head} ${L[what]}`, /(^|\s)(de el|a el|(em|de|por|a) (o|a|os|as)|(en|de|à) (le|les))\s/i, l); }
+  }
+});
 test("a .shp with no .prj: the placeholder is not named; with a project CRS the words are as before", async () => {
   assert.match((await boundaryCrsTransform({ box: [500000, 6000000, 500100, 6000100] })).note, /^neither the file nor the project states a coordinate system: the coordinates were kept as they are, check where it lies$/); // what is then said
   const g = geophysicsSource();

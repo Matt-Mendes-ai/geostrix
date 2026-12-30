@@ -192,7 +192,7 @@ export default function GeoreferencerModal({ onImport, onClose, projectEpsg }) {
         {/* TASKS.csv #290 — control-point CRS. Defaults to "same as project" */}
         <SourceCrsField near
           label={tr("Control points are in")} value={cpEpsg} onChange={(c) => chooseCp(c === "" ? "" : String(c))} mineGrid={mineChoice /* #2684 */}
-          defaultText={projectEpsg ? `${tr("the project's CRS")} · EPSG:${projectEpsg}` : tr("the project's CRS")}
+          defaultText={projectEpsg ? `${tr("the project's CRS")} · EPSG:${projectEpsg}` : tr("the project's coordinates") /* #6073: it has no CRS */}
           title={tr("The CRS of the coordinates printed on the scanned map (e.g. WGS 84, BC Albers); they are reprojected to the project's CRS before the fit.")}
         />
         {cpMine && mineChoice?.kind !== "local" && ( /* #2684 */
