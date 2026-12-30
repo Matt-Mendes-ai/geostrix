@@ -50,7 +50,7 @@ export function useImportPipeline(ctx) {
     dropOriginRef.current = p?.origin || null; // TASKS.csv #2660 — Cancel goes back where the drop was made
     const extra = [...(p?.notes || []), ...(p?.others?.length ? [notice("{names}: not a file the map or this import reads.", { names: p.others.slice(0, 4).join(", ") + (p.others.length > 4 ? "…" : "") })] : [])];
     if (extra.length) setNotices((q) => [...q, ...extra]);
-    if (p?.files?.length) run((x) => x.handleDrop({ preventDefault() {}, dataTransfer: { files: p.files } }));
+    if (p?.files?.length) run((x) => (p.as ? x.importPicked(p.files, p.as, true) : x.handleDrop({ preventDefault() {}, dataTransfer: { files: p.files } }))); // as: #6080
   });
   useModuleAction(["import-as-assays"], (_a, p) => { if (p?.file) run((x) => x.importAsAssays(p.file)); }); // TASKS.csv #4164 — the dialog's "What is this?" answer
   useModuleAction(["import-as-map-layer"], (_a, p) => { if (p?.file) run((x) => x.importAsMapLayer(p.file)); }); // TASKS.csv #4097 — the dialog's point map file

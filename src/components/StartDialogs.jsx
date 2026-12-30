@@ -66,6 +66,9 @@ function DropArea({ onFiles, multiple, accept, label, busy, inputRef }) {
   );
 }
 
+// TASKS.csv #6080 — the checklist tile's layer: one file picked there opens as that ("Other" is any file)
+const TILE_AS = { collars: "collars", survey: "survey", litho: "litho", assays: "assays", structure: "structure" };
+
 export default function StartDialogs({ reason = "launch", onClose, goTo }) {
   const store = useStore();
   const { project, terrain, addTerrain, setEpsg, projectIsEmpty, collars, startProjectJob } = store; // startProjectJob: TASKS.csv #3953
@@ -92,12 +95,13 @@ export default function StartDialogs({ reason = "launch", onClose, goTo }) {
   // imports (a terrain, the files dropped in step 2, the made ground) do not, so they mark it engaged first
   const engaged = useRef(false);
   useEffect(() => { if (shouldCloseStart({ empty: projectIsEmpty, engaged: engaged.current, sampleRequested: !!store.sampleRequest })) onClose?.(); }, [projectIsEmpty, store.sampleRequest]);
-  const sendFiles = (files) => { engaged.current = true; goTo?.("viewer"); requestModuleAction("import-dropped-files", { files }); }; // the 3D view's own entry (#2019)
-  const importFiles = async (files) => { // #3918 — a file the import can't place is asked about here, the rest go in; #5651 — by file set
+  const tilePicker = useRef(null), tileAs = useRef(null); // #6080
+  const sendFiles = (files, as) => { engaged.current = true; goTo?.("viewer"); requestModuleAction("import-dropped-files", { files, as }); }; // the 3D view's own entry (#2019)
+  const importFiles = async (files, as) => { // #3918 — a file the import can't place is asked about here, the rest go in; #5651 — by file set
     const tables = await textTables(files); // #5999
     const { send, ask } = startDropSplit([...unplaced.filter((u) => u.needs).flatMap((u) => u.files), ...files], tables); // a waiting file joins its companion
     setUnplaced((u) => [...u.filter((x) => !x.needs), ...ask]);
-    if (send.length) sendFiles(send);
+    if (send.length) sendFiles(send, as);
   };
   const next = () => { setStep(2); setNote(null); if (carried.length) { importFiles(carried); setCarried([]); } };
   const finish = async () => { // screen 3: the dialog gives way to a small card with the next steps and the data check's one line
@@ -288,10 +292,11 @@ export default function StartDialogs({ reason = "launch", onClose, goTo }) {
               </div>
             </div>
           ))}
+          <input ref={tilePicker} type="file" hidden multiple data-start-tile-files="" onChange={(e) => { const f = Array.from(e.target.files || []); e.target.value = ""; if (f.length) importFiles(f, tileAs.current); }} />{/* #6080 */}
           <div data-start-checklist="" className="gs-tile-grid">
             {rows.map((r) => (
               <Tile key={r.key} icon={r.done ? Check : r.bad ? TriangleAlert : ROW_ICON[r.key]} tone={r.done ? "var(--color-success-fg)" : r.bad ? "var(--color-warn-text)" : null}
-                label={r.label} detail={r.detail} title={r.what} data-row={r.key} data-done={r.done ? "1" : "0"} onClick={() => picker2.current?.click()} />
+                label={r.label} detail={r.detail} title={r.what} data-row={r.key} data-done={r.done ? "1" : "0"} onClick={() => { tileAs.current = TILE_AS[r.key]; tilePicker.current?.click(); }} />
             ))}
           </div>
           {rows.some((r) => r.bad) && <button data-btn-own="" type="button" style={{ ...link, marginTop: 6 }} onClick={() => { onClose?.(); goTo?.("viewer"); requestModuleAction("open-data-qc"); }}>{tr("Data QC")}</button>}{/* #5655 */}

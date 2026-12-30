@@ -6,7 +6,9 @@
 import { isDipMark } from "../dipSign.js"; // TASKS.csv #5739
 import { isNullText } from "../nullText.js"; // TASKS.csv #4163
 import { formationCompanion, namedLayers } from "../layersImport.js"; // TASKS.csv #5278; namedLayers: #5998
-import { perMineralOffer, isNamedMineral } from "../perMineralColumns.js"; // TASKS.csv #5998
+import { perMineralOffer, isNamedMineral, mineralPlan, singleMineralRows } from "../perMineralColumns.js"; // TASKS.csv #5998; the last two: #6080
+import { num } from "../layersImport.js";
+import { fillDownHoleIds, isBlankCode } from "./importHelpers.js";
 import { LAYER_META } from "../layers.js";
 import { layerOverlapOf } from "./layerOverlap.js";
 const RESERVED = new Set(["hole_id", "from", "to", "depth", "value", "extra", "values", "id", "tip", "color", "dip", "azimuth", "alpha", "beta", "type", "x", "y", "z"]);
@@ -104,9 +106,30 @@ export function companionLayers(target, headers, allRows, mapping = {}) {
 }
 // the columns those layers read
 export const companionColumnsOf = (list) => (list || []).flatMap((c) => c.mineralCols || [c.column]);
-// what the dialog starts with: ticked, except a layer that holds another file's rows for these holes (#1649), and all of them on a layer's own button (forced)
+// TASKS.csv #6080 — the layers this same file already filled, row for row (hole, From, To, value; its depths in feet too), so the same file again does not tick them again. A
+// corrected copy differs somewhere and stays ticked. -> [target]
+const FEET = 0.3048, AT = 1e3;
+export function companionsThere(list, { layers, rows, fileName } = {}) {
+  const name = String(fileName ?? "").replace(/ \(\d+ more queued\)$/, "");
+  return (list || []).filter((c) => {
+    const had = []; for (const r of layers?.[c.target] || []) if (r._src === name) had.push(r);
+    if (!had.length) return false;
+    const numeric = LAYER_META[c.target]?.numeric;
+    let src = fillDownHoleIds(rows || [], c.mapping).rows, m = c.mapping;
+    if (c.mineralCols) { const plan = mineralPlan("mnlgy", Object.keys(src[0] || {}), src, m, { mineralCols: c.mineralCols }); if (!plan || plan.mode !== "single") return false; ({ rows: src, mapping: m } = singleMineralRows(src, m, plan, plan.colourBy)); }
+    const key = (hole, from, to, value, k) => `${hole}\u0001${Math.round(from * k * AT)}\u0001${Math.round(to * k * AT)}\u0001${value}`;
+    const now = src.map((r) => ({ hole: String(r[m.hole_id] ?? "").trim(), from: num(r[m.from]), to: num(r[m.to]), value: numeric ? num(r[m.value]) : String(r[m.value] ?? "").trim(), extra: m.extra ? num(r[m.extra]) : undefined }))
+      .filter((r) => r.hole && Number.isFinite(r.from) && (numeric ? Number.isFinite(r.value) : !isBlankCode(r.value)));
+    if (now.length !== had.length) return false;
+    const val = (v, extra) => (m.extra ? `${v} ${extra}` : v), count = new Map();
+    for (const r of had) { const k = key(r.hole_id, r.from, r.to, val(numeric ? r.value : r.as_logged ?? r.value, r.extra), 1); count.set(k, (count.get(k) || 0) + 1); }
+    return [1, FEET].some((k) => { const left = new Map(count); return now.every((r) => { const at = key(r.hole, r.from, r.to, val(r.value, r.extra), k), n = left.get(at) || 0; left.set(at, n - 1); return n > 0; }); });
+  }).map((c) => c.target);
+}
+// what the dialog starts with: ticked, except a layer that holds another file's rows for these holes (#1649) or already these (#6080), and all of them on a layer's own button (forced)
 export function companionPreset(list, { layers, rows, fileName, forced = false } = {}) {
-  const off = (list || []).filter((c) => !c.known && (forced || layerOverlapOf(layers, c.target, c.mapping, rows || [], fileName))).map((c) => c.target);
+  const there = new Set(companionsThere(list, { layers, rows, fileName }));
+  const off = (list || []).filter((c) => there.has(c.target) || !c.known && (forced || layerOverlapOf(layers, c.target, c.mapping, rows || [], fileName))).map((c) => c.target);
   return { companionsOff: off.length ? off : undefined };
 }
 // the ones left ticked in the dialog; off: modal.companionsOff, the layers unticked

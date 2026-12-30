@@ -236,7 +236,8 @@ export function perMineralLayers(allRows, mapping, plan, fileName, totalLabel = 
 export const MIN_CODE_COL = "__min_code", MIN_TOTAL_COL = "__min_total";
 export function singleMineralRows(allRows, mapping, plan, colourBy = "dominant") {
   const cols = plan.cols.map((c) => c.col);
-  const rows = []; let none = 0, outside = 0;
+  const rows = []; let none = 0, outside = 0, noHole = 0;
+  const empty = (r) => mapping?.hole_id && [mapping.hole_id, mapping.from].every((c) => String(r?.[c] ?? "").trim() === ""); // TASKS.csv #6080 — a line with no hole ID and no depth is no interval
   for (const r of allRows || []) {
     let total = 0, best = null, bestV = -Infinity, any = false;
     for (const c of cols) {
@@ -246,7 +247,7 @@ export function singleMineralRows(allRows, mapping, plan, colourBy = "dominant")
       any = true; total += v;
       if (v > bestV) { bestV = v; best = c; }
     }
-    if (!any || total <= 0) { none++; continue; }
+    if (!any || total <= 0) { if (empty(r)) noHole++; else none++; continue; }
     if (plan.composition) { // #3052 — the dominant component, MIXED where it is under the threshold; the value is its share, not the total (100)
       const code = bestV < plan.mixedBelow ? MIXED : componentCode(best, plan.composition.prefix);
       rows.push({ ...r, [MIN_CODE_COL]: code, [MIN_TOTAL_COL]: String(Math.round(bestV * 1e6) / 1e6) });
@@ -261,7 +262,7 @@ export function singleMineralRows(allRows, mapping, plan, colourBy = "dominant")
     for (const t of c.companions || []) customFields.push({ column: t, name: t });
   }
   // #3052 — a composition keeps its share as the field above; only the Mineralization layer has an amount of its own (extra)
-  return { rows, mapping: { ...mapping, value: MIN_CODE_COL, ...(!plan.composition || plan.target === "mnlgy" ? { extra: MIN_TOTAL_COL } : {}) }, customFields, none, outside };
+  return { rows, mapping: { ...mapping, value: MIN_CODE_COL, ...(!plan.composition || plan.target === "mnlgy" ? { extra: MIN_TOTAL_COL } : {}) }, customFields, none, outside, noHole };
 }
 
 // the import's plan from the dialog's data, or null when the box does not apply (or every mineral was unticked: the import is the value column)

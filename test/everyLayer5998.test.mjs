@@ -55,7 +55,7 @@ test("dropped with another file: asked, not committed; Import puts every ticked 
   assert.deepEqual([...new Set(S.layers.alt.map((r) => r.value))].sort(), ["Chl", "Ser"]);
   assert.equal(S.layers.vein.length, 2);
   assert.deepEqual([...new Set(S.layers.mnlgy.map((r) => r.value))].sort(), ["MT", "PY"]); assert.equal(S.layers.mnlgy.length, 8);
-  assert.match(said(S), /its "LITH CODE" column also filled Lithology; its "ALTN MIN1" column also filled Alteration; /);
+  assert.match(said(S), /Lithology from LITH CODE \(12 rows\); Alteration from ALTN MIN1 \(12 rows\); /); // one message for the file: #6080
 });
 
 test("an unticked layer is left out", async () => {

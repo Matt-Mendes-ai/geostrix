@@ -20,7 +20,7 @@ test("(2) the convergence is said as a direction (grid = true + 1.14: grid north
 });
 
 test("(3) a blank code is said once; (5) a numeric layer gets no code note, and a small share is not '0 %'", () => {
-  assert.ok(pipe.includes(`skippedRowsText(blankRows ? dropped.filter((d) => d.reason !== "no code") : dropped, allRows.length)`));
+  assert.ok(pipe.includes(`skippedRowsText(blankRows ? dropped.filter((d) => d.reason !== "no code") : dropped, allRows.length, { noHole: !results })`));
   assert.match(modal, /modal\.target !== "custom" && !LAYER_META\[modal\.target\]\?\.numeric \/\* #2900 \(5\)/);
   assert.equal((modal.match(/pct: blankPct\(b\.blank, b\.total\)/g) || []).length, 2);
 });
