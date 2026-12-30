@@ -72,6 +72,7 @@ import { contactCoverage } from "../../lib/contactCoverage.js"; // TASKS.csv #31
 import { axisResolution, blockCellsM } from "../../lib/modelResolution.js"; // TASKS.csv #2624
 import { faultFromIndex, surfacePackages, unitPackage, contactSurface, contactPackage, movePointsToUnconformities } from "../../lib/viewer/stackPackages.js"; // TASKS.csv #1309
 import { makeEnsembleCounter, quantile, gridValuesToCells } from "../../lib/ensembleProbability.js"; // TASKS.csv #757
+import { surfaceRole } from "../../lib/surfaceRole.js"; // TASKS.csv #6103
 import { sequentialStops } from "../../lib/inversion.js"; // TASKS.csv #757
 import { terrainGrid, unitRaster, mapAgreement } from "../../lib/predictedMap.js"; // TASKS.csv #758 // TASKS.csv #568
 import { sectionGrid, pickSections, packUnits, sectionZRange } from "../../lib/modelSection.js"; // TASKS.csv #759
@@ -925,9 +926,8 @@ export function createModellingRuns(ctx, mcRef) {
     // TASKS.csv #1684 — a "Base of X" run (one overburden_base surface): GemPy's block labels the volume UNDER a surface with
     // that surface's unit, but here the unit lies ABOVE its base and what lies below is not modelled, so the labels are
     // swapped before the model check, the volumes, the sections and "Add as block model" read them
-    const baseRun = specs.length === 1 && specs[0].type === "overburden_base";
-    const bodyRun = specs.length === 1 && (specs[0].type === "dyke" || specs[0].type === "breccia_body"); // #5588: all under its top, to the box floor, is not the body: no volume for it
-    if (res.block && baseRun) res.block = { ...res.block, labels: [specs[0].meshName, ...res.block.labels.slice(1).map(() => null)] };
+    const role = surfaceRole(specs), baseRun = role.base, bodyRun = role.body; // #6103 — the spread below reads the same; bodyRun: #5588, all under its top, to the box floor, is not the body: no volume for it
+    if (res.block) res.block = role.block(res.block);
     if (res.block) {
       const codeToUnit = new Map();
       specs.forEach((sp) => { if (!sp.mcode) (sp.codes || [sp.meshName]).forEach((c) => codeToUnit.set(c, sp.meshName)); });
@@ -1199,7 +1199,7 @@ export function createModellingRuns(ctx, mcRef) {
         if (!r.ok) { if (r.cancelled) break; failed++; continue; }
         if (r.block?.ids?.length) { // #757
           if (!counter) {
-            counter = makeEnsembleCounter(r.block.ids.length, r.block.labels.length); blockMeta = r.block;
+            counter = makeEnsembleCounter(r.block.ids.length, r.block.labels.length); blockMeta = role.block(r.block); // #6103
             // TASKS.csv #1029 — the cells above the ground (same box every realisation), left out of P(), entropy and the volumes
             if (clipGround) { // #2470
               const o = originRef.current, real = (q) => ({ x: q.x + o.x, y: q.y + o.y, z: q.z + o.z });
@@ -1311,9 +1311,9 @@ export function createModellingRuns(ctx, mcRef) {
           note: tr("Shares of realizations under the sigmas entered: a sensitivity ensemble, not a posterior probability."), generatedAt: new Date().toISOString() };
         const volLines = [];
         blockMeta.labels.forEach((label, k) => {
-          if (label == null) return;
+          if (label == null || !role.bounded(clipGround)) return; // #6103
           const cells = gridValuesToCells(outExtent, outRes, er.prob[k], o, (v) => v > 0, map);
-          if (cells.length) addOwn({ name: `P(${label}): share of ${er.runs} realizations`, source: "gempy-ensemble", cells, min: 0, max: 1, colorMode: "continuous", stops: sequentialStops(0, 1), params: { ...common, value: `share of realizations in which the cell is ${label} (0-1)` } });
+          if (cells.length) addOwn({ name: `P(${label}): share of ${er.runs} realizations`, source: "gempy-ensemble", cells, min: 0, max: 1, colorMode: "continuous", stops: sequentialStops(0, 1), params: { ...common, value: `share of realizations in which the cell is ${label} (0-1)${role.base ? ", above its base and below the ground" : ""}` } });
           const vols = er.volumesCells.map((per) => (per[k] * cellVol) / warpDetE);
           const q = (x) => quantile(vols, x);
           const fmtV = (v) => fig(!Number.isFinite(v) ? "n/a" /* #1114 — the quantile is NaN when empty */ : v >= 1e9 ? `${(v / 1e9).toFixed(2)} km³` : `${(v / 1e6).toFixed(1)} Mm³`);
@@ -1322,7 +1322,10 @@ export function createModellingRuns(ctx, mcRef) {
         const hCells = gridValuesToCells(outExtent, outRes, er.entropy, o, (v) => v > 0, map);
         if (hCells.length) addOwn({ name: `Entropy (bits): ${bSpec.label}, ${er.runs} realizations`, source: "gempy-ensemble", cells: hCells, min: 0, max: hMax, colorMode: "continuous", stops: sequentialStops(0, hMax), params: { ...common, value: `information entropy of the unit across realizations (0 = all agree, ${hMax.toFixed(2)} = maximal disagreement)` } });
         const uncertainShare = er.entropy.reduce((n, v) => n + (v > 0 ? 1 : 0), 0) / er.entropy.length;
-        setNotices((p) => [...p, notice("Where the geology is uncertain ({runs} realizations): added \"P(...)\" (share of realizations with the unit, per cell) and \"Entropy\" block models; {v}% of the model box changes unit between realizations. Unit volume inside the box across realizations: {volLines}. Shares of realizations under the sigmas you entered, not probabilities in the strict sense.", { runs: er.runs, v: (100 * uncertainShare).toFixed(1), volLines: volLines.join("; ") })]);
+        const v = (100 * uncertainShare).toFixed(1);
+        setNotices((p) => [...p, volLines.length
+          ? notice("Added \"P(...)\" (share of the {runs} realizations with the unit, per cell) and \"Entropy\": {v}% of the model box changes unit. Unit volume in the box: {volLines}. Shares under the sigmas you entered, not probabilities.", { runs: er.runs, v, volLines: volLines.join("; ") })
+          : notice("Added \"Entropy\" ({runs} realizations): {v}% of the model box changes unit. No \"P(...)\" or volume: only one side of {unit} is modelled.", { runs: er.runs, v, unit: bSpec.meshName })]);
       }
       if (spreadTo) fileAway({ to: spreadTo, surfaceIds: [sid], voxelIds: madeVox, hidden: [ensembleBase.id] });
     }
