@@ -279,5 +279,6 @@ export function idwGround(points) {
     for (let m = 0; m < cnt; m++) { if (bz[m] < zMin) zMin = bz[m]; if (bz[m] > zMax) zMax = bz[m]; }
     return { nearestM: Math.sqrt(bd[0]), zMin, zMax, used: cnt };
   };
+  at.max = pts.reduce((m, p) => Math.max(m, p.z), -Infinity); // TASKS.csv #6067: a weighted mean of its points is never above the highest
   return at;
 }

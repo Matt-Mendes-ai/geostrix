@@ -34,6 +34,7 @@ import { weatheredBasePoints } from "../lib/weatheredZone.js"; // TASKS.csv #267
 import { holeTraces } from "../lib/evidenceSources.js"; // TASKS.csv #2671
 import { modelWithCodeDensity } from "../lib/densityByCode.js"; // TASKS.csv #2647 — the shell's per-code densities
 import { PitDensity } from "./PitShellDensity.js"; // TASKS.csv #2647, #5768
+import { PitCutNote } from "./PitShellCut.jsx"; // TASKS.csv #6067
 import CollarLevelsNote from "./CollarLevelsNote.jsx"; // TASKS.csv #2584 — the lowest collar used where collars stand on benches
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
 import MoreFold from "./MoreFold.jsx";
@@ -251,6 +252,7 @@ export default function PitDesignPane({ surfaces = [], worldPositionsOf, onAdd, 
           {res.modelMissing && <div style={warn}>{tr("No block model: the ore column is empty, the rock is counted.")}</div>}
           {res.coarsened && <div style={warn}>{tr("The design grid was made coarser to stay within the limit: faces and strings are coarser than asked.")}</div>}
           {res.cell > res.faceRun && <div style={warn}>{tr("The design cell ({c} m) is wider than a face ({f} m): faces and berms are not drawn at this size, and the surface is the shell stepped to bench floors.", { c: res.cell.toFixed(1), f: res.faceRun.toFixed(1) })}</div>}{/* #1899 */}
+          {res.shell?.cutAtGridEdge && <PitCutNote of={tr("Pit shell")} style={warn} />}{/* TASKS.csv #6067 */}
           {!res.daylights && <div style={warn}>{tr("The walls never met the ground: the design stops at the top bench.")}</div>}
           {(() => { // TASKS.csv #2735 — as the Pit shell (#2596): the design's ore in blocks whose nearest drilling was never sampled
             const p = res.totals?.oreNearUnsampledShare || 0;

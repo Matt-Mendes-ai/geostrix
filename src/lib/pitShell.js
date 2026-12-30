@@ -8,6 +8,7 @@ import { densityFileText, ownDensity } from "./blockDensity.js"; // TASKS.csv #5
 export { ONE_HOLE_SHARE, oneHoleBlock, elementOfModel, gradeUnitText };
 import { metalOf } from "./gradeTonnage.js";
 import { collarsLookUnderground, collarGround, idwGround } from "./collarGround.js"; // TASKS.csv #3159 — moved there, re-exported below
+import { wallLine, wallRoom, metTop, meetsOutside } from "./pitRoom.js"; // TASKS.csv #6067
 
 const G_PER_OZ = 31.1034768, LB_PER_T = 2204.62262;
 // TASKS.csv #1748 (review #1645, Copley) — copper in ppm was priced in $/oz and reported in troy ounces ("Contained metal 234M oz"), and $4
@@ -448,9 +449,9 @@ export function buildPitGrid(cells, { size = null, slopeDeg, sectorSlopes = null
   // stop there: on a deep fan-drilled model the reach from the model base forced 25 m blocks up to 39 m for a pit 242 m deep
   if (!Number.isFinite(payLow) && !fixed) return { empty: true }; // #4881: on another shell's grid (fixed) the blocks are still valued, paying or not
   const modelBase = zLow; // #1751 — the model's own base; the grid's base is the deepest paying block (#1358), which is above it
-  let nx, ny, nz, ground, topAssumed = 0, coarsened = false, top;
+  let nx, ny, nz, ground, topAssumed = 0, coarsened = false, top, missed = [], line = null; // missed, line: #6067
   if (fixed) {
-    ({ nx, ny, nz, x0, y0, dx, dy, dz, ground, topAssumed, coarsened } = fixed); zLow = fixed.z0; top = fixed.z0 + nz * dz;
+    ({ nx, ny, nz, x0, y0, dx, dy, dz, ground, topAssumed, coarsened, missed = [], line = null } = fixed); zLow = fixed.z0; top = fixed.z0 + nz * dz;
   } else {
     zLow = Math.max(zLow, payLow);
     // the highest ground over the blocks and a first wall reach, then the ground over the wider box
@@ -466,15 +467,35 @@ export function buildPitGrid(cells, { size = null, slopeDeg, sectorSlopes = null
     // the raw reach put the origin anywhere within a cell of the lattice, every block then straddled four columns and two levels,
     // and on Lawyers' 53.5 m blocks the margin swung $142M / $185M / $157M for 44 / 45 / 46 degrees.
     const ex0 = x0, ey0 = y0, ex1 = x1, ey1 = y1;
-    const dims = () => { const reach = reachFor(); x1 = ex1 + reach; y1 = ey1 + reach; x0 = ex0 - Math.ceil(reach / dx - 1e-9) * dx; y0 = ey0 - Math.ceil(reach / dy - 1e-9) * dy; return [Math.max(1, Math.ceil((x1 - x0) / dx)), Math.max(1, Math.ceil((y1 - y0) / dy)), Math.max(1, Math.ceil((top - zLow) / dz))]; };
+    const dims = (room = null, zMax = top) => { const reach = reachFor(), r = room || { w: reach, e: reach, s: reach, n: reach }; x1 = ex1 + r.e; y1 = ey1 + r.n; x0 = ex0 - Math.ceil(r.w / dx - 1e-9) * dx; y0 = ey0 - Math.ceil(r.s / dy - 1e-9) * dy; return [Math.max(1, Math.ceil((x1 - x0) / dx)), Math.max(1, Math.ceil((y1 - y0) / dy)), Math.max(1, Math.ceil((zMax - zLow) / dz))]; };
     [nx, ny, nz] = dims();
     while (nx * ny * nz > maxCells) { dx *= 1.25; dy *= 1.25; dz *= 1.25; [nx, ny, nz] = dims(); coarsened = true; }
-    ground = new Float64Array(nx * ny);
-    let zTop = -Infinity;
-    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
-      const g = groundAt ? groundAt(x0 + (i + 0.5) * dx, y0 + (j + 0.5) * dy) : null;
-      if (Number.isFinite(g)) { ground[j * nx + i] = g; if (g > zTop) zTop = g; } else { ground[j * nx + i] = NaN; topAssumed++; }
+    // TASKS.csv #6067 — more room on the sides where the ground outside this box still stands above a wall. The cells keep their size: when all of
+    // that room does not fit the limit, every side gets the same share of what it asks for, and a pit that needed the rest says it is cut off
+    const box = { x0: ex0, x1: ex1, y0: ey0, y1: ey1 }, base = reachFor();
+    line = wallLine(zLow, flat, upper && { slopeDeg: upper.slopeDeg, splitRL: upper.rl - dz });
+    const arcs = precedenceArcs(dx, dy, dz, slopeDeg, null, sectorSlopes) || [], longest = arcs.reduce((m, [a, b]) => Math.max(m, Math.abs(a), Math.abs(b)), 1); // a limit's barred columns (#2665) must be on the grid, as far as one step goes
+    const want = wallRoom({ box, base, cell: Math.min(dx, dy), line, groundAt, cap: limitM != null && Number.isFinite(limitM) && limitM >= 0 ? Math.max(base, limitM + (longest + 1) * Math.max(dx, dy)) : Infinity });
+    let f = 0, part = null, inside = null;
+    if (want.met.length) {
+      part = (f) => Object.fromEntries(["w", "e", "s", "n"].map((k) => [k, base + f * (want[k] - base)])); inside = (r, m) => m.x > ex0 - r.w && m.x < ex1 + r.e && m.y > ey0 - r.s && m.y < ey1 + r.n;
+      const size = (f) => { const r = part(f); let z = top; for (const m of want.met) if (m.g > z && inside(r, m)) z = m.g; const [a, b, c] = dims(r, z); return a * b * c; };
+      f = 1;
+      if (size(1) > maxCells) { let lo = 0, hi = 1; for (let i = 0; i < 20; i++) { const mid = (lo + hi) / 2; if (size(mid) > maxCells) hi = mid; else lo = mid; } f = lo; }
     }
+    let zTop;
+    for (;;) { // once; again with a little less room if the ground on the columns themselves is higher than the looks were
+      if (part) [nx, ny, nz] = dims(f > 0 ? part(f) : null);
+      ground = new Float64Array(nx * ny); topAssumed = 0;
+      for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+        const g = groundAt ? groundAt(x0 + (i + 0.5) * dx, y0 + (j + 0.5) * dy) : null;
+        if (Number.isFinite(g)) ground[j * nx + i] = g; else { ground[j * nx + i] = NaN; topAssumed++; }
+      }
+      zTop = metTop(ground, (c) => [x0 + ((c % nx) + 0.5) * dx, y0 + (Math.floor(c / nx) + 0.5) * dy], box, line); // #6067: was the highest ground anywhere on the grid
+      if (!(f > 0) || nx * ny * Math.max(nz, Math.ceil((zTop - zLow) / dz)) <= maxCells) break;
+      f = f > 0.05 ? f * 0.96 : 0;
+    }
+    if (part && f < 1) { const r = part(f); missed = want.met.filter((m) => !inside(r, m)); }
     if (!Number.isFinite(zTop)) zTop = top;
     for (let k = 0; k < ground.length; k++) if (!Number.isFinite(ground[k])) ground[k] = top; // no terrain there: the top of the model
     if (zTop > top) { nz = Math.max(1, Math.ceil((zTop - zLow) / dz)); while (nx * ny * nz > maxCells) { dz *= 1.25; nz = Math.max(1, Math.ceil((zTop - zLow) / dz)); coarsened = true; } }
@@ -549,7 +570,7 @@ export function buildPitGrid(cells, { size = null, slopeDeg, sectorSlopes = null
       if (any) limitedCols++;
     }
   }
-  return { limitM: limitM != null && Number.isFinite(limitM) ? limitM : null, limitedCols /* #2665 */, nx, ny, nz, x0, y0, z0, dx, dy, dz, ground, value, oreT, metalU, metalU2, metalA, oreA /* #2995 */, rockT, modelT, oreThin, oreExtrap, oreBeyond, oreNearUns /* #2596 */, oreFromLog /* #2748 */, rockW /* #2597 */, weatheredDensity: dW, coarsened, topAssumed, oreAboveGroundT, oreAboveGroundBlocks, askedSize, modelCell, modelCellZ, atModelBase: z0 <= modelBase + 1e-6 };
+  return { limitM: limitM != null && Number.isFinite(limitM) ? limitM : null, limitedCols /* #2665 */, nx, ny, nz, x0, y0, z0, dx, dy, dz, ground, value, oreT, metalU, metalU2, metalA, oreA /* #2995 */, rockT, modelT, oreThin, oreExtrap, oreBeyond, oreNearUns /* #2596 */, oreFromLog /* #2748 */, rockW /* #2597 */, weatheredDensity: dW, missed, line /* #6067 */, coarsened, topAssumed, oreAboveGroundT, oreAboveGroundBlocks, askedSize, modelCell, modelCellZ, atModelBase: z0 <= modelBase + 1e-6 };
 }
 
 // ---------- the solve ----------
@@ -672,6 +693,8 @@ export function pitSurface(grid, mined) {
       break;
     }
   }
+  // #6067 — or ground past the grid's edge that a wall of this pit reaches, with open ground between
+  if (!touchesEdge && grid.missed?.length) { const floors = []; for (let c = 0; c < floor.length; c++) if (Number.isFinite(floor[c])) floors.push({ x: x0 + ((c % nx) + 0.5) * dx, y: y0 + (Math.floor(c / nx) + 0.5) * dy, z: floor[c] }); touchesEdge = meetsOutside(floors, grid.missed, grid.line); }
   const nodeOf = new Int32Array(nx * ny).fill(-1), pos = [], idx = [];
   const node = (c) => {
     if (nodeOf[c] < 0) { const j = Math.floor(c / nx), i = c - j * nx; nodeOf[c] = pos.length / 3; pos.push(x0 + (i + 0.5) * dx, y0 + (j + 0.5) * dy, Number.isFinite(floor[c]) ? floor[c] : ground[c]); }
@@ -850,7 +873,7 @@ export function runPitSeries(inputs, rfs, { groundAt = null, collars = null, sur
   if (top.empty) return { empty: true, cutoff: base.cutoff };
   const flat = slopeWithoutPattern(top, inputs);
   if (flat != null) return { failed: "slope", slopeDeg: flat, cell: [top.dx, top.dz] };
-  const fixed = { nx: top.nx, ny: top.ny, nz: top.nz, x0: top.x0, y0: top.y0, z0: top.z0, dx: top.dx, dy: top.dy, dz: top.dz, ground: top.ground, topAssumed: top.topAssumed, coarsened: top.coarsened };
+  const fixed = { nx: top.nx, ny: top.ny, nz: top.nz, x0: top.x0, y0: top.y0, z0: top.z0, dx: top.dx, dy: top.dy, dz: top.dz, ground: top.ground, topAssumed: top.topAssumed, coarsened: top.coarsened, missed: top.missed, line: top.line /* #6067 */ };
   // every shell is reported and valued on the ENTERED price's grid: its ore / waste decisions and cash per cell (#1609)
   const baseGrid = topRf === 1 ? top : buildPitGrid(cells, { size: inputs.size, slopeDeg: inputs.slopeDeg, density: inputs.density, wasteDensity: inputs.wasteDensity, weathered: weatheredOf(inputs.weathered) /* #2597 */, limitM: inputs.limitM ?? null /* #2665 */, economics: base, miningCost: inputs.miningCost, processingCost: inputs.processingCost, groundAt: ground, fixed });
   const N = top.nx * top.ny * top.nz, slab = top.nx * top.ny;
