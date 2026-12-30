@@ -466,7 +466,7 @@ export function blankShare(allRows, col, mapping = null) {
 // TASKS.csv #6080 — a sheet's empty lines and notes have no hole ID: they are no intervals, so they are counted in a sentence of their own and not in "n of m"
 const NO_HOLE = "no hole id";
 export const noHoleCount = (dropped) => (dropped || []).filter((d) => d.reason === NO_HOLE).length;
-export const noHoleText = (n) => (n ? " " + tr("{n} row(s) have no hole ID.", { n: n.toLocaleString() }) : "");
+export const noHoleText = (n) => (n ? " " + tr("No hole ID: {n}.", { n: n.toLocaleString() }) : "");
 export function skippedRowsText(all, rowCount, { noHole = true } = {}) { // noHole false: said once for several layers
   const none = noHoleCount(all), dropped = (all || []).filter((d) => d.reason !== NO_HOLE), total = rowCount - none, apart = noHole ? noHoleText(none) : "";
   if (!dropped.length) return apart;

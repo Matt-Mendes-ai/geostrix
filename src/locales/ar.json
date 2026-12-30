@@ -19065,7 +19065,7 @@
   "Double-click a text to edit it.": "انقر نقرًا مزدوجًا على نص لتحريره.",
   "Custom layer (CSV)…": "طبقة مخصصة (CSV)…",
   "Also {layer}: {col} (already loaded)": "{layer} أيضاً: {col} (مُحمّل مسبقاً)",
-  "Loaded from {fileName}: {list}.": "حُمّل من {fileName}: {list}.",
+  "Loaded {fileName}: {list}.": "حُمّل من {fileName}: {list}.",
   "{layer} from {col} ({n} rows)": "{layer} من {col} ({n} صف)",
-  "{n} row(s) have no hole ID.": "{n} صف بلا معرّف ثقب."
+  "No hole ID: {n}.": "{n} صف بلا معرّف ثقب."
 }

@@ -13,6 +13,6 @@ test("#1070 the review's RQD file: 3 of 5 rows skipped, value not a number (NR, 
 
 test("#1070 several reasons, examples capped at three, nothing to say -> empty", () => {
   const t = skippedRowsText([{ reason: "no hole id" }, { reason: "no from", example: "" }, { reason: "no from", example: "x" }, { reason: "no from", example: "y" }, { reason: "no from", example: "z" }], 10);
-  assert.equal(t, " Skipped 4 of 9 row(s): 4 blank or non-numeric From ((blank), x, y). 1 row(s) have no hole ID.");
+  assert.equal(t, " Skipped 4 of 9 row(s): 4 blank or non-numeric From ((blank), x, y). No hole ID: 1.");
   assert.equal(skippedRowsText([], 4), "");
 });

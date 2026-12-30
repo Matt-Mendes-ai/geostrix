@@ -19065,7 +19065,7 @@
   "Double-click a text to edit it.": "Clique duas vezes num texto para o editar.",
   "Custom layer (CSV)…": "Camada personalizada (CSV)…",
   "Also {layer}: {col} (already loaded)": "Também {layer}: {col} (já carregado)",
-  "Loaded from {fileName}: {list}.": "Carregado de {fileName}: {list}.",
+  "Loaded {fileName}: {list}.": "Carregado de {fileName}: {list}.",
   "{layer} from {col} ({n} rows)": "{layer} de {col} ({n} linhas)",
-  "{n} row(s) have no hole ID.": "{n} linha(s) não têm ID de furo."
+  "No hole ID: {n}.": "{n} linha(s) não têm ID de furo."
 }

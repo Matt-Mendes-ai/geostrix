@@ -19065,7 +19065,7 @@
   "Double-click a text to edit it.": "Double-cliquez sur un texte pour le modifier.",
   "Custom layer (CSV)…": "Couche personnalisée (CSV)…",
   "Also {layer}: {col} (already loaded)": "Aussi {layer} : {col} (déjà chargé)",
-  "Loaded from {fileName}: {list}.": "Chargé depuis {fileName} : {list}.",
+  "Loaded {fileName}: {list}.": "Chargé depuis {fileName} : {list}.",
   "{layer} from {col} ({n} rows)": "{layer} depuis {col} ({n} lignes)",
-  "{n} row(s) have no hole ID.": "{n} ligne(s) n'ont pas d'ID de sondage."
+  "No hole ID: {n}.": "{n} ligne(s) n'ont pas d'ID de sondage."
 }

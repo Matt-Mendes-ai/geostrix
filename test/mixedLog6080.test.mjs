@@ -107,32 +107,32 @@ test("one closing message for the file: each layer with its column and rows, the
   const S = await runImport({ collars }, async (P, S, withDialog) => { P.openImportModal(file("log.csv", log())); await until(() => S.asked.length); await withDialog(S.asked[0]).commitImport(); });
   const loaded = S.notices.filter((n) => /Loaded|also filled|mineralization from/.test(n.text ?? n));
   assert.equal(loaded.length, 1);
-  assert.match(loaded[0].brief, /^Loaded from log\.csv: Mag\. susc\. from MagSus \(18 rows\); Lithology from LITH CODE \(24 rows\); Alteration from ALTN MIN1 \(24 rows\); Mineralization from [^()]*PY%[^()]* \(\d+ rows\)\. 200 row\(s\) have no hole ID\.$/);
+  assert.match(loaded[0].brief, /^Loaded log\.csv: Mag\. susc\. from MagSus \(18 rows\); Lithology from LITH CODE \(24 rows\); Alteration from ALTN MIN1 \(24 rows\); Mineralization from [^()]*PY%[^()]* \(\d+ rows\)\. No hole ID: 200\.$/);
   assert.match(loaded[0].text, /Skipped 6 of 24 row\(s\): 6 value not a number/);
-  assert.equal(said(S).match(/no hole ID/g).length, 1);
+  assert.equal(said(S).match(/No hole ID/g).length, 1);
   assert.doesNotMatch(said(S), /have a blank LITH CODE|of 224|206 interval/);
   assert.match(loaded[0].text, / 6 interval\(s\) with none of them logged are not in the layer/);
 });
 
 test("behind Details: a blank code and a skipped row are still named, each row once", async () => {
   const S = await runImport({ collars }, async (P, S, withDialog) => { P.openImportModal(file("log.csv", log({ change: (l) => { l[2][3] = ""; l[3][1] = "x"; } })), "litho"); await until(() => S.asked.length); await withDialog({ ...S.asked[0], companionsOff: ["magsusc", "mnlgy"] }).commitImport(); });
-  const one = S.notices.filter((n) => /Loaded from/.test(n.text ?? n)); assert.equal(one.length, 1);
+  const one = S.notices.filter((n) => /^Loaded log\.csv:/.test(n.text ?? n)); assert.equal(one.length, 1);
   const litho = one[0].text.split("\n").find((t) => /into Lithology/.test(t)), alt = one[0].text.split("\n").find((t) => /into Alteration/.test(t));
   assert.match(litho, /Skipped 1 of 24 row\(s\): 1 [^;.]*From/); assert.match(litho, /1 of 24 .*blank LITH CODE/); assert.match(alt, /Skipped 1 of 24 row\(s\)/); assert.doesNotMatch(alt, /blank ALTN/);
-  assert.match(one[0].brief, /200 row\(s\) have no hole ID\.$/); assert.doesNotMatch(litho + alt, /no hole ID/);
+  assert.match(one[0].brief, /No hole ID: 200\.$/); assert.doesNotMatch(litho + alt, /No hole ID/);
 });
 
 test("minerals alone: the empty lines are not intervals with nothing logged", async () => {
   const S = await runImport({ collars }, async (P, S, withDialog) => { P.openImportModal(file("log.csv", log()), "mnlgy"); await until(() => S.asked.length); await withDialog(S.asked[0]).commitImport(); });
-  assert.match(said(S), / 6 interval\(s\) with none of them logged are not in the layer\. 200 row\(s\) have no hole ID\./);
+  assert.match(said(S), / 6 interval\(s\) with none of them logged are not in the layer\. No hole ID: 200\./);
 });
 
 test("one layer: the lines with no hole ID are a sentence of their own, and no blank codes", async () => {
   const S = await runImport({ collars }, async (P, S, withDialog) => { P.openImportModal(file("log.csv", log()), "litho"); await until(() => S.asked.length); await withDialog(S.asked[0]).commitImport(); });
   assert.deepEqual(filled(S), { litho: 24 });
-  assert.match(said(S), /Loaded 24 rows into Lithology from log\.csv\. 200 row\(s\) have no hole ID\./);
+  assert.match(said(S), /Loaded 24 rows into Lithology from log\.csv\. No hole ID: 200\./);
   assert.doesNotMatch(said(S), /Skipped|have a blank/);
-  assert.equal(skippedRowsText([{ reason: "no hole id" }, { reason: "no from", example: "x" }], 10), " Skipped 1 of 9 row(s): 1 blank or non-numeric From (x). 1 row(s) have no hole ID.");
+  assert.equal(skippedRowsText([{ reason: "no hole id" }, { reason: "no from", example: "x" }], 10), " Skipped 1 of 9 row(s): 1 blank or non-numeric From (x). No hole ID: 1.");
   const rows = [{ h: "A", f: 0, l: "X" }, { h: "", f: 5, l: "" }, { h: "", f: "", l: "" }], at = { hole_id: "h", from: "f" };
   assert.deepEqual(blankShare(rows, "l", at), { blank: 1, total: 2 }, "a continuation row is its hole's; an empty line is no row");
   assert.deepEqual(blankShare(rows, "l"), { blank: 2, total: 3 });

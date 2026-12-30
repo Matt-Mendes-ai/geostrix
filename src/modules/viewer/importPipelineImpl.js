@@ -123,7 +123,7 @@ let tableBuild = null;
 // TASKS.csv #6080 — one file into several layers: each layer with its column and rows, the rows with no hole ID once (the most any layer met), then each layer's own words behind More
 const layersLoaded = (results, fileName) => {
   const list = results.map((r) => tr("{layer} from {col} ({n} rows)", { layer: tr(LAYER_META[r.target]?.label || r.target), col: r.col, n: r.n.toLocaleString() })).join("; ");
-  const brief = tr("Loaded from {fileName}: {list}.", { fileName, list }) + [...new Set(results.map((r) => r.gone).filter(Boolean))].join("") + noHoleText(results.reduce((most, r) => Math.max(most, r.noHole), 0));
+  const brief = tr("Loaded {fileName}: {list}.", { fileName, list }) + [...new Set(results.map((r) => r.gone).filter(Boolean))].join("") + noHoleText(results.reduce((most, r) => Math.max(most, r.noHole), 0));
   const text = `${brief}\n${results.map((r) => r.text).join("\n")}`;
   return { text, level: noticeLevel(text), brief };
 };

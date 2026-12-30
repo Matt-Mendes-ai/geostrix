@@ -194,9 +194,9 @@ Reworded from the collars' sentences: "points" or "coordinates" for "collars".
 | English | Arabic | Where |
 | --- | --- | --- |
 | `Also {layer}: {col} (already loaded)` | {layer} أيضاً: {col} (مُحمّل مسبقاً) | The import window, beside a layer this file filled before |
-| `Loaded from {fileName}: {list}.` | حُمّل من {fileName}: {list}. | The message after one file filled several layers |
+| `Loaded {fileName}: {list}.` | حُمّل من {fileName}: {list}. | The message after one file filled several layers |
 | `{layer} from {col} ({n} rows)` | {layer} من {col} ({n} صف) | The same message, once per layer |
-| `{n} row(s) have no hole ID.` | {n} صف بلا معرّف ثقب. | The message after an import, and Help |
+| `No hole ID: {n}.` | {n} صف بلا معرّف ثقب. | The message after an import, and Help |
 
 ## One word for drillholes (#6043)
 
