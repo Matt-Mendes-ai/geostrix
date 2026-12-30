@@ -133,6 +133,9 @@ test("a saved model shows what it kept, for the same count only; one with nothin
   assert.equal(txt(d.col(HOLE)[at("2")]), "—", "a cut-off it was not made at");
   await TestRenderer.act(async () => d.one((n) => n.type === "label" && txt(n) === "Only interpolated blocks").findByType("input").props.onChange({ target: { checked: true } })); assert.equal(txt(d.col(HOLE)[0]), "—", "another count");
   const e = await show(own); assert.equal(e.tick().props.disabled, true); assert.match(e.one((n) => n.type === "label" && txt(n) === "One-hole check").props.title, /from an Estimation result/); assert.ok(!e.heads().includes(HOLE));
+  // #5990 — a surface that still knew the hole left out: said under the table, for the count it was made on
+  const said = (g) => txt(g.table().parent.parent).includes("The surface used every hole."), knew = (surface) => ({ ...own, oneHoleCheck: { ...rec, rows: rec.rows.map((r) => ({ ...r, surface })) } }), g = await show(knew("whole")); assert.equal(said(g), true); assert.equal(said(d), false); assert.equal(said(await show(knew("again"))), false);
+  await TestRenderer.act(async () => g.one((n) => n.type === "label" && txt(n) === "Only interpolated blocks").findByType("input").props.onChange({ target: { checked: true } })); assert.equal(said(g), false, "another count");
   const f = await show({ element: "Au", unit: "g/t" }, "csv"); assert.equal(f.tick(), undefined);
 });
 

@@ -17394,7 +17394,7 @@
   "Blocks in reach": "Blocs à portée",
   "Cap per domain": "Plafond par domaine",
   "Cap removes": "Le plafond retire",
-  "Choose a cap near the break in the table below; report the capped and uncapped models side by side. At a CV of {elementCV}%, the 97.5th–99th percentile caps remove {pct}% of the metal.": "Choisissez un plafond près de la rupture dans le tableau ci-dessous ; présentez côte à côte les modèles plafonné et non plafonné. Avec un CV de {elementCV}%, les plafonds aux percentiles 97,5 à 99 retirent {pct}% du métal.",
+  "Choose a cap near the break in the table below; report capped and uncapped models side by side. At a CV of {elementCV}%, the 97.5th–99th percentile caps remove {pct}% of the metal.": "Choisissez un plafond près de la rupture dans le tableau ci-dessous ; présentez côte à côte les modèles plafonné et non plafonné. Avec un CV de {elementCV}%, les plafonds aux percentiles 97,5 à 99 retirent {pct}% du métal.",
   "Composites ({unit})": "Composites ({unit})",
   "Composites break at its boundaries. Tick the box below, or the search still crosses them.": "Les composites s'arrêtent à ses limites. Cochez la case ci-dessous, sinon la recherche les traverse encore.",
   "Correlation (r)": "Corrélation (r)",
@@ -19011,7 +19011,7 @@
   "Holes: {sites} drill sites, the nearest {near} m apart, typically {median} m from the next (up to {far} m).": "Sondages : {sites} sites de forage, les plus proches à {near} m, en général à {median} m du suivant (jusqu'à {far} m).",
   "A composite at or above this grade informs only blocks within the shorter reach below, so a spike is not spread over the whole search.": "Un composite à cette teneur ou plus n'informe que les blocs dans la portée plus courte ci-dessous, pour qu'un pic ne s'étale pas sur toute la recherche.",
   "{el}: {pct}% of its results are below detection (flagged '<'), stored at half the limit, usually {floor} {unit}. Its block grades and metal are mostly that limit.": "{el} : {pct} % de ses résultats sont sous la limite de détection (marqués '<'), stockés à la moitié de la limite, souvent {floor} {unit}. Ses teneurs de blocs et son métal sont surtout cette limite.",
-  "{el}: {pct}% of its results are exactly {floor} {unit}, the half-limit put in for a below-detection result. Its block grades and metal are mostly that limit.": "{el} : {pct} % de ses résultats valent exactement {floor} {unit}, la demi-limite mise pour un résultat sous la détection. Ses teneurs de blocs et son métal sont surtout cette limite.",
+  "{el}: {pct}% of its results are exactly {floor} {unit}, half the detection limit. Its block grades and metal are mostly that limit.": "{el} : {pct} % de ses résultats valent exactement {floor} {unit}, la moitié de la limite de détection. Ses teneurs de blocs et son métal sont surtout cette limite.",
   "Set a cap (often the 97.5th–99th percentile) first: at a CV of {elementCV}% an uncapped estimate overstates grade.": "Fixez un écrêtage (souvent le 97,5e–99e centile) d'abord : avec un CV de {elementCV} %, une estimation non écrêtée surestime la teneur.",
   "Ticked, a block whose centre is above the ground is left out: the padded grid can reach into the air.": "Coché, un bloc dont le centre est au-dessus du sol est laissé de côté : la grille élargie peut atteindre l'air.",
   "Marks each block interpolated (composites from at least two holes on both sides along all three axes), extrapolated (all its data on one side) or unsupported (no estimate).": "Marque chaque bloc interpolé (composites d'au moins deux sondages de part et d'autre sur les trois axes), extrapolé (toutes ses données d'un côté) ou non soutenu (pas d'estimation).",
@@ -19058,5 +19058,6 @@
   "Holes in ore": "Sondages dans le minerai",
   "How far each hole's ore lies from what its neighbours say": "À quelle distance le minerai de chaque sondage est de ce que disent ses voisins",
   "Maybe two lodes: {n} of {total} holes.": "Peut-être deux filons : {n} sondages sur {total}.",
-  "The surface used every hole: the error reads low.": "La surface a utilisé tous les sondages : l'erreur paraît faible."
+  "The surface used every hole: the error reads low.": "La surface a utilisé tous les sondages : l'erreur paraît faible.",
+  "The surface used every hole.": "La surface a utilisé tous les sondages."
 }

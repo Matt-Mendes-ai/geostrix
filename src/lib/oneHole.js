@@ -32,7 +32,8 @@ const unpack = (p) => Array.from({ length: p.n }, (_, i) => ({ x: p.x[i], y: p.y
 
 const kept = new WeakMap(); // the runs made for one result, while it is open: another cut-off or density needs no new one
 // run: { points, opts, grid, trim(cells, signal) -> cells } of the result; cells: its blocks; view: { cells, cutoffs, interpolatedOnly, densityOf, whole: [metal per
-// cut-off, lowest first], metal(cells) -> the same of another run's blocks }, as the table counts them. -> [{ cutoff, hole, sharePct, changePct }] | hole null where there is no metal
+// cut-off, lowest first], metal(cells) -> the same of another run's blocks }, as the table counts them. -> [{ cutoff, hole, sharePct, changePct }] | hole null where there is no metal.
+// surface: #5990 — only when GeoStrix drew the surface followed through the ore: "again" (drawn without the hole) or "whole" (it could not be: it still knew the hole)
 export async function oneHoleRows(run, cells, view, { estimate, signal = null, onProgress = () => {} }) {
   if (!kept.has(run)) kept.set(run, { from: Infinity, parts: null, rows: null, without: new Map() });
   const mem = kept.get(run), cutoffs = [...view.cutoffs].sort((a, b) => a - b), { support: _s, ...plain } = run.opts;
@@ -44,14 +45,16 @@ export async function oneHoleRows(run, cells, view, { estimate, signal = null, o
   }
   const top = holesWithMost(view.cells, { ...view, cutoffs, parts: mem.parts, rowOf: (c) => mem.rows.get(mem.at(c)) }), names = [...new Set(top.map((t) => t.hole).filter((h) => h != null))], todo = names.filter((h) => !mem.without.has(h));
   for (let i = 0; i < todo.length; i++) {
-    const r = await estimate("block", run.points.filter((p) => p.hole_id !== todo[i]), run.opts, { signal, onProgress: (f) => onProgress(0.2 + (0.8 * (i + f)) / todo.length) });
-    mem.without.set(todo[i], pack(await run.trim(r.cells, signal)));
+    const made = !!run.opts.surface?.made, r = await estimate("block", made ? run.points : run.points.filter((p) => p.hole_id !== todo[i]), made ? { ...run.opts, leaveOut: todo[i] } : run.opts, { signal, onProgress: (f) => onProgress(0.2 + (0.8 * (i + f)) / todo.length) });
+    mem.without.set(todo[i], { ...pack(await run.trim(r.cells, signal)), ...(made ? { surface: r.surfaceMade } : {}) });
   }
   const whole = view.whole, left = new Map(names.map((h) => [h, view.metal(unpack(mem.without.get(h)))]));
-  return top.map((t, i) => ({ cutoff: t.cutoff, hole: t.hole, sharePct: t.hole == null ? null : +(100 * t.share).toFixed(1), changePct: t.hole == null || !(whole[i] > 0) ? null : +(100 * (left.get(t.hole)[i] / whole[i] - 1)).toFixed(1) }));
+  return top.map((t, i) => ({ cutoff: t.cutoff, hole: t.hole, sharePct: t.hole == null ? null : +(100 * t.share).toFixed(1), changePct: t.hole == null || !(whole[i] > 0) ? null : +(100 * (left.get(t.hole)[i] / whole[i] - 1)).toFixed(1), ...(t.hole != null && mem.without.get(t.hole).surface ? { surface: mem.without.get(t.hole).surface } : {}) }));
 }
+// #5990 — a surface that still knew a hole left out
+export const surfaceKnew = (rows) => rows.some((r) => r.surface === "whole");
 
 // what stays with the model; basis: what the table counted, in words (another solid, limit or density by block is another check)
 export const oneHoleRecord = (rows, { element = null, unit = null, basis }) => ({ element, unit, basis, rows });
 export const oneHoleRow = (record, basis, cutoff) => (record?.basis === basis ? record.rows.find((r) => r.cutoff === cutoff) || null : null);
-export const oneHoleLine = (k) => `One-hole check${k.element ? ` (${k.element})` : ""}: ${k.basis} | ${k.rows.filter((r) => r.hole != null).map((r) => `at ${r.cutoff}${k.unit ? ` ${k.unit}` : ""}, ${r.hole} gives ${r.sharePct} % of the metal${r.changePct == null ? "" : `; estimated again without it, ${r.changePct > 0 ? "+" : ""}${r.changePct} %`}`).join(" | ") || "no metal at these cut-offs"} | only the holes named were left out, one at a time, with the run's own search and variogram; another hole may matter more`;
+export const oneHoleLine = (k) => `One-hole check${k.element ? ` (${k.element})` : ""}: ${k.basis} | ${k.rows.filter((r) => r.hole != null).map((r) => `at ${r.cutoff}${k.unit ? ` ${k.unit}` : ""}, ${r.hole} gives ${r.sharePct} % of the metal${r.changePct == null ? "" : `; estimated again without it, ${r.changePct > 0 ? "+" : ""}${r.changePct} %`}`).join(" | ") || "no metal at these cut-offs"} | only the holes named were left out, one at a time, with the run's own search and variogram${surfaceKnew(k.rows) ? "; the surface followed used every hole" : k.rows.some((r) => r.surface) ? "; the surface followed was drawn again without it" : ""}; another hole may matter more`;
