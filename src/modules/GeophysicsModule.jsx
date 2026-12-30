@@ -1273,7 +1273,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       const { features, damaged: lost } = await readKmlFile(file); // lost: #5431
       const tie = tieOf(project); // #2587
       if (tie) await getProj4Def(Number(tie.epsg)); // a registry code loads on demand (#834)
-      const target = await boundaryTarget({ project, batch, points: features.flatMap((f) => f.coords.map(([x, y]) => ({ x, y }))), fileName: file.name, setEpsg, data: everything, gone: batch.gone }); // #4160
+      const target = await boundaryTarget({ project, batch, points: features.flatMap((f) => f.coords.map(([x, y]) => ({ x, y }))), fileName: file.name, setEpsg }); // #4160
       const { polylines, failed, damaged, featureOf, attributes, closedFlags, partNames } = kmlToProjectPolylines(features, target, { toLocal: tie ? (x, y, from) => fileToLocal(tie, x, y, from) : null }); // featureOf, attributes: #2742
       const hurt = damagedSaid([...lost.filter((d) => d.why !== "point"), ...damaged]); // #5425
       if (hurt) batch.more = [batch.more, `${file.name}\n${hurt.more}`].filter(Boolean).join("\n");
@@ -1294,7 +1294,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       if (tie) await getProj4Def(Number(tie.epsg)); // a registry code loads on demand (#834)
       if (layers.every((l) => l.notDegrees)) await askBatchCrs(batch, file, () => partsOf(layers.flatMap((l) => l.features)));
       const src = gj?.epsg || 4326; // #5417 — the CRS the file names, not always degrees
-      const target = await boundaryTarget({ project, batch, src: layers.every((l) => l.notDegrees) ? null : src, points: layers.flatMap((l) => l.features.flatMap((f) => f.parts.flat().map(([x, y]) => ({ x, y })))), fileName: file.name, setEpsg, data: everything, gone: batch.gone }); // #4160
+      const target = await boundaryTarget({ project, batch, src: layers.every((l) => l.notDegrees) ? null : src, points: layers.flatMap((l) => l.features.flatMap((f) => f.parts.flat().map(([x, y]) => ({ x, y })))), fileName: file.name, setEpsg }); // #4160
       const { polylines: read, closedFlags, failed, partNames, featureOf, attributes, damaged } = layersToBoundaryPolylines(layers, target, reprojectXY, tie ? (x, y, from) => fileToLocal(tie, x, y, from) : null); // closedFlags: #1760; partNames: #1767
       const hurt = damagedSaid([...(gj?.damaged || []).filter((d) => d.why !== "point"), ...damaged]); // #5418
       if (hurt) batch.more = [batch.more, `${file.name}\n${hurt.more}`].filter(Boolean).join("\n");

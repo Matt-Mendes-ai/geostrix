@@ -130,7 +130,7 @@ export function keptNote(src) { const note = tr("the project has no coordinate s
 // TASKS.csv #5417 (Codex review 2, A2-011) — src: the code the file states (a GeoJSON's 'crs' member; null when it states none and is not in
 // degrees). It was always read as degrees, so a file in UTM left the project with no CRS. batch: one import's files share it, so the second file
 // meets the CRS the first one gave the project (`project` is the one the import started with).
-// data: () => the store, gone: the pick's startBatch() (#6060 — asked first when the project's data would lie far from the file); batch.took: the CRS given, for the message. undefined: another project is shown
+// data: () => the store, gone: the pick's startBatch() (#6060, a .shp or a GeoPackage — asked first when the project's data would lie far from the file); batch.took, then: the CRS given, for the message. undefined: another project is shown
 export async function boundaryTarget({ project, batch = {}, src = 4326, points = [], fileName = null, setEpsg, data = null, gone = null }) {
   if (tieOf(project)) return null;
   let t = batch.epsg || projectTargetEpsg(project);
@@ -138,7 +138,7 @@ export async function boundaryTarget({ project, batch = {}, src = 4326, points =
   await getProj4Def(src); // a registry code loads on demand (#834)
   if (!t && project?.crsSet === false && !project?.localGrid) {
     t = await takeFileCrs({ project, src, points, fileName, data, batch, gone });
-    if (t) { setEpsg(t); batch.epsg = batch.took = t; }
+    if (t) { setEpsg(t); batch.epsg = t; if (data) batch.took = t; }
   }
   if (t) await getProj4Def(Number(t));
   return t;

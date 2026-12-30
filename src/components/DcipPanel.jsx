@@ -130,11 +130,14 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
       const core = meshCore(mesh), sEnd = stations ? stations[stations.length - 1].s : topo ? topo.points[topo.points.length - 1][0] : core[1];
       const ds = result.cells.ds.slice().sort((a, b) => a - b), thick = ds.length ? ds[ds.length >> 1] : 25;
       let pts = { x0: "", y0: "", x1: "", y1: "" }, placeNote = tr("Type the line's coordinates at distance 0 and at {sEnd} m (project CRS), or add the line's station file to the selection.", { sEnd });
+      if (inEpsg && stations) { // #6060
+        if ((took = await giveCrs({ src: inEpsg, points: stations, fileName: stationName })) === undefined) return;
+        if (took && took !== inEpsg) stations = stations.map((p) => { const q = reprojectXY(p.x, p.y, inEpsg, took); return q ? { ...p, x: q.x, y: q.y } : p; });
+      }
       if (stations) { const fit = fitStationLine(stations); if (fit) { const r1 = (v) => String(+v.toFixed(1)); const at = (s) => [fit.start[0] + fit.u[0] * s * fit.scale, fit.start[1] + fit.u[1] * s * fit.scale]; const a = at(0), b = at(sEnd); pts = { x0: r1(a[0]), y0: r1(a[1]), x1: r1(b[0]), y1: r1(b[1]) }; placeNote = tr("Placed from {n} stations (azimuth {az}°, chaining scale {scale}); the coordinates are taken as the project's CRS.", { n: stations.length, az: fit.azimuth.toFixed(1), scale: fit.scale.toFixed(4) }); } }
       const name = (nameHint || files.find((f) => !/^dcinv2d|^ipinv2d/i.test(f.name) && /\.msh$/i.test(f.name))?.name.replace(/\.msh$/i, "") || tr("DCIP2D section {n}", { n: dcipLines.length + 1 })).trim();
       const rho = result.cells.resistivity.filter(Number.isFinite);
       const summary = tr("{nx} x {nz} mesh: {cells} cells kept ({air} air and {padding} padding cells left out), {x0}–{x1} m along the line, mesh {depth} m deep{rho}{ip}{topo}.", { nx: mesh.nx, nz: mesh.nz, cells: result.counts.cells.toLocaleString(), air: result.counts.air.toLocaleString(), padding: result.counts.padding.toLocaleString(), x0: core[0], x1: core[1], depth: Math.round(mesh.z[mesh.nz]), rho: rho.length ? tr("; resistivity {lo}–{hi} ohm·m", { lo: sig3(arrMin(rho)), hi: sig3(arrMax(rho)) }) : "", ip: chg ? tr("; with chargeability") : "", topo: topo ? tr("; mesh top at {z} m from the topography file", { z: topo.topElevation }) : tr("; no topography file: enter the mesh top elevation") });
-      if (pts.x0 !== "" && inEpsg && (took = await giveCrs({ src: inEpsg, points: stations, fileName: stationName })) === undefined) return; // #6060
       if (pts.x0 !== "" && !inEpsg && await ask(name, [{ x: Number(pts.x0), y: Number(pts.y0) }, { x: Number(pts.x1), y: Number(pts.y1) }]) === undefined) return; // #6051
       setUbc({ name, result, thick, sEnd, topElevation, pts, summary, placeNote, mesh, con, chg });
       setMsg(took ? { ok: true, text: crsSetText(took) } : null); setMesh3d(null);
