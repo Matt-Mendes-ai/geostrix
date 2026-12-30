@@ -5,8 +5,18 @@ import { buildZip } from "./shapefile.js";
 import { MAIL_LINK } from "./reportLinks.js";
 import { localStamp } from "./localDate.js"; // TASKS.csv #5871
 
+// TASKS.csv #6070 — two files of one name stay two: "a.png", "a (2).png" (Windows takes a.png and A.PNG for one name)
+function ownNames(files) {
+  const taken = new Set();
+  return files.map((f) => {
+    const [, stem, end = ""] = /^(.+?)(\.[^.]*)?$/s.exec(f.name) || [null, f.name]; let name = f.name;
+    for (let n = 2; taken.has(name.toLowerCase()); n++) name = `${stem} (${n})${end}`;
+    taken.add(name.toLowerCase()); return { ...f, name };
+  });
+}
+
 export function buildProblemReport({ what, steps = "", crashed = false, info = {}, screenshot = null, includeShot = true, includeLog = true, includeProject = false, projectPayload = null, files = [], errors = [], project = null, userAgent = "" }) {
-  const enc = new TextEncoder();
+  const enc = new TextEncoder(); files = ownNames(files);
   const { sidecarLogTail, crashLogTail, ...sys } = info || {};
   const version = sys.app || "?";
   const names = [

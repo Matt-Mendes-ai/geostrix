@@ -48,7 +48,7 @@ export default function ReportProblemModal({ screenshot, crashed = false, onClos
     if (attachBytes > MAX_ATTACH) { setError(tr("The attachments are {v} — over 100 MB. Leave the largest video out and share it through a cloud link.", { v: fmtMB(attachBytes) })); return; }
     await run(async () => {
       const fileData = [];
-      for (const f of files) fileData.push({ name: f.name, data: new Uint8Array(await f.arrayBuffer()) });
+      for (const f of files) fileData.push({ name: f.name, data: new Uint8Array(await f.arrayBuffer().catch((err) => { throw new Error(tr("Could not read {name}: {message}", { name: f.name, message: err.message })); })) });
       const { buildProblemReport } = await import("../lib/problemReport.js");
       const { bytes } = buildProblemReport({ what, steps, crashed, info: { ...info, render: window.__geostrixRenderInfo?.() ?? null /* #3620 */ }, screenshot, includeShot, includeLog, includeProject, projectPayload: includeProject ? getProjectPayload() : null, files: fileData, errors, project, userAgent: navigator.userAgent });
       const name = `GeoStrix-report-${stamp()}.zip`, { long, text } = await report(name, bytes.length);
@@ -126,7 +126,7 @@ export default function ReportProblemModal({ screenshot, crashed = false, onClos
                 <span><strong>{tr("The current project")}</strong>{" "}{tr("— off by default: it contains your data (holes, assays, locations). Only tick it if you're happy to share them.")}</span></label>
               <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginTop: 4 }}>
                 <label style={{ ...btn(false), position: "relative" }}>
-                  <Paperclip size={14} />{" "}{addFiles}<input type="file" multiple accept="image/*,video/*,.txt,.log,.csv" onChange={(e) => { setFiles((p) => [...p, ...Array.from(e.target.files || [])]); e.target.value = ""; }} style={{ position: "absolute", inset: 0, opacity: 0, cursor: "pointer" }} aria-label={addFiles} />
+                  <Paperclip size={14} />{" "}{addFiles}<input type="file" multiple accept="image/*,video/*,.txt,.log,.csv" onChange={(e) => { const chosen = Array.from(e.target.files || []); e.target.value = ""; setFiles((p) => [...p, ...chosen]); }} /* #6070: read before the box is cleared */ style={{ position: "absolute", inset: 0, opacity: 0, cursor: "pointer" }} aria-label={addFiles} />
                 </label>
                 <span style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{tr("Record the screen with Win + Alt + R or the Snipping Tool.")}</span>
               </div>
