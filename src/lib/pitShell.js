@@ -585,6 +585,20 @@ export function solvePit(grid, slopeDeg, { onProgress = null, sectorSlopes = nul
   const kSplit = arcsUp ? Math.max(0, Math.ceil((upper.rl - (grid.z0 ?? 0)) / dz - 0.5)) : Infinity; // the first level whose centre is at or above the RL
   const arcsOf = (k) => (k >= kSplit ? arcsUp : arcsLow);
   const n = nx * ny * nz, id = new Int32Array(n).fill(-1), list = [];
+  // TASKS.csv #6068 — a slope step is left out of the pattern when two shorter ones imply it, and the cell between them may be air: the rock behind it was
+  // then never asked for (a cliff past open ground was left standing over the pit). An empty cell with rock in its own cone passes the slope on, at no
+  // cost; any other empty cell stays out, so ground no steeper than the walls takes no more memory. air: 1 = an empty cell to keep
+  const air = new Uint8Array(n);
+  for (let k = nz - 2; k >= 0; k--) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const q = k * nx * ny + j * nx + i;
+    if (rockT[q] > 0) continue;
+    for (const [a, b, l] of arcsOf(k)) {
+      const K = k + l, I = i + a, J = j + b;
+      if (K >= nz || I < 0 || J < 0 || I >= nx || J >= ny) continue;
+      const p = K * nx * ny + J * nx + I;
+      if (rockT[p] > 0 || air[p]) { air[q] = 1; break; }
+    }
+  }
   // from the top down in reverse: a paying block, or anything a kept block needs
   const need = new Uint8Array(n);
   for (let q = 0; q < n; q++) if (value[q] > 0) need[q] = 1;
@@ -595,10 +609,10 @@ export function solvePit(grid, slopeDeg, { onProgress = null, sectorSlopes = nul
       const K = k + l, I = i + a, J = j + b;
       if (K >= nz || I < 0 || J < 0 || I >= nx || J >= ny) continue;
       const p = K * nx * ny + J * nx + I;
-      if (rockT[p] > 0) need[p] = 1;
+      if (rockT[p] > 0 || air[p]) need[p] = 1;
     }
   }
-  for (let q = 0; q < n; q++) if (need[q] && rockT[q] > 0) { id[q] = list.length; list.push(q); }
+  for (let q = 0; q < n; q++) if (need[q] && (rockT[q] > 0 || air[q])) { id[q] = list.length; list.push(q); }
   const N = list.length, S = N, T = N + 1, V = N + 2;
   if (!N) return { mined: new Uint8Array(n), nodes: 0, arcs: 0, profit: 0 };
   // count arcs, then fill a compressed adjacency with each arc's reverse beside it
@@ -657,7 +671,7 @@ export function solvePit(grid, slopeDeg, { onProgress = null, sectorSlopes = nul
   // after the last search, level >= 0 marks what the source still reaches: the mined blocks
   const mined = new Uint8Array(n);
   let profit = 0;
-  for (let u = 0; u < N; u++) if (level[u] >= 0) { mined[list[u]] = 1; profit += value[list[u]]; }
+  for (let u = 0; u < N; u++) if (level[u] >= 0 && rockT[list[u]] > 0 /* #6068 */) { mined[list[u]] = 1; profit += value[list[u]]; }
   return { mined, nodes: N, arcs: m, phases, profit, positive, flow };
 }
 
