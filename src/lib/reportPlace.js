@@ -4,7 +4,7 @@ import { t as tr, fmtNum } from "./i18n.js";
 import { crsName } from "./crsDefs.js";
 import { mapUnit } from "./metreUnits.js";
 import { collarGridName } from "./gridName.js";
-import { own } from "./bidiText.js";
+import { own, ltr } from "./bidiText.js";
 
 const number = (v) => (v === "" || v == null || !Number.isFinite(Number(v)) ? null : Number(v));
 export const placeOf = (v) => (number(v) == null ? "" : fmtNum(number(v), { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
@@ -27,7 +27,7 @@ export function elevFrom(h) {
   if (z.startsWith("collar ")) return tr("Collar {id}", { id: own(z.slice(7)) });
   if (z.startsWith("the ground interpolated")) {
     const near = /nearest collar (.+?) away/.exec(z)?.[1];
-    return tr("Between collars") + (near ? `, ${tr("nearest {d} away", { d: near })}` : "");
+    return tr("Between collars") + (near ? `, ${tr("nearest {d} away", { d: ltr(near) })}` : "");
   }
   if (z.startsWith("the terrain")) return tr("Terrain");
   if (z.startsWith("picked on the view")) return tr("Picked");

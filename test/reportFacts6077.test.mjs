@@ -113,6 +113,7 @@ test("the CSV: each figure of an estimate on its line, with an empty result wher
   const rows = T.reportCsvRows({ models: [model(estimate({ drilledBlocks: undefined }))], holes: [{ hole: h, origin: h.origin, kind: "overlay", states: [], text: originText(h, { models: [] }) }] }), of = (c) => rows.find((r) => r[1] === c)?.slice(2);
   assert.deepEqual(of("Blocks between holes"), [40, "blocks", "100 blocks"]); assert.deepEqual(of("Blocks beyond the holes"), [60, "blocks", "100 blocks"]); assert.deepEqual(of("Blocks over 95.9 m from samples"), [82, "%", "all blocks, by volume"]);
   assert.deepEqual(of("Mean against nearest neighbour"), [-12.34, "%", ""]); assert.deepEqual(of("Holes with no block along them"), ["", "holes", "not recorded"]); assert.deepEqual(of("Metal the cap takes"), [31, "%", ""]);
+  assert.equal(T.reportCsvRows({ models: [model(estimate({ capAudit: { pctMetalRemoved: 13.778038441682515 } }))], holes: [] }).find((r) => r[1] === "Metal the cap takes")[2], 13.8, "one decimal, as the other checks");
   const head = rows.find((r) => r[0] === "hole_id"), row = rows.find((r) => r[0] === "PLAN-1"); assert.equal(head.length, row.length); const at = (c) => row[head.indexOf(c)];
   assert.deepEqual(["z_source", "target_x", "target_y", "target_z", "past_target_m", "tied_with_places", "evidences_backing", "area_scored_pct", "scored_within_m_of_holes"].map(at), ["the terrain under the hole", 9, 8, 7, 30, "1 3", "1 of 2", 6.12, 50]);
 });

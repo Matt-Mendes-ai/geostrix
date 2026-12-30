@@ -125,7 +125,7 @@ export function reportAgain(pages, run, { tables, line, head, basis, from, credi
     let i = 0;
     slots.forEach(({ el, page, copies }, k) => {
       const pt = el.fontPt || PT, box = el.w || w, heights = (table) => tableHeights(table, box, measureOf(el.fontFamily), pt), h = heights(t), was = heights({ ...el, wrapCols: el.wrapCols || [] });
-      const noteH = noteHeight(el.note, box, pt), bottom = el.y + was.head + sum(was.rows), below = page.elements.filter((e) => e !== el && !isCredit(e) && Number.isFinite(e.y) && e.y >= bottom - 6 && (e.x ?? 0) < el.x + box && (e.x ?? 0) + (e.w || 40) > el.x).map((e) => Math.max(e.y - GAP / 2, bottom + noteH + 1)) /* never less than it takes now */;
+      const noteH = noteHeight(el.note, box, pt), bottom = el.y + was.head + sum(was.rows), below = page.elements.filter((e) => e !== el && !isCredit(e) && Number.isFinite(e.y) && e.y >= bottom - 6 && (e.x ?? 0) < el.x + box && (e.x ?? 0) + (e.w || 40) > el.x).map((e) => Math.max(e.y - 4, bottom + noteH + 1)) /* never less than it takes now */;
       let { n } = rowsIn(h, i, below.reduce((a, b) => (b < a ? b : a), footOf(pageFormatOf(page), credit)) - el.y - noteH);
       if (n === i && i < t.rows.length) n = i + 1;
       const now = i < n ? tableOf(t, i, n, { from, run, piece: k, parts, basis }) : null;

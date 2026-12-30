@@ -116,7 +116,7 @@ function factRows(m) {
   const f = m.facts; if (!f) return [];
   const n = (check, v, unit, of) => ({ check, value: v ?? "", unit, of: of == null ? "not recorded" : of === "" ? "" : `${of} ${unit}` }), b = f.between;
   return [n("Blocks between holes", b?.n, "blocks", b?.of), n("Blocks beyond the holes", b && b.of - b.n, "blocks", b?.of), { check: `Blocks${f.far ? ` over ${figure(f.far.m)} m` : " far"} from samples`, value: f.far ? +(100 * f.far.share).toPrecision(4) : "", unit: "%", of: f.far ? "all blocks, by volume" : "not recorded" },
-    n("Mean against nearest neighbour", f.mean?.pct, "%", f.mean && ""), n("Holes with no block along them", f.empty?.n, "holes", f.empty?.of), ...(f.scored ? [n("Holes the hole-out check did not score", f.scored.ofHoles - f.scored.holes, "holes", f.scored.ofHoles)] : []), ...(f.cap?.none ? [] : [n("Metal the cap takes", f.cap?.pct, "%", f.cap && "")])];
+    n("Mean against nearest neighbour", f.mean?.pct, "%", f.mean && ""), n("Holes with no block along them", f.empty?.n, "holes", f.empty?.of), ...(f.scored ? [n("Holes the hole-out check did not score", f.scored.ofHoles - f.scored.holes, "holes", f.scored.ofHoles)] : []), ...(f.cap?.none ? [] : [n("Metal the cap takes", f.cap ? +f.cap.pct.toFixed(1) : undefined, "%", f.cap && "")])];
 }
 // holes: [{ hole, origin, states, text }], the text in English
 export function reportCsvRows({ models, holes, earlier = 0, inversions = 0 }) {

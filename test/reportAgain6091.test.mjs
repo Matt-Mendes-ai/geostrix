@@ -67,6 +67,13 @@ test("a note typed under a table that has another right below it takes no row of
   const r = again(pages, [models(3), holes(5)]); assert.deepEqual([r.pages.length, tablesOf(r.pages, "models").map((t) => t.rows.length), tablesOf(r.pages, "models")[0].note], [1, [3], "Checked by me."]);
 });
 
+test("one line more in a table takes no row off it while there is room above the next one", () => {
+  const long = (n) => { const t = models(2); t.rows[0][1] = "word ".repeat(n).trim(); return t; }, pages = report([long(35), holes(3)]), tall = (t) => S.tableHeights(t, 1043, measure).rows; tablesOf(pages, "holes")[0].x += 30;
+  assert.equal(tall(long(51))[0] - tall(long(35))[0], 15, "one line more"); const grown = long(51);
+  const r = again(pages, [grown, holes(3)]), t = tablesOf(r.pages, "models"), low = tablesOf(r.pages, "holes")[0].y;
+  assert.deepEqual([r.pages.length, t.map((x) => x.rows.length), low], [1, [2], tablesOf(pages, "holes")[0].y]);
+});
+
 test("a table the person deleted stays deleted; a part the report did not have is added; one it has no more is taken away", () => {
   const gone = report([models(3), holes(5)]); gone[0].elements = gone[0].elements.filter((e) => e.part !== "models"); assert.deepEqual(tablesOf(again(gone, [models(4), holes(5)]).pages).map((t) => t.part), ["holes"]);
   const added = again(report([models(3)]), [models(3), holes(5)]); assert.deepEqual(tablesOf(added.pages).map((t) => t.part), ["models", "holes"]);
