@@ -1190,6 +1190,44 @@ def test_cut_time_and_memory_6083():
     assert len(s) == 2401 and columns.shape == (2401, len(cut.cells)) and t2 - t0 < 60 and peak < 0.5 * matrix
 
 
+def test_outer_cells_part_6084():
+    """What the cells that do not come back add: with the returned cells' own part it is the predicted value. Magnetic (scalar, vector, octree, some cells cut) and gravity."""
+    for name, more in (("magnetic", {}), ("vector", {"magModel": "vector"}), ("octree", {"mesh": "octree"}), ("gravity", {"method": "grav"})):
+        req = _survey_6083(2, 60, **more)
+        method, vector = req["method"], req.get("magModel") == "vector"
+        st = np.asarray(req["stations"])
+        s = st - st.mean(axis=0)
+        obs = 40 * np.exp(-(s[:, 0] ** 2 + s[:, 1] ** 2) / 2 / 80.0 ** 2) + 30
+        req.update(observed=(obs if method == "mag" else obs / 50).tolist(), reg={"maxIter": 4}, uncertainty={"floor": 2.0 if method == "mag" else 0.04, "percent": 0})
+        out = P.run_job(req, lambda e: None, int(4e9))
+        part, pred = np.array(out["outerPredicted"]), np.array(out["predicted"])
+        c = {k: np.array(v, dtype=float) for k, v in out["cells"].items()}
+        o = np.array(out["localOrigin"])
+        lo, hi = [np.c_[c["x"] + a * c["dx"] / 2 - o[0], c["y"] + a * c["dy"] / 2 - o[1], c["z"] + a * c["dz"] / 2 - o[2]] for a in (-1, 1)]
+        own = _prisms_6084(method, lo, hi, c, st - o, vector)
+        print(f"{name}: outer cells add {np.abs(part).mean():.3g} of {np.abs(pred).mean():.3g}; largest difference {np.abs(own + part - pred).max():.2g}")
+        assert np.abs(own + part - pred).max() < 0.001 * np.abs(pred).max(), name
+        assert out["mesh"]["nActive"] > out["mesh"]["nCoreActive"] and len(part) == len(pred)
+
+
+def _prisms_6084(method, lo, hi, c, s, vector):
+    """The anomaly of the returned cells alone, as a user of the exported files would work it out: choclo's prisms, one by one."""
+    from choclo.prism import magnetic_field, gravity_u
+    f = FIELD_6083
+    unit = lambda inc, dec: np.stack([np.cos(np.radians(inc)) * np.sin(np.radians(dec)), np.cos(np.radians(inc)) * np.cos(np.radians(dec)), -np.sin(np.radians(inc))], axis=-1)
+    out = np.zeros(len(s))
+    if method == "grav":
+        for i, p in enumerate(s):
+            out[i] = -sum(v * gravity_u(*p, a[0], b[0], a[1], b[1], a[2], b[2], 1000.0) for a, b, v in zip(lo, hi, c["value"])) * 1e5
+        return out
+    t = unit(f["inclination"], f["declination"])
+    m = unit(np.nan_to_num(c["inc"]), np.nan_to_num(c["dec"])) if vector else np.tile(t, (len(lo), 1))
+    m = m * (c["value"] * f["strength"] * 1e-9 / (4e-7 * np.pi))[:, None]
+    for i, p in enumerate(s):
+        out[i] = sum(float(np.dot(magnetic_field(*p, a[0], b[0], a[1], b[1], a[2], b[2], *q), t)) for a, b, q in zip(lo, hi, m)) * 1e9
+    return out
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_") and callable(fn):

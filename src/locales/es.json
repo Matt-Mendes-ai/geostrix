@@ -19118,5 +19118,7 @@
   "Removed before inverting, maps too: {v}. Bounds: {v2}.": "Quitado antes de invertir, también de los mapas: {v}. Límites: {v2}.",
   " WORSE than with no model: its anomaly is in the wrong place or far too strong.": " La respuesta del modelo deja el ajuste PEOR que sin ningún modelo: su anomalía está en el lugar equivocado o es demasiado fuerte.",
   "Matrix {v} of {v2} allowed; peak memory ≈ {v3}, ≈ {v4} s to build, then a few seconds per iteration.": "Matriz {v} de {v2} permitidos; memoria máxima ≈ {v3}, ≈ {v4} s para construirla, luego unos segundos por iteración.",
-  "Sensors were inside its rock: run it again.": "Había sensores dentro de su roca: ejecútelo de nuevo."
+  "Sensors were inside its rock: run it again.": "Había sensores dentro de su roca: ejecútelo de nuevo.",
+  "Includes {v} {unit} from outer cells, not shown.": "Incluye {v} {unit} de celdas exteriores, no mostradas.",
+  "Includes outer cells, not shown.": "Incluye celdas exteriores, no mostradas."
 }

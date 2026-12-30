@@ -102,7 +102,7 @@ function readingsHold(r) {
 }
 function stationsHold(s) { // lib/modelExport.js decodeStationData
   const n = size(s.x) / 4;
-  return places(s.base, 2) && n >= 0 && floats(s.x, n) && floats(s.y, n) && [s.z, s.observed, s.predicted, s.std].every((c) => c == null || floats(c, n));
+  return places(s.base, 2) && n >= 0 && floats(s.x, n) && floats(s.y, n) && [s.z, s.observed, s.predicted, s.std, s.outer /* #6084 */].every((c) => c == null || floats(c, n));
 }
 function unitsHold(u) { // lib/rockUnits.js: a column with no ids holds no units
   if (!whole(u.n) || !whole(u.cells) || u.cells > u.n || !Array.isArray(u.columns)) return false;

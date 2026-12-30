@@ -58,6 +58,7 @@ import { isDcip2dMeshText, looksLikeDcip2dModel, parseDcip2dMesh, parseDcip2dMod
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 G4 — '0,05' and '0.05' both read
  // TASKS.csv #4070 part 2 — the line as steps
 import MoreFold from "./MoreFold.jsx";
+import OuterCells from "./InversionOuter.jsx"; // TASKS.csv #6084
 import { shownDay } from "../lib/localDate.js"; // TASKS.csv #5871
 
 const num = (v) => (v === "" || v == null ? NaN : Number(v));
@@ -913,6 +914,7 @@ function SectionResult({ last, field, cutoff, epsg, large = false, offerFit = nu
       <div>
       {imported ? <div role="status">{tr("Imported {v} inversion: its fit and data are not in the files, so GeoStrix does not judge it.", { v: imported })}</div>
       : <div role="status" style={{ color: verdict.level === "ok" ? undefined : "var(--color-danger-fg)" }}>{tr("Resistivity: {text}", { text: verdict.shown })}</div>}
+      {!imported && <OuterCells />}
       {suspects.length > 0 && <button data-btn-own="" type="button" className="sp-link" onClick={offerFit}>{tr("Far from the model: {list}. Some may be good.", { list: readingNumbers(suspects.map((x) => x.i)) })}</button>}
       {last.obs?.leftOut?.length > 0 && <div>{leftOutText(last.obs.leftOut, last.obs.rho.length)}</div>}
       {last.obs?.flag && <div data-rows-by-flag="">{flagText(last.obs.flag)}</div>}

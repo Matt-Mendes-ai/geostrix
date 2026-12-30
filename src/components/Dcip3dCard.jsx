@@ -7,6 +7,7 @@ import { setKept, scopeOf } from "../lib/keptState.js";
 import { requestModuleAction } from "../lib/menuRequests.js";
 import { currentLanguage, t as tr } from "../lib/i18n.js";
 import MoreFold from "./MoreFold.jsx";
+import OuterCells from "./InversionOuter.jsx"; // TASKS.csv #6084
 
 export const RESULT = "dcip3d.result"; // what the main area shows, per project: { key: the run, tab, field, area, reading, zoom }
 export const propertyName = (model) => (/^dc/.test(model.method) ? tr("Resistivity") : /phase/i.test(model.property || "") ? tr("IP phase") : tr("Chargeability"));
@@ -28,6 +29,7 @@ export default function Dcip3dCard({ run, onFit, said = null }) {
       {row(tr("Readings"), ({ fit }) => (fit ? fit.readings.toLocaleString() : "–"))}
       {row(tr("Over 3 errors"), ({ k, poor }) => (poor == null ? "–" : poor ? <button type="button" data-btn-own="" className="sp-link" onClick={() => onFit(k)}>{poor.toLocaleString()}</button> : 0))}
     </tbody></table></div>
+    <OuterCells className="cp-note" />
     {(said?.hint || rests) && <div className="cp-warn">{[said?.hint, rests && tr("The chargeability rests on a resistivity model that did not fit.")].filter(Boolean).join(" ")}</div>}
     {said?.left && <div className="cp-note">{said.left}</div>}
     {said?.notes?.map((n) => <div key={n} className="cp-warn" role="alert">{n}</div>)}

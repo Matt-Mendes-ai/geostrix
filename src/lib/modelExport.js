@@ -23,6 +23,7 @@ import { NOT_A_RESOURCE, crsText } from "./provenance.js"; // TASKS.csv #529
 import { measuredModel } from "./viewer/geomath.js"; // TASKS.csv #5906
 import { NOT_A_RESOURCE_SOURCE, coarsenedText, blockNumber, hasUnmeasured, insideFlag, INSIDE_TEXT } from "./blockModelExport.js"; // TASKS.csv #1026; coarsenedText: #1095
 import { figuresOff } from "./metreUnits.js"; import { withoutFigures } from "./withoutFigures.js"; import { rangeNamed } from "./paramRows.js"; // TASKS.csv #5334
+import { outerCellsText } from "./outerCells.js"; // TASKS.csv #6084
 import { wholeCells, wholeCellsNote } from "./cutCells.js"; // TASKS.csv #6083
 import { localStamp } from "./localDate.js"; // TASKS.csv #5871
 
@@ -94,7 +95,7 @@ export function decodeStationData(sd) {
   if (!sd) return null;
   const col = (k) => (sd[k] ? Array.from(b64ToF32(sd[k])) : null);
   const x = col("x").map((v) => v + sd.base[0]), y = col("y").map((v) => v + sd.base[1]);
-  return { x, y, z: col("z"), observed: col("observed"), predicted: col("predicted"), std: col("std") };
+  return { x, y, z: col("z"), observed: col("observed"), predicted: col("predicted"), std: col("std"), outer: col("outer") };
 }
 export function obsText(method, d, values, field) {
   const head = method === "mag"
@@ -227,6 +228,10 @@ export async function buildModelExportZip(model, epsg, pause = budgetPause(12, n
       files.push({ name: `${base}_observed.obs`, data: enc(obsText(model.method, d, d.observed, f)) });
       files.push({ name: `${base}_predicted.obs`, data: enc(obsText(model.method, d, d.predicted, f)) });
       notes.push(`Data (.obs): the ${d.observed.length} stations the inversion used, with the uncertainty it used (column 5); observed = after the base-level removal recorded below.${model.method === "mag" ? " Header: field inclination, GRID declination, strength; then the anomaly projection (same, 1 = total-field anomaly)." : " Gravity sign: positive over dense rock (UBC's convention)."}`);
+      if (d.outer) {
+        files.push({ name: `${base}_outer_cells.obs`, data: enc(obsText(model.method, d, d.outer, f)) });
+        notes.push(outerCellsText(d, { cells: model.params?.mesh?.outerCells, unit: model.method === "mag" ? "nT" : "mGal", file: `${base}_outer_cells.obs` }));
+      }
     } else warnings.push("No .obs files: the inducing field was not recorded with this model.");
   } else if (/^(dc|ip)\b/.test(model.method || "")) notes.push("Data: .obs files are written for gravity and magnetic models only.");
   else if (model.source === "simpeg") warnings.push(noStations()); // #6004: older than #328, or damaged and left out on opening (storedCounts.js)

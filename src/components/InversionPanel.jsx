@@ -40,6 +40,7 @@ import {
   withStationGround, // TASKS.csv #4131
   surveyNameForGround, // TASKS.csv #4138
 } from "../lib/inversion.js";
+import OuterCells from "./InversionOuter.jsx"; // TASKS.csv #6084
 import { remanenceText } from "../lib/geophysDirectionText.js"; // #5496
 import { subscribeInversionJob, startInversionJob, cancelInversionJob } from "../lib/inversionJobs.js";
 import { orientationAt } from "../lib/mapLayers.js";
@@ -487,14 +488,14 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
           ...openAnomaly(vals), // TASKS.csv #5601 — opens with the anomalous part, not as a closed box
           // TASKS.csv #368 — what was actually applied: the bounds (the susceptibility default lower = 0 was
           // recorded as {}) and the base level removed from the data before inverting.
-          params: { ...params, ...(result.mesh?.cutAtGround || result.mesh?.takenOut ? { mesh: { ...params.mesh, cutAtGround: `${result.mesh.cutAtGround} cells beside sensors end at the ground and ${result.mesh.takenOut} are left out, so no sensor is inside the model's rock` } } : {}) /* #6083 */, ...(result.direction ? { magnetisationDirection: { ...result.direction, declinationTrue: trueDeclination(result.direction.declinationGrid, p.meta.convergence), gridConvergence: p.meta.convergence, cellDirections: "per cell: inc (positive down), dec (grid north)" } } : {}), constraintsApplied: result.constraintsApplied || null, boundsApplied: result.boundsApplied || null, baseLevelRemoved: result.baseLevelRemoved || null, versions: result.versions, fit: { phiD: result.phi_d, target: result.target, chiFactor: verdict.chi, reachedTarget: result.reachedTarget, iterations: result.iterations, verdict: verdict.text }, localOrigin: result.localOrigin, generatedAt: madeAt, runSeconds: Math.round(result.seconds) },
+          params: { ...params, ...(result.mesh?.cutAtGround || result.mesh?.takenOut || result.outerPredicted ? { mesh: { ...params.mesh, ...(result.outerPredicted ? { outerCells: result.mesh.nActive - result.mesh.nCoreActive } : {}), ...(result.mesh.cutAtGround || result.mesh.takenOut ? { cutAtGround: `${result.mesh.cutAtGround} cells beside sensors end at the ground and ${result.mesh.takenOut} are left out, so no sensor is inside the model's rock` } : {}) } } : {}) /* #6083, #6084 */, ...(result.direction ? { magnetisationDirection: { ...result.direction, declinationTrue: trueDeclination(result.direction.declinationGrid, p.meta.convergence), gridConvergence: p.meta.convergence, cellDirections: "per cell: inc (positive down), dec (grid north)" } } : {}), constraintsApplied: result.constraintsApplied || null, boundsApplied: result.boundsApplied || null, baseLevelRemoved: result.baseLevelRemoved || null, versions: result.versions, fit: { phiD: result.phi_d, target: result.target, chiFactor: verdict.chi, reachedTarget: result.reachedTarget, iterations: result.iterations, verdict: verdict.text }, localOrigin: result.localOrigin, generatedAt: madeAt, runSeconds: Math.round(result.seconds) },
           history: result.history,
           // TASKS.csv #328 — the stations and data this model was fitted to, so it can be exported as UBC
           // .obs later (float32, x/y as offsets from the first station: ~4 bytes per number in the project)
           stationData: (() => {
             const st = p.stations, b = [st[0][0], st[0][1]];
             return { base: b, x: f32ToB64(st.map((s) => s[0] - b[0])), y: f32ToB64(st.map((s) => s[1] - b[1])), z: f32ToB64(st.map((s) => s[2])),
-              observed: f32ToB64(result.observedUsed || p.observed), predicted: f32ToB64(result.predicted), std: f32ToB64(result.standardDeviation) };
+              observed: f32ToB64(result.observedUsed || p.observed), predicted: f32ToB64(result.predicted), std: f32ToB64(result.standardDeviation), ...(result.outerPredicted ? { outer: f32ToB64(result.outerPredicted) } : {}) /* #6084 */ };
           })(),
         };
         const where = addVoxelModelToTab(own.token, ref ? { ...made, ...seenPatch(made, startBody(made.cells, ref, adv.seen?.[method]), ref) } : made); // #466 — the project that started the run; #5877
@@ -973,6 +974,7 @@ function FitView({ last, method, mapSize = 78 }) {
         <div>
           <b className="cp-title">{tr("Did it fit?")}</b>
           <div role="status" style={{ color: verdict.level === "ok" ? undefined : "var(--color-danger-fg)" }}>{verdict.shown ?? verdict.text}</div>
+          <OuterCells values={result.outerPredicted} unit={unit} />
       {result.baseLevelRemoved && result.baseLevelRemoved.mode !== "none" && (
         <div style={small}>{tr("Removed before inverting, maps too: {v}. Bounds: {v2}.", { v: result.baseLevelRemoved.mode === "mean" ? tr("the data mean, {constant} {unit}", { constant: result.baseLevelRemoved.constant.toFixed(2), unit }) : tr("a best-fit plane ({constant} {unit} at the survey centre, {v} / {v2} {unit} per km east / north)", { constant: (result.baseLevelRemoved.atStationsCentre ?? result.baseLevelRemoved.constant).toFixed(2), unit, v: (result.baseLevelRemoved.perMetreX * 1000).toFixed(2), v2: (result.baseLevelRemoved.perMetreY * 1000).toFixed(2) }), v2: result.boundsApplied ? tr("{a} to {b}", { a: result.boundsApplied.lower ?? tr("none"), b: result.boundsApplied.upper ?? tr("none") }) /* #5885 */ : "—" })}</div>
       )}

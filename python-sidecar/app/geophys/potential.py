@@ -1052,6 +1052,11 @@ def run_job(req, progress, ram_cap_bytes):
     full_sens = np.full(mesh.n_cells, np.nan)
     full_sens[actv] = sens
     keep = core_mask & actv
+    # TASKS.csv #6084 — what the cells that do not go back add at each station: they are counted in the fit, and a model that is exported without them does not give the
+    # predicted values again. For a vector model the cells' own magnetization vectors (G is Cartesian; the model solved for may be in angles).
+    outer = np.array(mxyz if vector else rec, dtype=G.dtype)
+    outer[keep[actv]] = 0
+    outer_pred = _to_user(method, G @ outer.ravel(order="F")) if len(outer) > keep.sum() else None
     cc = np.round(mesh.cell_centers[keep] + local, 2)
     sizes = np.round(mesh.h_gridded[keep], 3)
     if cut:  # #6083 — the cut cells as cut: the same bottom face, and a height down to a whole 2 cm so that the centre written is exact
@@ -1072,6 +1077,7 @@ def run_job(req, progress, ram_cap_bytes):
                   "value": f32(full_model[keep]).tolist(), "support": f32(full_sens[keep]).tolist(),
                   **(_direction_columns(mxyz, actv, keep, mesh.n_cells) if vector else {})},
         "predicted": pred.tolist(), "standardDeviation": std.tolist(),
+        "outerPredicted": None if outer_pred is None else outer_pred.tolist(),  # #6084
         "phi_d": phi_d, "target": float(len(dobs)), "reachedTarget": phi_d <= 1.05 * len(dobs),
         "iterations": len(history), "maxIter": max_iter, "style": style, "magModel": "vector" if vector else "scalar", "direction": direction, "history": history, "fitChoice": fit_target.fit_report(choice),
         "mesh": {"type": mesh_type, "shape": spec["n"], "coreCell": req["mesh"]["coreCell"], "nActive": n_act, "nCoreActive": int(keep.sum()), "cutAtGround": int(keep[cut.cells].sum()), "takenOut": cut.removed,
