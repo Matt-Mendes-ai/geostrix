@@ -2925,7 +2925,7 @@
   "Change": "Mudar",
   "GeoStrix can't convert from EPSG:{value}, so the coordinates would be used as they are. Pick a CRS from the list.": "O GeoStrix não consegue converter de EPSG:{value}, então as coordenadas seriam usadas como estão. Escolha um SRC da lista.",
   "Source CRS": "SRC de origem",
-  "Control points are in": "Os pontos de controle estão em",
+  "Control points are in": "Os pontos de controle usam",
   "Reproject a layer": "Reprojetar uma camada",
   "Reproject a file": "Reprojetar um arquivo",
   "Point survey (CSV / XYZ)": "Levantamento de pontos (CSV / XYZ)",
