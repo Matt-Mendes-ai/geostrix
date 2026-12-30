@@ -22,8 +22,8 @@ test("the stamp changes when a value, a qualifier, an interval or a row changes,
 test("what an import changed: intervals updated, values changed, the holes", () => {
   const before = rows(), after = [...before]; after[0] = { ...before[0], values: { Zn: 1, Pb: 0.1 } }; after[2] = { ...before[2], values: { Zn: 4 } }; // the merge keeps an untouched row's object; H2's row is rewritten with the same values
   const r = assayChanges(before, after);
-  assert.deepEqual([r.updated, r.valuesChanged, r.holes], [2, 1, ["H1"]]);
-  assert.deepEqual(assayChanges(before, before), { updated: 0, valuesChanged: 0, holes: [] });
+  assert.deepEqual([r.updated, r.valuesChanged, r.rowsChanged, r.holes], [2, 1, 1, ["H1"]]);
+  assert.deepEqual(assayChanges(before, before), { updated: 0, valuesChanged: 0, rowsChanged: 0, holes: [] });
 });
 test("wired: shells and estimates stamp the assays they read (not a log), the notice, the badges, four languages", () => {
   assert.match(read("../src/modules/viewer/modellingRuns.js"), /\.\.\.\(numSrc \? \{\} : \{ assayStamp: assayStamp\(assays\) \}\)/);

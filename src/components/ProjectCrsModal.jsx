@@ -21,7 +21,7 @@ const CrsWorldMap = retryLazy(() => import("./CrsWorldMap.jsx")); // #1330
 // TASKS.csv #3951 — in front of the import's column matching (62, #3688), which asks this question while it is still open: it sat behind that dialog until Matt closed it
 const Z_ABOVE_IMPORT = 64;
 
-export default function ProjectCrsModal({ reason, points, suggested = null, noLocalGrid = false, family = null, onDone }) { // noLocalGrid: #2621; family: #2495
+export default function ProjectCrsModal({ reason, points, suggested = null, noLocalGrid = false, family = null, what = "collars", onDone }) { // what: #6031 — "points" for samples and structures; noLocalGrid: #2621; family: #2495
   const { project, collars: storeCollars, setEpsg, setLocalGrid, setLocalGridDatum, projectIsEmpty } = useStore();
   const collars = points?.length ? points : storeCollars; // the file being imported, when there is one
   const firstChoice = project.crsSet ? Number(project.epsg) : suggested ? Number(suggested) : null; // suggested: #1345
@@ -83,9 +83,9 @@ export default function ProjectCrsModal({ reason, points, suggested = null, noLo
       {reason && <div style={{ ...note, color: "var(--color-text)" }}>{reason}</div>}
       {familyZones.length > 0 && ( /* TASKS.csv #2495 */
         <div>
-          <div style={label}>{family.zone ? `${family.grid} ${family.zone}` /* #5996 */ : tr("{grid} zones (from the column names), with where the collars would land", { grid: family.grid })}</div>
+          <div style={label}>{family.zone ? `${family.grid} ${family.zone}` /* #5996 */ : tr("{grid} zones (from the column names), with where the points would land", { grid: family.grid })}</div>
           <div role="listbox" aria-label={tr("{grid} zones", { grid: family.grid })} style={listBox}>
-            {familyZones.map((c) => option(c, c.landing ? tr("— collars at {where}", { where: formatLonLat(c.landing) }) : tr("— the collars do not fit this zone")))}
+            {familyZones.map((c) => option(c, c.landing ? tr("— at {where}", { where: formatLonLat(c.landing) }) : tr("— the points do not fit this zone")))}
           </div>
           {family.datums.length > 1 && <div style={{ ...note, marginTop: 4 }}>{tr("The file cannot tell {a} from {b}: choose the datum the coordinates were surveyed in.", { a: family.datums[0], b: family.datums[1] })}</div>}
         </div>
@@ -103,11 +103,11 @@ export default function ProjectCrsModal({ reason, points, suggested = null, noLo
       </div>}
       <div>
         <div style={label}>{tr("Where is the project? (latitude, longitude — roughly is enough)")}</div>
-        <input value={where} onChange={(e) => setWhere(e.target.value)} placeholder={tr("e.g. 12.5, -45.5 or 12.5 N 45.5 W")} /* TASKS.csv #3076 — one point both ways (it was a place in BC, then another in Brazil) */ aria-label={tr("Project latitude and longitude")} style={inp} />
+        <input data-numbers="" value={where} onChange={(e) => setWhere(e.target.value)} placeholder={tr("e.g. 12.5, -45.5 or 12.5 N 45.5 W")} /* TASKS.csv #3076 — one point both ways (it was a place in BC, then another in Brazil) */ aria-label={tr("Project latitude and longitude")} style={inp} />
         {where && !at && <div style={{ ...note, marginTop: 4 }}>{latLonProblem(where) === "sign" ? tr("No minus with N or E.") : tr("Latitude, longitude in decimal degrees; S / W negative or as letters.")}</div>}
         {candidates.length > 0 && (
           <div role="listbox" aria-label={tr("Suggested CRSs")} style={{ ...listBox, marginTop: 6, maxHeight: undefined }}>
-            {candidates.slice(0, 8).map((c, i) => option(c, hasCollars ? (c.km == null ? tr("— the collars do not fit this CRS") : tr("— your collars land {km} km from here", { km: c.km.toLocaleString() })) : i === 0 ? tr("— most used here") : null))}{/* the landing: #2892 */}
+            {candidates.slice(0, 8).map((c, i) => option(c, hasCollars ? (c.km == null ? tr("— the points do not fit this CRS") : tr("— your points land {km} km from here", { km: c.km.toLocaleString() })) : i === 0 ? tr("— most used here") : null))}{/* the landing: #2892 */}
           </div>
         )}
         {locals.length > 0 && (
@@ -132,12 +132,12 @@ export default function ProjectCrsModal({ reason, points, suggested = null, noLo
       <div style={{ flex: "1 1 240px", minWidth: 0, display: "flex", flexDirection: "column", gap: 6 }}>
         <div><b>{choiceName}</b> <span style={{ color: "var(--color-text-muted)" }}>{tr("· EPSG:{choice}", { choice })}</span></div>
         {collars.length > 0 && (landing
-          ? <div>{tr("Your {collars} {v} would be at", { collars: collars.length, v: tr(collars.length === 1 ? "collar" : "collars") })}{" "}<b>{formatLonLat(landing)}</b>{kmFromStated != null && kmFromStated <= 50 ? tr(" — {kmFromStated} km from where you said", { kmFromStated: kmFromStated.toLocaleString() }) : ""}.{kmFromStated > 50
+          ? <div>{tr("Your {collars} {v} would be at", { collars: collars.length, v: what === "points" ? tr(collars.length === 1 ? "point" : "points") : tr(collars.length === 1 ? "collar" : "collars") })}{" "}<b>{formatLonLat(landing)}</b>{kmFromStated != null && kmFromStated <= 50 ? tr(" — {kmFromStated} km from where you said", { kmFromStated: kmFromStated.toLocaleString() }) : ""}.{kmFromStated > 50
               ? <span style={{ color: "var(--color-danger-fg)", fontWeight: 600 }}>{" "}{tr("That is {kmFromStated} km from where you said: almost certainly the wrong CRS or UTM zone.", { kmFromStated: kmFromStated.toLocaleString() })}</span>
               : tr(" If that isn't the project, this is the wrong CRS or zone.")}</div>
-          : <div style={{ color: "var(--color-danger-fg)" }}>{tr("The collar coordinates don't fit this CRS (they land off the globe), so it is the wrong one.")}</div>)}
+          : <div style={{ color: "var(--color-danger-fg)" }}>{tr("The coordinates don't fit this CRS (they land off the globe), so it is the wrong one.")}</div>)}
         {outside && !(kmFromStated > 50) && <div style={{ color: "var(--color-danger-fg)", fontWeight: 600 }}>{tr("Read as {v}, these numbers fall outside the area it is used in ({area}): they are not in it.", { v: crsName(choice) || tr("EPSG:{newCrs}", { newCrs: choice }), area: areaText(area) })}</div>}{/* #3339 */}
-        {spread?.far > 0 && <div style={{ color: "var(--color-danger-fg)", fontWeight: 600 }}>{tr("{far} of the {total} collars land over 50 km from the others (up to {km} km), so no single CRS places them all.", { far: spread.far, total: spread.total, km: spread.km.toLocaleString() })}</div>}{/* #2181 */}
+        {spread?.far > 0 && <div style={{ color: "var(--color-danger-fg)", fontWeight: 600 }}>{tr("{far} of the {total} points land over 50 km from the others (up to {km} km), so no single CRS places them all.", { far: spread.far, total: spread.total, km: spread.km.toLocaleString() })}</div>}{/* #2181 */}
         {datumNote(choice) && <div style={{ color: "var(--color-warn-text)" }}>⚠ {datumNote(choice)}</div>}
         {relabel && <div style={warn}>{tr("This relabels the project: no coordinates change. To convert data into another CRS, use \"Reproject all data\" in the Maps tab (Project CRS).")}</div>}
       </div>

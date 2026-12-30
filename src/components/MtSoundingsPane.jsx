@@ -6,6 +6,7 @@ import { TaskPaneHeader } from "./Ribbon.jsx";
 import { Waves, Upload } from "./icons.js";
 import { parseEdi, ediStations, bostickPoints, mtSurveyName, mergeStations, uniqueStationIds, lineOrder, sortLines } from "../lib/edi.js";
 import { reprojectXY, crsName } from "../lib/reproject.js";
+import { useAskCrs } from "../modules/viewer/useAskCrs.js"; // TASKS.csv #6051
 import { useStore } from "../lib/store.jsx"; // TASKS.csv #3931 — projectLoading / whenProjectLoaded
 import { useLatestCallback } from "../lib/useLatestCallback.js"; // TASKS.csv #3931
 import { gridPlacer, untiedPlace } from "../lib/gridImport.js"; // TASKS.csv #5304 — a local mine grid: through its tie
@@ -117,7 +118,7 @@ export default function MtSoundingsPane({ layers, setLayers, geophysSurveys, upd
   // TASKS.csv #3931 — files given while a project is coming forward (a tab switch expanding its tables) wait for it, then are read into THAT project
   // with its own CRS and contents (the import that did not wait saw an empty project and asked a blocking CRS question); the latest render's props
   // are used after the wait (importNow is a latest-callback)
-  const { projectLoading, whenProjectLoaded } = useStore() || {};
+  const { projectLoading, whenProjectLoaded } = useStore() || {}, asking = useAskCrs(project);
   const importEdi = async (fileList) => {
     if (projectLoading && whenProjectLoaded) {
       const held = Array.from(fileList || []);
@@ -136,6 +137,7 @@ export default function MtSoundingsPane({ layers, setLayers, geophysSurveys, upd
     const others = all.filter((f) => !/\.(edi|avg|stn)$/i.test(f.name));
     const othersNote = others.length ? tr("Not EDI files, not read here: {names}. MT / AMT reads .edi soundings; try a DC / IP line table in the DC / IP pane.", { names: others.slice(0, 4).map((f) => f.name).join(", ") + (others.length > 4 ? " …" : "") }) : "";
     if (!files.length) { if (othersNote) setMsg({ info: false, text: othersNote }); return; }
+    const ask = asking();
     setBusy(true);
     setMsg({ info: true, text: tr("Reading {n} EDI file(s)…", { n: files.length }) });
     await new Promise((r) => setTimeout(r, 0));
@@ -154,8 +156,10 @@ export default function MtSoundingsPane({ layers, setLayers, geophysSurveys, upd
       const first = parsed.find((e) => Number.isFinite(e.lat) && Number.isFinite(e.lon));
       const crs = await adoptImportCrs({ project, projectIsEmpty, declaredEpsg: first ? 4326 : null, fileName: files[0].name, at: first ? { lon: first.lon, lat: first.lat } : null }); // #4966 — never the placeholder
       if (!crs) return; // #5436 taken down
-      const { adopted, target } = crs;
-      if (adopted) setEpsg(adopted);
+      if (crs.adopted) setEpsg(crs.adopted);
+      const chosen = first ? null : await ask(files[0].name, parsed.filter((e) => e.xy).map((e) => e.xy)); // #6051 — CSAMT stations in X / Y
+      if (chosen === undefined) return;
+      const target = chosen || crs.target;
       const onto = first ? await gridPlacer(project, 4326) : null; // #5304
       const toXY = (lon, lat) => (onto ? onto.place?.(lon, lat) ?? null : reprojectXY(lon, lat, 4326, target));
       const name = mtSurveyName(parsed);

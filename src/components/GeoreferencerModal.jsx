@@ -1,6 +1,6 @@
 import { failedNotice } from "../lib/failedNotice.js"; // TASKS.csv #5288
 import PaneMsg from "./PaneMsg.jsx"; // TASKS.csv #5288
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import SourceCrsField from "./SourceCrsField.jsx"; // TASKS.csv #488
 import { Upload, Trash2 } from "./icons.js";
 import ImageTiePointCanvas, { ZoomRow } from "./ImageTiePointCanvas.jsx"; // TASKS.csv #4317 — zoom / pan / drag points, as the section georeferencer (#632)
@@ -8,10 +8,13 @@ import StepDialog, { stepDialogStyles } from "./StepDialog.jsx"; // TASKS.csv #4
 import { useLeaveGuard } from "../lib/leaveGuard.js"; // TASKS.csv #5397
 import { fitAffine, residuals, georeferenceImage, collarControlXY } from "../lib/georef.js"; // collarControlXY: TASKS.csv #1763
 import { useStore } from "../lib/store.jsx"; // TASKS.csv #1763 — the project's collars
-import { reprojectXY, getProj4DefSync, isMetricProjectedEpsg } from "../lib/reproject.js"; // TASKS.csv #290; metric: #1628
+import { reprojectXY, getProj4Def, getProj4DefSync, isMetricProjectedEpsg } from "../lib/reproject.js"; // TASKS.csv #290; metric: #1628
 import { activateOnKey } from "../lib/a11y.js"; // TASKS.csv #238 — Enter/Space on clickable non-button elements
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786 — messages in the interface language
 import { mineSourceOf, isMineSource, mineChoiceToProject, mineChoiceFromProject, mineSourceSentence } from "../lib/mineGrid.js"; // TASKS.csv #2684
+import { tieOf, fileToLocal, localToWorld } from "../lib/localGridTie.js"; // TASKS.csv #6050
+import { tiedNote, keptNote } from "../lib/boundaryImport.js"; // TASKS.csv #6050
+import { requestProjectCrs } from "../lib/projectCrsRequest.js"; // TASKS.csv #6050
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 — '0,05' and '0.05' both read
 import { acrossLabel } from "../lib/metreUnits.js"; // TASKS.csv #5340
 
@@ -80,7 +83,19 @@ export default function GeoreferencerModal({ onImport, onClose, projectEpsg }) {
   // TASKS.csv #2684 — 'Local mine grid (no CRS)': the points are read on the project's mine grid and brought in through its tie before the fit
   const mineChoice = useMemo(() => mineSourceOf(project), [project]), cpMine = isMineSource(cpEpsg);
   const needsReproject = !cpMine && !!cpEpsg && !!projectEpsg && Number(cpEpsg) !== Number(projectEpsg);
-  const isGeographicCp = needsReproject && /\+proj=longlat/.test(getProj4DefSync(cpEpsg) || "");
+  const degreesIn = (c) => /\+proj=longlat/.test(getProj4DefSync(c) || "");
+  // TASKS.csv #6050 — projectEpsg is null while the project has no CRS (never the placeholder). A CRS named for the points then asks for the project's, once, and so does an
+  // import of points with none named; put off, the numbers stay as typed. A local grid is not asked: its tie, when it has one, brings a named CRS in
+  const named = !cpMine && !!cpEpsg, tie = projectEpsg ? null : tieOf(project), viaTie = named && !!tie, kept = named && !projectEpsg && !tie;
+  const unset = project?.crsSet === false && !project?.localGrid, asked = useRef(false), [, defsRead] = useState(0);
+  useEffect(() => { if (tie) getProj4Def(Number(tie.epsg)).then(() => defsRead((n) => n + 1)); }, [tie]); // a registry code loads on demand (#834)
+  const chooseCp = async (c) => {
+    setCpEpsg(c);
+    if (!c || isMineSource(c) || !unset || asked.current) return;
+    asked.current = true; await getProj4Def(Number(c));
+    requestProjectCrs(tr("No CRS is set for this project."), null, degreesIn(c) ? null : Number(c), { what: "points" });
+  };
+  const isGeographicCp = named && Number(cpEpsg) !== Number(projectEpsg) && degreesIn(cpEpsg);
   // Set when a CRS was asked for but can't be used — surfaced in the UI instead of silently falling
   // back to "assume project coordinates", which is exactly the failure this row is about.
   const crsError = needsReproject && !getProj4DefSync(cpEpsg)
@@ -89,15 +104,16 @@ export default function GeoreferencerModal({ onImport, onClose, projectEpsg }) {
       ? `This project's own EPSG:${projectEpsg} isn't one GeoStrix can reproject to — control points are being used as-is.`
       : null;
 
-  const usablePoints = useMemo(() => {
+  const usablePoints = (() => {
     const parsed = points.filter((p) => p.x !== "" && p.y !== "" && Number.isFinite(Number(p.x)) && Number.isFinite(Number(p.y)))
       .map((p) => ({ ...p, x: Number(p.x), y: Number(p.y) }));
     if (cpMine) { const T = mineChoiceToProject(mineChoice, projectEpsg); return T ? parsed.map((p) => { const [x, y] = T(p.x, p.y); return Number.isFinite(x) && Number.isFinite(y) ? { ...p, x, y } : p; }) : parsed; } // #2684
+    if (viaTie) return parsed.flatMap((p) => { const l = fileToLocal(tie, p.x, p.y, cpEpsg); return l ? [{ ...p, ...l }] : []; }); // #6050
     if (!needsReproject || crsError) return parsed;
     // Reprojected BEFORE the fit (not after), so the affine transform, its RMSE and the per-point
     // residual column below are all expressed in the project's own world units.
     return parsed.map((p) => { const t = reprojectXY(p.x, p.y, cpEpsg, projectEpsg); return t ? { ...p, x: t.x, y: t.y } : p; });
-  }, [points, needsReproject, crsError, cpEpsg, projectEpsg, cpMine, mineChoice]);
+  })();
 
   // #2684 — a collar's X / Y on the mine grid (its project coordinates taken back through the tie)
   const mineCollarXY = (c) => {
@@ -114,11 +130,16 @@ export default function GeoreferencerModal({ onImport, onClose, projectEpsg }) {
   const fitResiduals = useMemo(() => (fit ? residuals(fit, usablePoints) : null), [fit, usablePoints]);
   const rmse = fitResiduals ? Math.sqrt(fitResiduals.reduce((s, r) => s + r.error ** 2, 0) / fitResiduals.length) : null;
 
-  const doImport = () => {
+  const doImport = async () => {
     if (!img || !fit) return;
     setBusy(true);
     setError(null);
     try {
+      const { askCrsForRows, isPlace } = await import("../modules/viewer/importPipelineCrs.js");
+      if (unset && !asked.current && !cpEpsg && isPlace(usablePoints)) { // #6050
+        asked.current = true;
+        if (await askCrsForRows({ file: fileStem, headers: [], rows: [], points: usablePoints.map((p) => ({ x: p.x, y: p.y })) }) === undefined) return; // another project is shown
+      }
       const srcCanvas = document.createElement("canvas");
       srcCanvas.width = img.width; srcCanvas.height = img.height;
       const sctx = srcCanvas.getContext("2d");
@@ -170,7 +191,7 @@ export default function GeoreferencerModal({ onImport, onClose, projectEpsg }) {
       <div style={{ flex: "0 0 clamp(424px, 34vw, 440px)", minWidth: 0, minHeight: 0, overflowY: "auto", display: "flex", flexDirection: "column", gap: 8 }}>
         {/* TASKS.csv #290 — control-point CRS. Defaults to "same as project" */}
         <SourceCrsField near
-          label={tr("Control points are in")} value={cpEpsg} onChange={(c) => setCpEpsg(c === "" ? "" : String(c))} mineGrid={mineChoice /* #2684 */}
+          label={tr("Control points are in")} value={cpEpsg} onChange={(c) => chooseCp(c === "" ? "" : String(c))} mineGrid={mineChoice /* #2684 */}
           defaultText={projectEpsg ? `${tr("the project's CRS")} · EPSG:${projectEpsg}` : tr("the project's CRS")}
           title={tr("The CRS of the coordinates printed on the scanned map (e.g. WGS 84, BC Albers); they are reprojected to the project's CRS before the fit.")}
         />
@@ -179,6 +200,8 @@ export default function GeoreferencerModal({ onImport, onClose, projectEpsg }) {
         )}
         {needsReproject && !crsError && <div style={note}>{tr("Reprojected EPSG:{cpEpsg} → EPSG:{projectEpsg} before the fit.", { cpEpsg, projectEpsg })}</div>}
         {crsError && <div style={warnBox}>{crsError}</div>}
+        {viaTie && <div style={note}>{sentence(tiedNote(cpEpsg, tie.epsg))}</div>}
+        {kept && <div style={warnBox}>{sentence(keptNote(cpEpsg))}</div>}
         <div style={{ display: "flex", gap: 7, flexWrap: "wrap", fontSize: "var(--font-size-sm)" }}>
           <span className="ge-stat">{tr("Points")} <b>{points.length}</b></span>
           {fit && fitResiduals.length > 3 && <span className="ge-stat">RMSE <b>{isMetricProjectedEpsg(projectEpsg) ? `${rmse.toFixed(2)} m` : tr("{rmse} project units", { rmse: rmse.toFixed(2) })}</b></span>}
@@ -198,7 +221,7 @@ export default function GeoreferencerModal({ onImport, onClose, projectEpsg }) {
                   <td style={td} title={`${tr("Pixel")} ${p.px}, ${p.py}`}>{i + 1}</td>
                   {holes.length > 0 && ( /* TASKS.csv #1763 — a collar the scan shows fills X / Y (in the control points' CRS) */
                     <td style={td}><select value={p.hole ?? ""} aria-label={tr("Collar at control point {n}", { n: i + 1 })} style={{ ...numInput, width: 92 }}
-                      onChange={(e) => { const c = holes.find((h) => String(h.hole_id) === e.target.value); const xy = c ? (cpMine ? mineCollarXY(c) : collarControlXY(c, { cpEpsg, projectEpsg, reproject: reprojectXY, geographic: isGeographicCp })) : null; /* mine: #2684 */ updatePoint(p.id, xy ? { hole: e.target.value, ...xy } : { hole: "" }); }}>
+                      onChange={(e) => { const c = holes.find((h) => String(h.hole_id) === e.target.value); const xy = c ? (cpMine ? mineCollarXY(c) : kept ? null : viaTie ? collarControlXY(localToWorld(tie, c.x, c.y), { cpEpsg, projectEpsg: tie.epsg, reproject: reprojectXY, geographic: isGeographicCp }) : collarControlXY(c, { cpEpsg, projectEpsg, reproject: reprojectXY, geographic: isGeographicCp })) : null; /* mine: #2684 */ updatePoint(p.id, xy ? { hole: e.target.value, ...xy } : { hole: "" }); }}>
                       <option value="">{tr("(typed)")}</option>
                       {holes.map((h) => <option key={h.hole_id} value={String(h.hole_id)}>{h.hole_id}</option>)}
                     </select></td>
@@ -224,6 +247,7 @@ export default function GeoreferencerModal({ onImport, onClose, projectEpsg }) {
   return <StepDialog title={heading} onClose={leave} steps={steps} at={0} onAt={() => {}} inlineHint help={help} error={error ? <PaneMsg msg={error} /> : null} width="min(1240px, 95vw)" panelStyle={{ height: "min(720px, 90vh)" }} />;
 }
 
+const sentence = (s) => `${s.charAt(0).toUpperCase()}${s.slice(1)}.`;
 const { note, warn: warnBox } = stepDialogStyles;
 const th = { position: "sticky", top: 0, background: "var(--color-bg)", zIndex: 1, padding: "4px 6px", color: "var(--color-text-secondary)", fontWeight: 500, textAlign: "start", borderBottom: "1px solid var(--color-border)" };
 const td = { padding: "4px 6px", color: "var(--color-text)" };

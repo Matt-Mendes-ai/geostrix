@@ -10,7 +10,7 @@ test("#3883 a 3D mesh in the DCIP2D import: the refusal keeps the files and a bu
   const d = read("../src/components/DcipPanel.jsx");
   assert.match(d, /\.map\(Number\); setMesh3d\(files\); throw new Error\(tr\("\\"\{name\}\\" is a 3D UBC mesh/);
   assert.match(d, /onClick=\{\(\) => \{ const files = mesh3d; setMesh3d\(null\); setMsg\(null\); requestModuleAction\("geophysics-ubc", \{ files \}\); \}\}>\{tr\("Import as a block model"\)\}/);
-  assert.match(d, /setMsg\(null\); setMesh3d\(null\);/, "a 2D import that reads clears it");
+  assert.match(d, /setMsg\(took \? [^\n]* : null\); setMesh3d\(null\);/, "a 2D import that reads clears it");
   const g = geophysicsSource();
   assert.match(g, /useModuleAction\(\["geophysics-ubc"\], \(_a, p\) => \{ if \(p\?\.files\?\.length\) \{ askBlockModels\("files", p\.files\); setGeoPane\("voxel"\); \} \}\);/); // #5944: the panel reads them
 });

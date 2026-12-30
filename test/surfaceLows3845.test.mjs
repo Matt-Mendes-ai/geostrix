@@ -108,7 +108,7 @@ test("#3851 slips: a repeated header row, the zero-elevation rule, the CRS sente
   assert.match(read("../src/modules/viewer/SurfacePlacementNotices.jsx"), /counts\.flatRule === "zero" \? tr\("Load a terrain \(Maps > Terrain\) to place \{n\} surface sample\(s\) on the ground: with no elevation from a collar or sample, they are drawn flat at 0 m\./ /* #3899: the action first */);
   assert.match(read("../src/components/ProjectCrsModal.jsx"), /Choose the CRS your coordinates \(collars, samples, maps\) are in\./);
   const p = read("../src/components/SurfaceMappingPanel.jsx");
-  assert.match(p, /const usable = parseStructureRows\(pendingStruct\.rows, pendingStruct\.cols, project\?\.structureCodeClasses\)\.rows;/); // only the codes of the rows that are imported
+  assert.match(p, /const usableRows = useMemo\([^\n]*parseStructureRows\(pendingStruct\.rows, c, project\?\.structureCodeClasses\)\.rows/); // only the codes of the rows that are imported
   hasKeys(["{n} repeated header row(s) inside the file", "Load a terrain (Maps > Terrain) to place {n} surface sample(s) on the ground: with no elevation from a collar or sample, they are drawn flat at 0 m.",
     "Not set yet. Choose the CRS your coordinates (collars, samples, maps) are in."]);
 });

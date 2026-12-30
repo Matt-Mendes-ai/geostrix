@@ -197,7 +197,7 @@ body { position: relative; } /* its overflow: clip is in the body rule below */
    inheriting rtl would flip every text-anchor (a label anchored "start" at a box edge would hang outside it). */
 /* TASKS.csv #5773 — a canvas on the page too: text drawn at its left edge ran off it (the Maps northing labels). */
 [dir="rtl"] svg, [dir="rtl"] canvas { direction: ltr; }
-[dir="rtl"] input[inputmode="decimal"], [dir="rtl"] input[type="number"] { direction: ltr; text-align: right; } /* #5857: "-60" read "60-" */
+[dir="rtl"] input[inputmode="decimal"], [dir="rtl"] input[type="number"], [dir="rtl"] input[data-numbers]:not(:placeholder-shown) /* #6042 */ { direction: ltr; text-align: right; } /* #5857: "-60" read "60-" */
 body {
   font-family: 'Exo 2', system-ui, sans-serif;
   background: var(--color-bg);

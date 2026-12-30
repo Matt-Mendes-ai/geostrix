@@ -16,6 +16,7 @@ import { adoptImportCrs } from "../lib/adoptCrs.js"; // TASKS.csv #4966 — the 
 import { smallSel } from "../lib/sidebarStyles.js";
 import { arrMin, arrMax } from "../lib/arrayStats.js"; // no Math.min / max spread (#371)
 import TemInvertPanel from "./TemInvertPanel.jsx"; // TASKS.csv #3440 step 3 — the 1D inversion
+import { useAskCrs, withCrs } from "../modules/viewer/useAskCrs.js"; // TASKS.csv #6051
 import { useStore } from "../lib/store.jsx";
 import { useKeptPane, scopeOf } from "../lib/keptState.js"; // TASKS.csv #5477
 import TemGridTie from "./TemGridTie.jsx"; // TASKS.csv #4058 — a file on a local grid asks for its tie to the map
@@ -103,7 +104,7 @@ function Decay({ times, vals, fit }) {
 }
 
 export default function TemPane({ setLayers, updateGeophysSurvey, addRaster, addBoundary, rasters, project, setEpsg, projectIsEmpty, resultSlot = null, onClose }) {
-  const { getProjectToken } = useStore();
+  const { getProjectToken } = useStore(), asking = useAskCrs(project);
   const [st, save] = useKeptPane(scopeOf(getProjectToken()), "tem.pane", null); // between visits, per project (#5477)
   const [msg, setMsg] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -153,6 +154,7 @@ export default function TemPane({ setLayers, updateGeophysSurvey, addRaster, add
 
   const open = async (file) => {
     if (!file) return;
+    const ask = asking();
     setBusy(true); setMsg({ info: true, text: tr("Reading {name}…", { name: file.name }) });
     await new Promise((r) => setTimeout(r, 0));
     try {
@@ -171,7 +173,9 @@ export default function TemPane({ setLayers, updateGeophysSurvey, addRaster, add
       else if (d.epsg && target && Number(d.epsg) !== Number(target)) {
         for (let i = 0; i < d.n; i++) { const q = reprojectXY(d.x[i], d.y[i], d.epsg, target); d.x[i] = q ? q.x : NaN; d.y[i] = q ? q.y : NaN; }
       }
-      metresToMap(d, mapUnitMetres(project)); // #5352 — a Crone file's metres, in a project in feet
+      const chosen = d.epsg || d.localGrid ? null : await ask(file.name, Array.from(d.x, (x, i) => ({ x, y: d.y[i] }))); // #6051 — a local-grid file waits for its tie (#4058)
+      if (chosen === undefined) { setMsg(null); return; }
+      metresToMap(d, mapUnitMetres(withCrs(project, chosen))); // #5352 — a Crone file's metres, in a project in feet
       const g = 0, t = d.gateTimes(d.groups[g]);
       const L = linesOf(d);
       const posNote = onto ? onto.note.trim() /* #5304 */ : d.epsg ? (target && Number(d.epsg) !== Number(target) ? tr("Positions reprojected from EPSG:{a} to the project's {crs}.", { a: d.epsg, crs: `${crsName(target) || "?"} (EPSG:${target})` }) : "") : tr("Positions from the file's {x} / {y}, taken as the project's coordinates: the file does not say its coordinate system.", { x: d.xCol, y: d.yCol });

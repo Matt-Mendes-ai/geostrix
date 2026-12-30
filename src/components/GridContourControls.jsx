@@ -49,7 +49,7 @@ export default function GridContourControls({ raster }) { // #5948: in style A, 
   return (
     <div className="mp-part">
       <Over label={tr("Contours")} as="div"><div className="mp-beside">
-        <input type="text" className="tl-in" value={text} onChange={(e) => setText(e.target.value)} placeholder={field ? tr("every {d}", { d: field.interval }) : suggested.join(", ")} aria-label={tr("Contour levels")} title={field /* #2836 / #2844 */
+        <input data-numbers="" type="text" className="tl-in" value={text} onChange={(e) => setText(e.target.value)} placeholder={field ? tr("every {d}", { d: field.interval }) : suggested.join(", ")} aria-label={tr("Contour levels")} title={field /* #2836 / #2844 */
           ? tr("Levels in {unit}, lowest first, or 'every 5'; blank: every {d}{du} across the grid's 2–98 % range ({lo} to {hi}){z}", { unit: unit || tr("the grid's unit"), d: field.interval, du: unit ? " " + unit : "", lo: +field.range[0].toPrecision(3), hi: +field.range[1].toPrecision(3), z: field.range[0] < 0 && field.range[1] > 0 ? tr(", with the zero line") : "" })
           : tr("Levels in {unit}, lowest first; blank: the 75th, 90th, 95th and 98th percentiles of the grid's positive values", { unit: unit || tr("the grid's unit") })} />
         <button className="gs-btn tl-btn" type="button" onClick={add}>{tr("Add")}</button>

@@ -37,8 +37,8 @@ test("a filter the rows cannot apply leaves them as they are", () => {
 
 test("the dialog shows the filter and the commit applies it, saying how many rows it left out", () => {
   const m = readFileSync(new URL("../src/components/ImportMappingModal.jsx", import.meta.url), "utf8");
-  assert.match(m, /<RowFilterBox modal=\{modal\} onChange=\{onChange\} sel=\{sel\} \/>/);
-  assert.match(m, /tr\("Import \{rowCount\} rows", \{ rowCount: importCount\(modal\) \}\)/); // the button counts the rows kept
+  assert.match(m, /<RowFilterBox modal=\{modal\} onChange=\{onChange\} sel=\{sel\} coming=\{modal\.logTable \? null : coming\} \/>/);
+  assert.match(m, /tr\("Import \{rowCount\} rows", \{ rowCount: coming \}\)/); // the button counts the rows brought in: test/importCounts6033
   assert.match(m, /const countCache = new WeakMap\(\);/);
   const ip = readFileSync(new URL("../src/modules/viewer/importPipelineImpl.js", import.meta.url), "utf8");
   assert.match(ip, /const rowFilter = data\.rowFilter !== undefined \? data\.rowFilter : defaultRowFilter\(/);

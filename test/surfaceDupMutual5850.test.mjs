@@ -93,7 +93,7 @@ test("a file imported again: the first half's old record goes, the pair is count
 
 test("the import, its window and the sample loader use the one rule", () => {
   const src = (f) => fs.readFileSync(new URL("../src/" + f, import.meta.url), "utf8");
-  for (const f of ["modules/GeochemModule.jsx", "components/SurfaceImportModal.jsx", "lib/sampleWa.js"]) assert.match(src(f), /firstOfDuplicatePairs\(/, f);
+  for (const f of ["modules/GeochemModule.jsx", "lib/importRowsGeochem.js" /* the window counts by it: #6033 */, "lib/sampleWa.js"]) assert.match(src(f), /firstOfDuplicatePairs\(/, f);
   const { samples, qc } = waSurface(fs.readFileSync(new URL("../sample_data/gsq_edinburgh_park/soils.csv", import.meta.url), "utf8"), "soil");
   assert.deepEqual([samples.length, new Set(samples.map((s) => s.x + "|" + s.y)).size, qc.filter((r) => r.kind === "duplicate").length], [1102, 1065, 45]);
   assert.deepEqual([samples.filter((s) => s.values.Au != null).length, samples.filter((s) => s.bdl?.includes("Au")).length], [1101, 638]);

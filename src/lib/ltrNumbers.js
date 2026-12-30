@@ -3,16 +3,18 @@
 // strings: files, names, saved projects, keys and searches never hold a mark. One plain number, a hole id, a file name and a version already read right and are left alone.
 import { noMarks } from "./pageText.js";
 
-const NUM = "[<>≤≥≈~±]?[-−+]?\\d[\\d,.]*(?:\\s?(?:°(?: ?[NSEW])?|[%‰]|[A-Za-zµ][A-Za-z²³/]{0,5}(?![A-Za-z])))?";
-// #5952: Arabic parts a location's two halves (N or S, then E or W) with its own comma; anywhere else that comma parts two clauses. A lone "10.4°S" after an Arabic word turned round too, and so did "270.3°" (#6046: "°270.3").
-const LTR = new RegExp(`(?<![\\w.,:/°×–—→\\u2066-])(?:${NUM}(?:(?:\\s?[–—/×→]\\s?|\\s?-\\s?|(?<=°(?: ?[NSEW])?), ?|(?<=° ?[NS])، ?(?=\\d[\\d.,]*° ?[EW]))${NUM})+|[-−+]\\d[\\d,.]*(?:\\s?[°%‰])?|(?<![–—/×→] )\\d[\\d,.]*°(?: ?[NSEW])?)(?!\\w)`, "g");
+const UNIT = "(?:\\s?(?:°(?: ?[NSEW])?|[%‰]|[A-Za-zµ][A-Za-z²³/]{0,5}(?![A-Za-z])))?", NUM = "[<>≤≥≈~±]?[-−+]?\\d[\\d,.]*" + UNIT;
+// #6042: a percentage or an angle after an Arabic word ("%84", "°60"), a limit there ("<0.005" had its sign turned round and at the other end), and a Latin name or list ending in % ("%Mt%, PY"): one run up to the %, unless Latin goes on after it, which reads right already
+const AR = "\\u0600-\\u06FF", PERCENT = "(?<![A-Za-z][^" + AR + "]*)(?:[<>≤≥≈~±]\\s?[-−+]?\\d[\\d,.]*" + UNIT + "|\\d[\\d,.]*\\s?[%‰°])", NAME = "[A-Za-z](?:[\\w .,/+%-]|\\([^()" + AR + "]*\\)){0,120}(?<=[\\w)] ?)%(?!\\s*[,;/+-]?\\s*[(A-Za-z\\d])";
+// #5952: Arabic parts a location's two halves (N or S, then E or W) with its own comma; anywhere else that comma parts two clauses. A lone "10.4°S" after an Arabic word turned round too.
+const LTR = new RegExp(`(?<![\\w.,:/°×–—→-])(?<!\\u2066[^\\u2069]*)(?:${NUM}(?:(?:\\s?[–—/×→±]\\s?|\\s?-\\s?|(?<=°(?: ?[NSEW])?), ?|(?<=° ?[NS])، ?(?=\\d[\\d.,]*° ?[EW]))${NUM})+|[-−+]\\d[\\d,.]*(?:\\s?[°%‰])?|\\d[\\d,.]*° ?[NSEW]|${PERCENT}|${NAME})(?!\\w)`, "g");
 
 export const ltrNumbers = (s) => markRun([s])[0];
 
 // the texts of neighbouring text nodes, read as one ("{from}–{to}" is three nodes): the marks go into the nodes where a pair starts and ends
 export function markRun(texts) {
   const all = texts.join(""), put = [];
-  if (/\d/.test(all)) for (const m of all.matchAll(LTR)) put.push([m.index, "\u2066"], [m.index + m[0].length, "\u2069"]);
+  if (/[\d%]/.test(all)) for (const m of all.matchAll(LTR)) put.push([m.index, "\u2066"], [m.index + m[0].length, "\u2069"]);
   if (!put.length) return texts;
   let at = 0, k = 0;
   return texts.map((t) => {
@@ -60,7 +62,7 @@ function markUnder(root) {
   if (root.nodeType !== 1) return;
   add(root);
   const w = document.createTreeWalker(root, 4 /* text */);
-  for (let n; (n = w.nextNode());) { if (/\d/.test(n.data) || wrote.has(n)) add(n.parentElement); if (staysRtl(n.data, n.parentElement?.tagName === "BDI")) markStays(n.parentElement); }
+  for (let n; (n = w.nextNode());) { if (/[\d%]/.test(n.data) || wrote.has(n)) add(n.parentElement); if (staysRtl(n.data, n.parentElement?.tagName === "BDI")) markStays(n.parentElement); }
 }
 
 // what is copied from the page is plain text again

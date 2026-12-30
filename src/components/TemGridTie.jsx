@@ -19,7 +19,7 @@ export default function TemGridTie({ data, onTied }) {
       {data.placed === "tie" && data.tie
         ? <div role="status" style={note}>{tr("Tied: scale {scale}, rotation {rot}°, fit {rms} m.", { scale: data.tie.scale.toFixed(4), rot: data.tie.rotationDeg.toFixed(2), rms: data.tie.rmsM.toFixed(1) })}</div>
         : <div role="alert" style={{ ...note, color: "var(--color-warn-text)" }}>{tr("On a local grid: enter 2 or more control points (grid E, N, map E, N) to tie it.")}</div>}
-      <textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} spellCheck={false} placeholder={"50000 3000 452000 7544000" + String.fromCharCode(10) + "52600 3000 454600 7544000"} style={{ ...smallSel, width: "100%", fontFamily: "monospace", resize: "vertical", marginTop: 4 }} aria-label={tr("Control points")} />
+      <textarea dir="ltr" value={text} onChange={(e) => setText(e.target.value)} rows={3} spellCheck={false} placeholder={"50000 3000 452000 7544000" + String.fromCharCode(10) + "52600 3000 454600 7544000"} style={{ ...smallSel, width: "100%", fontFamily: "monospace", resize: "vertical", marginTop: 4 }} aria-label={tr("Control points")} />
       {err && <div role="alert" style={{ ...note, color: "var(--color-warn-text)" }}>{err}</div>}
       <button className="gs-btn gs-btn--block" style={{ justifyContent: "center", marginTop: 4 }} type="button" onClick={tie}>{data.placed === "tie" ? tr("Tie again") : tr("Tie to the map")}</button>
     </div>

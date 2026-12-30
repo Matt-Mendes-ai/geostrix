@@ -14,7 +14,7 @@ import { pullAllRows } from "../../lib/useTablePull.js"; // TASKS.csv #1963
 import { lonLatForCollars } from "../../lib/projectCrs.js"; // TASKS.csv #1235
 import { degreesState } from "../../lib/degreeCoords.js"; // TASKS.csv #5593
 import { featureCountText } from "../../lib/featureCount.js"; // TASKS.csv #1116
-import { notice, appendNotice, asFailure, errorNotice } from "../../lib/notices.js";
+import { notice, noticeLevel, appendNotice, asFailure, errorNotice } from "../../lib/notices.js";
 import { tableZipFiles, expandTableZips } from "../../lib/tableZip.js"; // TASKS.csv #5755
 import { describeError } from "../../lib/describeError.js"; // TASKS.csv #5214 / #5285 — lazy flows only // TASKS.csv #739 — caught errors show as errors whatever their wording
 import { reprojectXY, pointTransform, turnGridBearing, bearingTurn, crsName, nadCsrsNote } from "../../lib/reproject.js"; // nadCsrsNote: #4159
@@ -38,6 +38,7 @@ import { dipConventionFields, upwardHoles, statesNegativeDown, isDipMark } from 
 import { codeColumnGuess } from "../../lib/valueGuess.js"; // TASKS.csv #2889
 import { codeOverlap, otherCodeSystem } from "../../lib/codeOverlap.js"; // TASKS.csv #2893
 import { recoveryColumns, recoveryPct } from "../../lib/recoveryCalc.js"; // TASKS.csv #2891
+import { collarOut, depthOut, stationRead, intervalOut, customOut } from "../../lib/importRows.js"; // TASKS.csv #6033
 import { logChannelsFor, defaultLogBin, logChannelRows, unitFromHeader, channelNoData, noDataText, logBinEstimate, needsBinning, logReadings, logRange, rangeText, assayIntervals } from "../../lib/downholeLogChannels.js"; // logRange: #3041; assayIntervals: #3039 // logReadings: #3038
 import { logTableFits } from "../../lib/logOnRead.js"; // TASKS.csv #3038 // TASKS.csv #2160; no-data: #2332; logBinEstimate: #2885
 import { sampleSource } from "../../lib/sampleCards.js"; // TASKS.csv #4094 — the GSQ samples' notice is their source line
@@ -52,6 +53,7 @@ import { rasterFileSet, ersDataOf, setErsData } from "../../lib/rasterSideFiles.
 import { ersDataName } from "../../lib/erMapper.js";
 import { sideFileCrs } from "../../lib/geosoftXml.js"; // TASKS.csv #2901; sideFileCrs: #4277 (a Geosoft .gi too)
 import { requestProjectCrs } from "../../lib/projectCrsRequest.js"; // TASKS.csv #615
+import { askCrsForRows, askCrsOfPoints, boxCorners, cellCornersXY, pickedTogether, pickOf } from "./importPipelineCrs.js"; // #615; samples and structures ask by it too: #6031; the rest: #6051
 import { collarAlwaysKept, firstPerHole } from "../../lib/collarAttrs.js"; // TASKS.csv #2492 / #2190; firstPerHole: #2172
 import { surveyAttitudeOf } from "../../lib/collarAttrExport.js"; // TASKS.csv #3875 - the attitude a re-imported table set took from its survey
 import { surveyMethodKey, surveyMethodByHole, foldCaseVariants } from "../../lib/surveyMethod.js"; // TASKS.csv #2494
@@ -64,7 +66,7 @@ import { eventNotes } from "../../lib/downholeEvents.js"; // TASKS.csv #2317
 import { applyRowFilter, defaultRowFilter, overlapSummary, overlapWorthSaying } from "../../lib/importRowFilter.js"; // TASKS.csv #2330; overlap: #2391
 import { rowFilterAlsoText } from "../../lib/viewer/importHelpers.js"; // TASKS.csv #5191
 import { categoryColor /* #3043 */, LAYER_META, minMax } from "../../lib/layers.js";
-import { isNullSentinel, TARGET_SCHEMAS, guessColumn, guessColumnExact, guessMapping, guessTargetFor, pointDensityFile, schemaSatisfied, num, replaceRowsByHole, keepDerivedPicks, isDerivedPick, replaceNote, EPSG_COL_ALIASES, diffCollarImport, mergeCollar, pickRankedCollarRows } from "../../lib/layersImport.js"; // TASKS.csv #3590
+import { isNullSentinel, TARGET_SCHEMAS, guessColumn, guessColumnExact, guessMapping, guessTargetFor, pointDensityFile, schemaSatisfied, num, replaceRowsByHole, keepDerivedPicks, isDerivedPick, replaceNote, replacedRows, EPSG_COL_ALIASES, diffCollarImport, mergeCollar, pickRankedCollarRows } from "../../lib/layersImport.js"; // TASKS.csv #3590
 import { alterationStyleFromName, styledAltValue, isBlankCode, NO_CODE, blankCodeText, skipBlankValue, mineralListValue } from "../../lib/viewer/importHelpers.js"; // TASKS.csv #1511; isBlankCode: #2182; skipBlankValue: #2021
 import { fillDownHoleIds, numberedSiblings, allCodesOf, normInterval, applyCustomFields, applyCollarCustomFields, normNumericInterval, normStructure, skippedRowsText, strikeStats, loadRaster, looksLikeAssay, isSurfaceSampleTable, looksLikeSurfaceSamples /* #2268 */, parseVectorFile, groupShapefileParts, orderImportFiles } from "../../lib/viewer/importHelpers.js"; // groupShapefileParts / orderImportFiles: #600
 import { looksLikeMineralLog } from "../../lib/mineralLog/table.js"; // TASKS.csv #5677
@@ -117,6 +119,8 @@ let perMineralLib = null;
 // (the commit itself is synchronous); a layer under LOG_TABLE_MIN rows keeps its rows (nothing to save, and nothing new to go wrong).
 const LOG_TABLE_MIN = 20000;
 let tableBuild = null;
+// TASKS.csv #6041 / #6048 — a load that replaced earlier rows says so in the short message over the view too (gone: that sentence, "" with none), not only under Details
+const loadedNotice = (first, gone, text) => (gone ? { text, level: noticeLevel(text), brief: first + gone } : text);
 const loadPerMineral = async (target) => { if (!perMineralLib && (target === "mnlgy" || target === "custom" || target === "litho" /* a composition: #3052 */)) { try { perMineralLib = await import("../../lib/perMineralColumns.js"); } catch { /* offline chunk: the import goes on without the per-mineral layers */ } } };
 
 // TASKS.csv #3211 — a custom interval layer's overlaps, counted for every one (the interval import says them only with a column that may explain them)
@@ -314,6 +318,8 @@ export function makeImportPipeline(ctx, h) {
   // DXF and simply doesn't find it, with no explanation. The dispatch below is purely that filter-list
   // gap being closed: each extension is routed to the handler that already exists for it, so a file
   // picked from the Browser behaves exactly like the same file imported from its own module's button.
+  // TASKS.csv #6051 — a dropped file that names no CRS, in a project with none: undefined, another project is shown and nothing more is done
+  const askDropCrs = (gone, file, points) => askCrsOfPoints(() => importStateRef.current.project || project, { gone, pick: pickOf(file), file: file.name, points });
   const importBrowserFile = async (file, filePath, side = {}) => { // filePath: the Browser panel's (#2725); side: { world, xml, prj } dropped with a raster (#2901)
     const name = (file?.name || "").toLowerCase();
     // Drape elevation default, the rule RasterModule / GeophysicsModule use (#1505: above the collars under it, stacked over an
@@ -331,7 +337,8 @@ export function makeImportPipeline(ctx, h) {
         if (/\.ers$/.test(name) && filePath && !ersDataOf(file)) { const [dat] = await readSiblingFiles(filePath, [ersDataName(await file.text(), file.name)]); setErsData(file, dat); }
         const worldFile = side.world ? rasterLib.parseWorldFile(await side.world.text(), side.world.name) : null;
         const { sideCrs, unread } = await sideFileCrs(side); // #4277 — the .xml, the .prj, then a Geosoft .gi
-        const { raster, msg } = await rasterLib.buildRasterImport(file, { epsg: projectTargetEpsg(live.project || project), defaultElevation, chooseProjectEpsg, tie: tieOf(live.project || project) /* #2743 — a tied mine grid: through its tie, as Maps and Geophysics do (#2587) */, worldFile, sideCrs });
+        const { raster, msg, crsAssumed } = await rasterLib.buildRasterImport(file, { epsg: projectTargetEpsg(live.project || project), defaultElevation, chooseProjectEpsg, tie: tieOf(live.project || project) /* #2743 — a tied mine grid: through its tie, as Maps and Geophysics do (#2587) */, worldFile, sideCrs });
+        if (crsAssumed) await askDropCrs(gone, file, boxCorners(raster.bbox));
         if (gone(side.batched)) return false; // #5436 — another project was shown while it was read or asked about
         const drape = rasterDrapeElevation({ collars: live.collars || collars, voxelModels: live.voxelModels || [], surfaceSamples: live.surfaceSamples || [], bbox: raster.bbox, rasters: live.rasters || [], fileName: file.name, stations: live.layers?.geophys_pts /* #2868 */ }); // #1505
         noteFirstFile?.(file.name, importStateRef.current.projectIsEmpty); addRaster({ ...raster, elevation: drape.z });
@@ -348,6 +355,7 @@ export function makeImportPipeline(ctx, h) {
         const { parseGocad, gocadCrsText } = await import("../../lib/gocad.js");
         const objs = parseGocad(await file.text()), plines = objs.filter((o) => o.type.toLowerCase() === "pline" && o.lines.length);
         if (!plines.length) throw new Error(tr("no GOCAD PLine with segments in it"));
+        if (await askDropCrs(here, file, plines.flatMap((o) => o.lines.flat())) === undefined) return false;
         for (const o of plines) addBoundary({ name: o.name, polylines: o.lines, closedFlags: o.lines.map(() => false), useVertexZ: true, elevation: defaultElevation });
         const crs = gocadCrsText(plines[0].crs), { gocadUnitText } = await import("../../lib/gocadUnits.js"); // #5684
         if (!here(true)) setNotices((p) => [...p, notice("Imported \"{name}\": {n} boundary layer(s), {lines} line(s), under Geophysics → Boundaries. Coordinates taken as the project's{v}.{w}", { name: file.name, n: plines.length, lines: plines.reduce((s, o) => s + o.lines.length, 0), v: crs ? tr(" (the file names \"{crs}\")", { crs }) : "", w: gocadUnitText(plines.map((o) => o.crs)) })]);
@@ -369,6 +377,7 @@ export function makeImportPipeline(ctx, h) {
         const text = await file.text();
         const r = isSurpacStr(text, file.name) ? parseSurpacStr(text, file.name.replace(/\.str$/i, "")) : null;
         if (!r?.specs.length) throw new Error(tr("no Surpac lines")); // not a Surpac file, or single points only
+        if (await askDropCrs(here, file, r.specs.flatMap((sp) => sp.polylines.flat())) === undefined) return false;
         for (const sp of r.specs) addBoundary({ ...sp, elevation: defaultElevation });
         if (!here(true)) setNotices((p) => [...p, notice("Imported \"{name}\": {n} boundary layer(s), {lines} line(s), under Geophysics → Boundaries. Coordinates taken as the project's{v}.{w}", { name: file.name, n: r.specs.length, lines: r.segments, v: "", w: (r.noZ ? " " + tr("{n} point(s) with no elevation left out.", { n: r.noZ.toLocaleString() }) /* #5686 */ : "") + (r.spots ? " " + tr("{n} single point(s) skipped.", { n: r.spots }) : "") })]);
       } catch (err) { setNotices((p) => [...p, readFailure([{ file, error: err }])]); } // #739; #5285
@@ -381,6 +390,7 @@ export function makeImportPipeline(ctx, h) {
         const { dxfToBoundaries, dxfSkippedText } = await import("../../lib/dxf.js"); // #552 — on demand; dxfSkippedText: #550
         const { readDXF } = await import("../../lib/dxfEncode.js"), { dxfUnitNote } = await import("../../lib/dxfUnits.js"); // #5369, #5685
         const text = await readDXF(file), unitNote = dxfUnitNote(text), specs = dxfToBoundaries(text, file.name.replace(/\.dxf$/i, ""));
+        if (await askDropCrs(here, file, specs.flatMap((sp) => sp.polylines.flat())) === undefined) return false;
         specs.forEach((sp) => addBoundary({ ...sp, elevation: defaultElevation }));
         const n3d = specs.filter((sp) => sp.useVertexZ).length;
         if (!here(true)) setNotices((p) => [...p, notice("Imported \"{name}\": {specs} boundary layer(s) ({v} string(s)){v2}, under Geophysics → Boundaries. Coordinates taken as the project's.{v3}{v4}", { name: file.name, specs: specs.length, v: specs.reduce((t, sp) => t + sp.polylines.length, 0), v2: n3d ? tr(", {n3d} with real 3D elevations", { n3d }) : "", v3: specs[0]?.dxfZerosDropped ? tr(" Every elevation is 0: read as a 2D plan.") : "", v4: dxfSkippedText(specs[0]?.dxfSkipped) ? ` ${dxfSkippedText(specs[0].dxfSkipped)[0].toUpperCase()}${dxfSkippedText(specs[0].dxfSkipped).slice(1)}.` : "" }), ...(unitNote ? [notice(unitNote)] : [])]); // #550
@@ -761,7 +771,7 @@ export function makeImportPipeline(ctx, h) {
       // instead of the old behaviour of keeping it at z = 0.
       // TASKS.csv #2169 — a blank ELEVATION no longer skips the collar: it gets an assumed one after reprojection (fillMissingCollarZ below)
       const noCoords = rows.filter((r) => r.hole_id && !(Number.isFinite(r.x) && Number.isFinite(r.y))).map((r) => r.hole_id);
-      rows = rows.filter((r) => r.hole_id && Number.isFinite(r.x) && Number.isFinite(r.y));
+      rows = rows.filter((r) => !collarOut(r)); // lib/importRows.js (#6033): the rule the window counts by, here and in the other tables below
       const repeats = ranked.rankColumn ? { dropped: 0, holes: [] } : firstPerHole(rows); // TASKS.csv #2172 — a repeated hole id: the first row kept, counted
       if (repeats.dropped) rows = repeats.rows;
       if (fromSurveyAtt) setNotices((p) => [...p, tr("{fileName}: {n} hole(s) had an azimuth or dip taken from their survey (attitude_from): the survey gives them, not the collar.", { fileName, n: fromSurveyAtt })]); // #3875
@@ -952,8 +962,8 @@ export function makeImportPipeline(ctx, h) {
     } else if (target === "survey") {
       const svDropped = []; // #1070
       let all = allRows.map((r) => applyCustomFields({ hole_id: String(r[mapping.hole_id] ?? "").trim(), depth: num(r[mapping.depth]), azimuth: num(r[mapping.azimuth]), dip: flipDip(num(r[mapping.dip])), _src: fileName }, r, customFields)).filter((r, k) => {
-        if (r.hole_id && !isNaN(r.depth)) return true;
-        svDropped.push({ reason: !r.hole_id ? "no hole id" : "no depth", example: allRows[k][mapping.depth] }); return false;
+        const why = depthOut(r); if (!why) return true;
+        svDropped.push({ reason: why, example: allRows[k][mapping.depth] }); return false;
       });
       // TASKS.csv #3202 — ids with no collar (test pits, hand pits): left out unless the dialog's tick was cleared, and said either way; the counts
       // below (survey method, holes without a survey) are then over the holes that exist. With no collar loaded at all nothing is left out.
@@ -965,8 +975,8 @@ export function makeImportPipeline(ctx, h) {
       }
       // TASKS.csv #337/#339 — a station with a blank or non-numeric azimuth/dip used to be kept and turned
       // every coordinate below it into NaN (or, blank = 0, into a horizontal hole). Skip and report it.
-      const bad = all.filter((r) => !Number.isFinite(r.azimuth) || !Number.isFinite(r.dip));
-      const azs = applyAzimuthRef(all.filter((r) => Number.isFinite(r.azimuth) && Number.isFinite(r.dip)), liveCollarAt); // #396
+      const bad = all.filter((r) => !stationRead(r));
+      const azs = applyAzimuthRef(all.filter(stationRead), liveCollarAt); // #396
       // TASKS.csv #2494 — the method column's case variants folded (Gyro / GYRO), and each hole's survey measured or assumed
       const methodKey = surveyMethodKey(azs.rows), methodFold = methodKey ? foldCaseVariants(surveyMethodByHole(azs.rows, methodKey)?.values || new Map()) : new Map();
       const rows = methodFold.size ? azs.rows.map((r) => (methodFold.has(String(r[methodKey] ?? "").trim()) ? { ...r, [methodKey]: methodFold.get(String(r[methodKey]).trim()) } : r)) : azs.rows;
@@ -1001,22 +1011,25 @@ export function makeImportPipeline(ctx, h) {
       }).catch(() => {});
       // TASKS.csv #2491 — "converted to grid" only when they were: a refusal (no CRS, an untied local grid) says they were left as in the file
       const azNorth = (ref, res) => (ref === "true" || ref === "magnetic" ? (res.crsUnset ? tr(ref === "true" ? "true north, left as in the file" : "magnetic north, left as in the file") : tr(ref === "true" ? "true north, converted to grid" : "magnetic north, converted to grid")) : tr("grid north"));
-      setNotices((p) => [...p, tr("Loaded {rows} survey stations from {fileName}.", { rows: rows.length, fileName }) + leftOutText(data, allRows, [data.azimuthRefFrom, ...(data.azimuthRefAlso || []).map((a) => a.col)]) /* #2341 */
-        + replaceNote(replaced, "survey")
+      // TASKS.csv #6041 — old stations that went are in the short message over the view too, not only under Details
+      const gone = replaced.replacedHoles.length ? replaceNote({ ...replaced, appendedHoles: [], identicalHoles: [] }, tr("survey")) : "";
+      const first = tr("Loaded {rows} survey stations from {fileName}.", { rows: rows.length, fileName });
+      setNotices((p) => [...p, loadedNotice(first, gone, first + leftOutText(data, allRows, [data.azimuthRefFrom, ...(data.azimuthRefAlso || []).map((a) => a.col)]) /* #2341 */
+        + replaceNote(replaced, tr("survey"))
         + (bad.length ? tr(" Skipped {bad} station(s) with a missing or non-numeric azimuth/dip ({v}).", { bad: bad.length, v: [...new Set(bad.map((r) => `${r.hole_id}@${r.depth}`))].slice(0, 5).join(", ") }) : "")
         + skippedRowsText(svDropped, allRows.length) + noCollarNote /* #3202 */ + azs.note
         + (data.azimuthRefFrom && mapping.azimuth === data.azimuthRefFrom ? tr(" Azimuths read from the {col} column ({north}).", { col: mapping.azimuth, north: azNorth(azimuthRef, azs) }) : "") // #2015; magnetic: #2154
         + (data.azimuthRefFrom && mapping.azimuth !== data.azimuthRefFrom && azimuthRef ? tr(" North reference from the {col} column ({north}).", { col: data.azimuthRefFrom, north: azNorth(azimuthRef, azs) }) : "") // #2154 (AZIMUTHGRIDNAME)
         + svExtraNote
         + (methodSum ? tr(" {col}: {assumed} of {n} hole(s) have only assumed survey stations, {measured} measured; each collar now says which (filter, colour, Identify).", { col: methodSum.key, assumed: methodSum.assumed.length, n: methodSum.counted, measured: methodSum.measured }) + (methodSum.unread.length ? tr(" {n} more hole(s) have only {list} stations, a tool it does not class as measured or assumed (no survey method is set on them).", { n: methodSum.unread.length, list: methodSum.unreadWords.slice(0, 3).join(", ") }) : "") + (methodFold.size ? tr(" Spellings folded: {list}.", { list: [...methodFold].map(([a, b]) => `${a} → ${b}`).join(", ") }) : "") : "") // #2494
-        + (unseen && !azimuthRef && !azimuthGridEpsg ? tr(" Azimuths taken as grid north: the file does not say which north (import it on its own to choose true or magnetic north).") : "")]); // #1647
+        + (unseen && !azimuthRef && !azimuthGridEpsg ? tr(" Azimuths taken as grid north: the file does not say which north (import it alone to choose true or magnetic north).") : ""))]); // #1647
     } else if (target === "structure") {
       // TASKS.csv #719 — no sign convention for structure dips: the "negative = down" radio is shown only for collars and
       // survey, so a minus sign here is a logging error (unknown, counted below), not a 45 degree plane
       const stDropped = []; // #1070
       let structRows = allRows.map((r) => ({ ...normStructure(r, mapping, customFields, null), _src: fileName })).filter((r, k) => {
-        if (r.hole_id && !isNaN(r.depth)) return true;
-        stDropped.push({ reason: !r.hole_id ? "no hole id" : "no depth", example: allRows[k][mapping.depth] }); return false;
+        const why = depthOut(r); if (!why) return true;
+        stDropped.push({ reason: why, example: allRows[k][mapping.depth] }); return false;
       });
       // TASKS.csv #427 — oriented-core alpha/beta -> true dip / dip direction, per pick, from the hole's
       // survey at that depth (desurvey.surveyAzimuthDipAt). Only for picks with no dip/dip direction of
@@ -1058,10 +1071,10 @@ export function makeImportPipeline(ctx, h) {
       const replaced = replaceRowsByHole(importStateRef.current.layers?.structure, rows, keep);
       sayBelow(data, fileName, importStateRef.current.layers?.structure, replaced); // #5400
       setLayers((p) => ({ ...p, structure: replaceRowsByHole(p.structure, keepBatch(rows), keep, { identical: false }).rows })); // #2799 // TASKS.csv #336
-      if (replaced.replacedHoles.length || replaced.appendedHoles.length) setNotices((p) => [...p, `${fileName}:${replaceNote(replaced, "structure picks")}`]); // #582
+      if (replaced.appendedHoles.length) setNotices((p) => [...p, `${fileName}:${replaceNote({ ...replaced, replacedHoles: [] }, tr("structure picks"))}`]); // #582
       { const holes = new Set(rows.map((r) => r.hole_id)), saved = (importStateRef.current.layers?.structure || []).filter((r) => isDerivedPick(r) && holes.has(r.hole_id)).length; if (saved) setNotices((p) => [...p, tr("{saved} pick(s) from the Core orientation calculator were kept in these holes.", { saved })]); } // #1234
       { const show = sampleLithOnly.shows("structure"); setLayerVisible((p) => ({ ...p, structure: show })); } // #4039 — asked now: the updater runs after the queue has ended
-      setNotices((p) => [...p, appendNotice(notice("Loaded {rows} structure points from {fileName}.", { rows: rows.length, fileName }), skippedRowsText(stDropped, allRows.length))]); // #1070
+      { const first = tr("Loaded {rows} structure points from {fileName}.", { rows: rows.length, fileName }), gone = replacedRows(replaced); setNotices((p) => [...p, loadedNotice(first, gone, first + gone + skippedRowsText(stDropped, allRows.length))]); } // #1070, #6048
     } else if (minPlan?.mode === "layers" && !compLayersMade) { // #3307 — the one-layer mode is made in commitImportData
       makeMineralLayers();
     } else if (logChans) {
@@ -1109,11 +1122,9 @@ export function makeImportPipeline(ctx, h) {
           from: mapping.from ? num(r[mapping.from]) : undefined, to: mapping.to ? num(r[mapping.to]) : undefined,
           depth: mapping.depth ? num(r[mapping.depth]) : undefined, value: r[mapping.value],
         }, r, customFields);
-        if (!row.hole_id) { cDropped.push({ reason: "no hole id" }); continue; }
-        if (isBlankCode(row.value)) { cDropped.push({ reason: "no code" }); continue; }
-        if (!Number.isFinite(row.depth) && !(Number.isFinite(row.from) && Number.isFinite(row.to))) { cDropped.push({ reason: "no interval", example: row.hole_id }); continue; }
         // TASKS.csv #3211 (#3195, Galore Creek) — a reversed interval (To above From in depth) was kept without a word: left out and named
-        if (Number.isFinite(row.from) && Number.isFinite(row.to) && row.to < row.from) { cDropped.push({ reason: "reversed", example: `${row.hole_id} ${row.from}-${row.to}` }); continue; }
+        const why = customOut(row);
+        if (why) { cDropped.push({ reason: why, ...(why === "no interval" ? { example: row.hole_id } : why === "reversed" ? { example: `${row.hole_id} ${row.from}-${row.to}` } : {}) }); continue; }
         rows.push(row);
       }
       const layerName = String(data.customName || "").trim() || (mapping.value ? `${String(fileName).replace(DELIMITED, "")}: ${mapping.value}` : String(fileName).replace(DELIMITED, "")); // #2338
@@ -1150,7 +1161,7 @@ export function makeImportPipeline(ctx, h) {
         // #2182 — a blank code: the next numbered code if the row has one (Min_Code2), else the row is skipped and counted, not 'Unknown'
         // #2493 — or, when the dialog's "keep blank codes as (no code)" is ticked, kept as that explicit class (the log stays continuous)
         if (!numeric && isBlankCode(raw[mapping.value])) { blankRows++; const next = Array.isArray(r.codes) ? r.codes.find((c) => !isBlankCode(c)) : null; if (next) { r.value = String(next).trim(); blankTookNext++; if (extra) { codesKept--; if (extra === 1) codesRows--; } /* #2874 — that code is drawn now, not 'not drawn' */ } else if (data.keepBlankCodes) { r.value = NO_CODE; blankKept++; } else r.value = null; }
-        const why = !r.hole_id ? "no hole id" : isNaN(r.from) ? "no from" : numeric && isNaN(r.value) ? "no value" : !numeric && r.value == null ? "no code" : null;
+        const why = intervalOut(r, numeric);
         if (why) { dropped.push({ reason: why, example: why === "no from" ? raw[mapping.from] : why === "no value" ? raw[mapping.value] : null }); return null; }
         return { ...r, _src: fileName };
       }).filter(Boolean);
@@ -1171,16 +1182,17 @@ export function makeImportPipeline(ctx, h) {
         const msg = importCheckSummary(rows, liveAtImport.collars, liveAtImport.survey, `${LAYER_META[target].label} rows from ${fileName}`, (target === "sg" ? densityRangeOf(liveAtImport.project) : PLAUSIBLE_RANGE[target]) || null, { density: target === "sg" /* #3682 */ }); // the project's density range: #3587 // #1508 — and values no rock has
         if (msg) setNotices((p) => [...p, msg]);
       }).catch(() => {});
-      setNotices((p) => [...p, tr("Loaded {rows} rows into {label} from {fileName}.", { rows: rows.length, label: tr(LAYER_META[target].label), fileName })
+      const first = tr("Loaded {rows} rows into {label} from {fileName}.", { rows: rows.length, label: tr(LAYER_META[target].label), fileName }), gone = replacedRows(replaced);
+      setNotices((p) => [...p, loadedNotice(first, gone, first
         + (target === "sg" ? densityNote(rows, customFields, tr).replace(/^(?=.)/, " ") : "") /* #3529 — this layer is the density the tonnes use, in t/m³ */
         + (recCalc ? " " + (recCalc.loss // #2891 — said: the file had no percentage
           ? tr("Recovery % computed from {loss} and {run}: (run − loss) / run × 100.", { loss: recCalc.loss, run: recCalc.drilled || tr("To − From") })
           : tr("Recovery % computed from {rec} and {run}: recovered / run × 100.", { rec: recCalc.recovered, run: recCalc.drilled || tr("To − From") })) : "")
-        + replaceNote(replaced, "rows") + (picksLost ? " " + tr("Unmatched picks: {n}.", { n: picksLost }) : "") + skippedRowsText(blankRows ? dropped.filter((d) => d.reason !== "no code") : dropped, allRows.length) /* #2900 (3) — blank codes are said once, by blankCodeText */ + leftOutText(data, allRows, [...(sib?.codes || []), ...(recCalc ? [recCalc.loss, recCalc.recovered, recCalc.drilled].filter(Boolean) : [])]) /* #2341; the columns Recovery % was computed from: #2891 */
+        + gone + replaceNote({ ...replaced, replacedHoles: [] }, tr("rows")) + (picksLost ? " " + tr("Unmatched picks: {n}.", { n: picksLost }) : "") + skippedRowsText(blankRows ? dropped.filter((d) => d.reason !== "no code") : dropped, allRows.length) /* #2900 (3) — blank codes are said once, by blankCodeText */ + leftOutText(data, allRows, [...(sib?.codes || []), ...(recCalc ? [recCalc.loss, recCalc.recovered, recCalc.drilled].filter(Boolean) : [])]) /* #2341; the columns Recovery % was computed from: #2891 */
         + (codesKept ? " " + tr("{n} more code(s) in {cols} on {m} interval(s) are not drawn (coloured by {first}); all are kept as all_codes, shown by Identify.", { n: codesKept, m: codesRows, cols: sib.codes.length > 1 ? `${sib.codes[0]}–${sib.codes[sib.codes.length - 1]}` : sib.codes[0], first: sib.first }) : "") // #1650; one column named once: #2153
         + (idsFilled ? " " + tr("Check {n} row(s) with a blank hole id: each took the hole id of the row above.", { n: idsFilled }) : "") // #1665
         + (blankRows ? " " + blankCodeText(mapping.value, blankRows, allRows.length, blankTookNext, blankKept) : "") // #2493 — always said
-        + (dictAdded ? " " + (dictAdded === 1 ? tr("1 code took its meaning from the description logged beside it (the code dictionary in the layer's inspector, where it can be edited).") : tr("{n} codes took their meaning from the description logged beside them (the code dictionary in the layer's inspector, where they can be edited).", { n: dictAdded })) : "")]); // #2163
+        + (dictAdded ? " " + (dictAdded === 1 ? tr("1 code took its meaning from the description logged beside it (the code dictionary in the layer's inspector, where it can be edited).") : tr("{n} codes took their meaning from the description logged beside them (the code dictionary in the layer's inspector, where they can be edited).", { n: dictAdded })) : ""))]); // #2163
     }
     noteFirstFile?.(fileName, intoEmpty);
     return true;
@@ -1264,29 +1276,7 @@ export function makeImportPipeline(ctx, h) {
   const askCrsForCollars = async (m) => {
     const live = importStateRef.current;
     if (m.target !== "collars" || live.project?.crsSet !== false || live.project?.localGrid || m.sourceEpsg || (m.perRowEpsgCol && (m.allRows || []).some((r) => epsgOfCell(r[m.perRowEpsgCol], crsName, (t) => crsCodeByName(t, listSupportedCrs())))) /* #4148: a column that names no CRS is no answer */ || m.localGridOn) return; // localGrid: #2180 — not asked again
-    const xc = m.mapping?.x, yc = m.mapping?.y;
-    const pts = xc && yc ? (m.allRows || []).map((r) => ({ x: parseFloat(String(r[xc]).replace(",", ".")), y: parseFloat(String(r[yc]).replace(",", ".")) })).filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y)) : null;
-    const { epsgFromColumns, gridFrameFromRows, smallGridCoordinates, crsFamilyFromColumns } = await import("../../lib/crsFromColumns.js"); // #1345 — the headers may name it
-    const hdrs = m.headers || Object.keys((m.allRows || [])[0] || {}), file = String(m.fileName).replace(/ \(\d+ more queued\)$/, "");
-    // TASKS.csv #2155 / #2156 / #2181 — or the rows' own grid name (GRIDNAME = MGA94_51), a local grid, frames mixed in one file, eastings no zone has
-    const frame = gridFrameFromRows(hdrs, m.allRows), small = smallGridCoordinates(pts);
-    // TASKS.csv #2495 — the MAPPED coordinate columns named after a grid family (MGA_E / MGA_N): its zones, each with where the collars land
-    // (one code when the header names the zone and datum, MGA94_50_E: chosen like a named CRS)
-    const byCols = crsFamilyFromColumns([xc, yc].filter(Boolean)), family = byCols || frame?.family || null; // frame: #5996 — "MGA55" in the rows
-    const byHeader = epsgFromColumns(hdrs) || (family?.codes.length === 1 ? family.codes[0] : null), named = byHeader || frame?.epsg || null;
-    const zones = !named && family && !frame?.local && !small ? family : null; // not over a local grid's own warning
-    const fr = (g) => tr("{name}: {n} row(s)", { name: g.name, n: g.rows });
-    const warn = [
-      frame?.mixed ? tr("Import each group as its own file: the {col} column names more than one coordinate system ({list}).", { col: frame.cols.join(" / "), list: frame.groups.slice(0, 4).map(fr).join(", ") }) : "",
-      !frame?.mixed && frame?.local ? tr("The {col} column names a local grid ({name}), not a map projection: no CRS here places these collars on the map.", { col: frame.cols.join(" / "), name: frame.groups[0].name }) : "",
-      small && !frame?.local ? tr("{n} of {of} collars have eastings {x0}–{x1} and northings {y0}–{y1}, which no UTM / MGA zone has: they look like a local mine grid.", { n: small.n, of: small.of, x0: Math.round(small.x[0]).toLocaleString(), x1: Math.round(small.x[1]).toLocaleString(), y0: Math.round(small.y[0]).toLocaleString(), y1: Math.round(small.y[1]).toLocaleString() }) : "",
-    ].filter(Boolean).join(" ");
-    const chosen = await requestProjectCrs((named
-      ? (byHeader ? tr("{file}: check EPSG:{code} on the map, then use it: the column names say these collars are in it. No conversion is made.", { file, code: named })
-        : tr("{file}: the {col} column says {name} (EPSG:{code}), chosen below. Check it on the map, then use it. They are placed as they are, with no conversion.", { file, col: frame.cols.join(" / "), name: frame.groups[0].name, code: named }))
-      : zones?.zone ? tr("{file}: {col} says {name}.", { file, col: (byCols || frame).cols.join(" / "), name: `${zones.grid} ${zones.zone}` }) // #5996
-      : zones ? tr("{file}: pick the zone where these collars land: the {cols} column names say {grid}, but not which zone. No conversion is made.", { file, cols: zones.cols.join(" / "), grid: zones.grid }) // #2495
-      : `${file}: which coordinate system are these collar coordinates in? They are placed as they are, with no conversion.`) + (warn ? ` ${warn}` : ""), pts, named, { family: zones });
+    const chosen = await askCrsForRows({ file: String(m.fileName).replace(/ \(\d+ more queued\)$/, ""), headers: m.headers, rows: m.allRows, x: m.mapping?.x, y: m.mapping?.y, what: "collars" });
     if (chosen) importStateRef.current = { ...importStateRef.current, project: { ...importStateRef.current.project, epsg: chosen, crsSet: true } };
   };
 
@@ -1552,6 +1542,7 @@ export function makeImportPipeline(ctx, h) {
           if (!cells.length) { failed.push(tr("{name}: no value other than no-data", { name: prop.name })); continue; }
           const { min, max } = vox.cellValueRange(cells);
           const name = `${h.name || vo.name.replace(/\.vo$/i, "")} — ${prop.name}${prop.unit ? ` (${prop.unit})` : ""}`;
+          if (!made.length && await askDropCrs(gone, vo, cellCornersXY(cells)) === undefined) return null; // once for its properties
           if (gone(batched)) return null;
           addVoxelModel({ name, source: "gocad", cells, min, max, property: prop.name, ...(prop.unit ? { unit: prop.unit } : {}), params: { tool: "GOCAD Voxet import", file: vo.name, nodes: [g.nx, g.ny, g.nz], nodeStepM: g.step.map((s) => +s.toFixed(4)), ...(lattice ? { resampledFrom: { nodes: h.n, rotationDeg: +lattice.rotationDeg.toFixed(2) } } : {}) /* #2692 */, ...(coarse ? { coarsenedBy: [coarse.fx, coarse.fy, coarse.fz] } : {}) } });
           made.push(`${prop.name} (${cells.length.toLocaleString()} blocks)`);
@@ -1592,6 +1583,7 @@ export function makeImportPipeline(ctx, h) {
     if (zips?.errors.length) setNotices((p) => [...p, ...zips.errors.map(({ file, error }) => unreadNotice(file, error))]);
     const grouped = groupShapefileParts(zips ? zips.files : dropped); // #600: loose .shp + .dbf/.prj
     const texts = grouped.files.some((f) => TEXT_FILE.test(f.name)) ? await textTables(grouped.files) : null, isTable = (f) => DROP_TABLE.test(f.name) || !!texts?.has(f); // TASKS.csv #5999 — a .txt that is a table goes in as a .csv does
+    pickedTogether(grouped.files); // #6051
     gone.expect?.(grouped.files.filter((f) => DROP_DIRECT.test(f.name) || isTable(f) || DROP_LONLAT.test(f.name) || /\.(vo|omf)$/i.test(f.name)).length); // #5436
     // TASKS.csv #2632 — GOCAD Voxets with their side files, read first; their side files are not 'unrecognized'
     const voFiles = grouped.files.filter((f) => /\.vo$/i.test(f.name)), voSide = new Set();

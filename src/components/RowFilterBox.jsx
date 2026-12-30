@@ -6,7 +6,7 @@ import { t as tr } from "../lib/i18n.js";
 
 const note = { fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)", lineHeight: 1.45 };
 
-export default function RowFilterBox({ modal, onChange, sel, qc = null, plain = false }) { // plain: #5779 — no box, its name as a small heading (inside a fold); qc: #3207 — the QC-sample preset (null: on unless the target is assays)
+export default function RowFilterBox({ modal, onChange, sel, qc = null, plain = false, coming = null }) { // coming: #6033 — the rows Import brings in (some the filter keeps have no hole, depth or value); plain: #5779 — no box, its name as a small heading (inside a fold); qc: #3207 — the QC-sample preset (null: on unless the target is assays)
   const rows = modal.allRows || modal.sampleRows || [];
   const cols = useMemo(() => rowFilterColumns(modal.headers, rows), [modal.headers, rows]);
   const preset = useMemo(() => defaultRowFilter(modal.headers, rows, { qc: qc ?? modal.target !== "assays" }), [modal.headers, rows, modal.target, qc]); // qc: #3207 — never on an assay import
@@ -50,7 +50,7 @@ export default function RowFilterBox({ modal, onChange, sel, qc = null, plain = 
           ? tr("{col} marks {n} row(s) as superseded or rejected: they are left out too.", { col: x.col, n: x.drop.toLocaleString() })
           : tr("{col} marks {n} row(s) as not current: they are left out too.", { col: x.col, n: x.drop.toLocaleString() })}</div>
       ))}
-      {f && <div style={{ ...note, marginTop: 4 }}>{tr("{k} of {n} rows will be imported.", { k: kept.toLocaleString(), n: rows.length.toLocaleString() })}</div>}
+      {f && <div style={{ ...note, marginTop: 4 }}>{tr("{k} of {n} rows will be imported.", { k: (coming ?? kept).toLocaleString(), n: rows.length.toLocaleString() })}</div>}
     </div>
   );
 }

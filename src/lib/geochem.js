@@ -146,22 +146,24 @@ export function pickElementColumns(headers, rows, stats = null) {
     if (unit === "%" && !unitInHeader && main.max > 100 && !oxideOfHeader(main.header)) unit = "ppm";
     const ppb = !unitInHeader ? preciousReadsPpb(el, main.header, rows, main.max) : null; // #2337
     if (ppb) unit = "ppb";
+    // TASKS.csv #6038 — another column of an oxide is in per cent (or ppm) of the OXIDE: read as the element's, SiO2 51 % came in as 109.1
+    const ownUnit = (h, u) => { const ox = oxideOfHeader(h); return ox ? oxideBasisUnit(u, ox.oxide) : u; };
     let overLimit = null;
     if (main.n && Number.isFinite(main.max)) {
       for (const c of sorted.slice(1)) {
         if (!c.n || unread(c)) continue;
         let atCap = 0;
         for (const r of rows) { const og = parseAssayValue(r[c.header]); if (og == null) continue; if (parseAssayValue(r[main.header]) === main.max) atCap++; }
-        if (atCap / c.n >= 0.9) { overLimit = { header: c.header, unit: inferUnit(c.header, el), limit: main.max, n: c.n }; break; }
+        if (atCap / c.n >= 0.9) { overLimit = { header: c.header, unit: ownUnit(c.header, inferUnit(c.header, el)), limit: main.max, n: c.n }; break; }
       }
     }
     // TASKS.csv #2328 (review #2325, WA uranium) — the other method columns of the element (U_100, U_101, U, U_103 beside U_102): each sample
     // was analysed by one method set, so they hardly overlap; read from the fullest only, U kept 5,060 of 9,746 values. Their counts and how
     // many rows carry two or more of them; joined by default when at most 5 % of the rows with a value carry several (first value wins).
-    const methodCols = symbol === LOI ? [] /* #2734 — LOI371 / LOI650 / LOI1000 are other measurements, not methods of one */ : sorted.slice(1).filter((c) => c.n > 0 && !c.repeat && !unread(c) && (!overLimit || c.header !== overLimit.header)).map((c) => ({ header: c.header, n: c.n, unit: inferUnit(c.header, symbol), max: c.max }))
+    const methodCols = symbol === LOI ? [] /* #2734 — LOI371 / LOI650 / LOI1000 are other measurements, not methods of one */ : sorted.slice(1).filter((c) => c.n > 0 && !c.repeat && !unread(c) && (!overLimit || c.header !== overLimit.header)).map((c) => ({ header: c.header, n: c.n, unit: ownUnit(c.header, inferUnit(c.header, symbol)), max: c.max }))
       // TASKS.csv #3213 — a method column whose values are a thousandfold from the main column's, read in the same unit (partial copper in true per cent
       // beside a _pct column holding ppm): said, and never joined by default
-      .map((c) => { const a = convertUnit(c.max, c.unit, unit), b = main.max; return Number.isFinite(a) && Number.isFinite(b) && a > 0 && b > 0 && Math.max(a / b, b / a) >= 1000 ? { ...c, rangeClash: true } : c; });
+      .map((c) => { const a = convertUnit(c.max, c.unit, ownUnit(main.header, unit)), b = main.max; return Number.isFinite(a) && Number.isFinite(b) && a > 0 && b > 0 && Math.max(a / b, b / a) >= 1000 ? { ...c, rangeClash: true } : c; });
     let withAny = 0, withSeveral = 0;
     if (methodCols.length && rows?.length) {
       const hs = [main.header, ...methodCols.map((c) => c.header)];

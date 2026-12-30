@@ -110,7 +110,8 @@ import { tieOf, fileToLocal, localToWorld } from "../lib/localGridTie.js"; // TA
 import { tieTerrainToLocal } from "../lib/terrainTie.js"; // TASKS.csv #2648
 import { fetchAreaChoices, optionForBox, clipTerrainToOutline, fetchTargetEpsg, fetchAreasFor } from "../lib/fetchAreas.js"; // TASKS.csv #3954 — the areas every online fetch offers; fetchTargetEpsg, fetchAreasFor: #4166
 import { collarCentreLonLat } from "../lib/projectCrs.js"; // TASKS.csv #2465
-import { vectorToBoundaryPolylines, boundaryCrsTransform, boundaryTarget /* #5417 */, claimsFromVector, closedFeaturesOnly, fileStem, crsLabel } from "../lib/boundaryImport.js"; // crsLabel: #2467; // fileStem: #1767; // TASKS.csv #1035; claims per feature: #1970; isAreaBoundary: #1466
+import { crsSetText } from "../lib/geophysFileCrs.js"; // TASKS.csv #6060
+import { vectorToBoundaryPolylines, partsOf, statesCrs, boundaryCrsTransform, boundaryTarget /* #5417 */, epsgOf /* #6060 */, claimsFromVector, closedFeaturesOnly, fileStem, crsLabel } from "../lib/boundaryImport.js"; // crsLabel: #2467; // fileStem: #1767; // TASKS.csv #1035; claims per feature: #1970; isAreaBoundary: #1466
 import { checkGpkgSize } from "../lib/gpkgSize.js"; // TASKS.csv #1716
 import { sniffTable, estimateRows, streamTableRows, streamXyzRows, headText } from "../lib/streamTable.js"; // TASKS.csv #1351
 import { parseDfn, parseGdfText, streamGdfRows } from "../lib/asegGdf.js"; // TASKS.csv #1990 — ASEG-GDF2
@@ -131,6 +132,7 @@ import { undergroundCollars } from "../lib/collarGround.js"; // TASKS.csv #3551
 import { undergroundCollarsText } from "../lib/collarLevelsText.js"; // TASKS.csv #3551
 import { collarBenches, pickBenchGround, surfaceMisfit, BENCH_DZ_M, BENCH_R_M } from "../lib/collarBenches.js"; // TASKS.csv #2589
 import { needsCrsText } from "../lib/needsCrs.js"; // TASKS.csv #5304
+import { askCrsIfUnset, askCrsOfPoints, boxCorners, pickedTogether, pickOf } from "./viewer/importPipelineCrs.js"; // TASKS.csv #6031, #6051
 import { projectTargetEpsg, onLocalGrid } from "../lib/projectTarget.js"; // TASKS.csv #2287 — no reprojection INTO the placeholder CRS
 import { askConfirm, askChoice } from "../lib/confirmDialog.js"; // TASKS.csv #3957
 import { askElevationUnit, askMergeHeights, terrainHeightNote } from "../lib/headerUnits.js"; // TASKS.csv #5400
@@ -434,6 +436,8 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
   // TASKS.csv #3420 (review #3195) — 'every N m between … and …': one IDW grid per level of a 3D cloud (surveyGridRun.js)
   const levelStepAuto = idwSliceProp ? (idwSliceProp.layered ? idwSliceProp.gap : idwSliceProp.thickness) : null;
 
+  const projectNow = useRef(project); projectNow.current = project; // #6031
+  const store = useStore(), storeNow = useRef(store); storeNow.current = store; const everything = () => storeNow.current; // #6060 — all the project holds, as it is when a file's CRS is weighed
   const importFile = async (file) => {
     if (!file) return;
     const pick = pickNow.current; // #5666
@@ -507,6 +511,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
           if (a) { setEpsg(a); toEpsg = a; reprojectNote += tr(" Project CRS set to EPSG:{epsg}.", { epsg: a }); }
         }
         if (degreesUnplaced(project, srcEpsg, toEpsg)) { setError(unplacedText()); return; } // #6015
+        if (!mineSrc && !srcEpsg) { const a = await askCrsIfUnset(() => projectNow.current, { file: file.name, headers: res.meta.fields, rows: res.data, x: cols.x, y: cols.y, points: good, gone: here }); if (a === undefined) return; } // #6031
         if (mineSrc) { const m = mineRowsToProject(good, project); good = m.rows; reprojectNote = m.note; }
         else if (srcEpsg && toEpsg && Number(srcEpsg) !== Number(toEpsg)) {
           let failed = 0;
@@ -539,7 +544,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
           : dh?.isDownhole && !gMethod && !geophysSurveys[file.name]?.method ? tr(" These look like downhole readings, not stations ({pct}% over 10 m below the {ground}, typically {med} m, up to {max} m): import them with the drillholes as a constraint.", { pct: Math.round(100 * dh.share), ground: terrain ? tr("terrain") : tr("nearest collar"), med: Math.round(dh.medianDropM), max: Math.round(dh.maxDropM) }) : dh?.isDownhole ? tr(" These look like downhole readings, not stations ({pct}% over 10 m below the {ground}, typically {med} m, up to {max} m): gridding flattens them; inversions take them as stations.", { pct: Math.round(100 * dh.share), ground: terrain ? tr("terrain") : tr("nearest collar"), med: Math.round(dh.medianDropM), max: Math.round(dh.maxDropM) }) : "";
         if (dh?.isDownhole && !electrical && !gMethod && !geophysSurveys[file.name]?.method) updateGeophysSurvey(file.name, { method: "magsus_downhole", units: SURVEY_METHODS.magsus_downhole.units });
         const others = cols.valueCandidates.filter((c) => c !== cols.value);
-        const colNote = tr(" Columns: X = {x}, Y = {y}, Z = {v}, value = {value}{v2}.", { x: cols.x, y: cols.y, v: cols.z || "(none)", value: cols.value, v2: others.length ? tr(" (also looked like measurements: {others} — import again and pick one to use it instead)", { others: others.join(", ") }) : "" });
+        const colNote = tr(" Columns: X = {x}, Y = {y}, Z = {v}, value = {value}{v2}.", { x: cols.x, y: cols.y, v: cols.z || tr("(none)"), value: cols.value, v2: others.length ? tr(" (also looked like measurements: {others} — import again and pick one to use it instead)", { others: others.join(", ") }) : "" });
         if (!here(true)) setError({ info: true, text: tr("Imported {good} point(s) from \"{name}\"{v}.{colNote}{zNote}{reprojectNote}{readNote}{dhNote}", { dhNote, good: good.length.toLocaleString(), name: file.name, v: bad.length ? tr("; skipped {bad} row(s) missing x/y or a value", { bad: bad.length }) : "", colNote, zNote, reprojectNote, readNote }) });
     }).catch((err) => setError({ info: false, ...readFailure([{ file: file, error: err }]) }));
   };
@@ -564,7 +569,8 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     try {
       const worldFile = side.world ? parseWorldFile(await side.world.text(), side.world.name) : null;
       const { sideCrs, unread } = await sideFileCrs(side); // #4277 — the .xml, the .prj, then a Geosoft .gi
-      const { raster, msg } = await buildRasterImport(file, { epsg: projectTargetEpsg(project), defaultElevation, chooseProjectEpsg: onLocalGrid(project) ? null /* #5304 */ : projectEpsgChooser({ isEmpty: projectIsEmpty, setEpsg, fileName: file.name, live: job.isLive, crsUnset: project?.crsSet === false /* #4160 */ }), tie: tieOf(project), worldFile, sideCrs }); // #607; tie: #2587; worldFile, sideCrs: #2901; live: #3963
+      const { raster, msg, crsAssumed } = await buildRasterImport(file, { epsg: projectTargetEpsg(project), defaultElevation, chooseProjectEpsg: onLocalGrid(project) ? null /* #5304 */ : projectEpsgChooser({ isEmpty: projectIsEmpty, setEpsg, fileName: file.name, live: job.isLive, crsUnset: project?.crsSet === false /* #4160 */ }), tie: tieOf(project), worldFile, sideCrs }); // #607; tie: #2587; worldFile, sideCrs: #2901; live: #3963
+      if (crsAssumed && (await askCrsOfPoints(() => projectNow.current, { pick: pickOf(file), gone: () => !job.isLive(), file: file.name, points: boxCorners(raster.bbox) })) === undefined) { setRasterError(null); return; } // #6051
       if (!(await landed(job))) { setRasterError(null); return; } // TASKS.csv #3963 — into the project it started in (its message went with it)
       const drape = rasterDrapeElevation({ collars, voxelModels, surfaceSamples, bbox: raster.bbox, rasters, fileName: file.name, stations: layers?.geophys_pts /* #2868 */ }); // #1856; #1505
       addRaster({ ...raster, elevation: drape.z });
@@ -598,6 +604,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       const tie = tieOf(project); // TASKS.csv #2648 — a tied local grid: the DEM comes into the grid through the tie
       const parsed = await parseDEMFiles(files, tie ? null : projectTargetEpsg(project) /* #4160 — not into the placeholder */, demSourceEpsg.trim() || null, { cropTo, gridMax: terrainDetail, tie, untiedGrid: onLocalGrid(project) && !tie /* #5902 */, mineSource: mineSourceOf(project) /* #2684 */, chooseProjectEpsg: onLocalGrid(project) ? null /* #5304 */ : projectEpsgChooser({ isEmpty: projectIsEmpty, setEpsg, fileName: files[0]?.name || "the DEM", live: job.isLive, crsUnset: project?.crsSet === false /* #4160 */ }), askUnit: askElevationUnit, askMerge: askMergeHeights }); // override: #419; chooser: #607; live: #3963
       if (!parsed) return; // #5400 — the feet / metres question was dismissed
+      if (!demSourceEpsg.trim() && !parsed.epsgTag && (await askCrsOfPoints(() => projectNow.current, { gone: () => !job.isLive(), file: files[0].name, points: boxCorners(parsed.bbox) })) === undefined) return; // #6051
       if (!(await landed(job))) return; // TASKS.csv #3953 — into the project it started in (the finally clears the busy state)
       const [xmin, ymin, xmax, ymax] = parsed.bbox;
       if (terrain && !await askConfirm(tr("Replace the current terrain (\"{name}\") with \"{name2}\"? Only one terrain surface is supported at a time.", { name: terrain.name, name2: parsed.name }))) {
@@ -757,7 +764,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       // survey's own parser and laid out as a table (a missing cell written NaN keeps the columns aligned); it was refused as
       // 'no X, Y and elevation columns found'
       if (/\.xyz$/i.test(file.name) && /^\s*\//.test(raw)) { const { columns, rows: xr } = parseXYZ(raw); text = [columns.join(" "), ...xr.map((r) => columns.map((c) => (r[c] == null || r[c] === "" ? "NaN" : r[c])).join(" "))].join("\n"); }
-      let points = [], lines = [], what, unitNote = "", named = {};
+      let points = [], lines = [], what, unitNote = "", named = {}, table = {};
       if (/\.dxf$/i.test(file.name)) {
         const d = parseDXF(text); unitNote = dxfUnitNote(text); // #5685
         for (const pl of d.polylines || []) {
@@ -775,6 +782,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         const g = header ? guessXYZ(header) : { x: 0, y: 1, z: 2 };
         const col = (k) => (header ? header.indexOf(g[k]) : g[k]);
         if (header) named = g; // #5903
+        if (header) table = { headers: header, get rows() { return rows.slice(1).map((r) => Object.fromEntries(header.map((h, i) => [h, r[i]]))); } }; // #6031 — read only when the CRS is asked
         const [ix, iy, iz] = [col("x"), col("y"), col("z")];
         if (ix < 0 || iy < 0 || iz < 0) throw new Error(tr("{name}: no X, Y and elevation columns found (headers such as Easting, Northing, Elevation, or three numbers per line).", { name: file.name }));
         // TASKS.csv #1436 — a blank cell is no value (Number("") is 0: Silvertip's blank elevations became sea level), and a 0 among
@@ -792,6 +800,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       let inDegrees = all.length > 0 && all.every((p) => Math.abs(p.x) <= 180 && Math.abs(p.y) <= 90);
       if (inDegrees) inDegrees = await gridPointsInDegrees(project, { name: file.name, x: named.x, y: named.y }, askChoice); // #5903 — a mine grid's small numbers: asked
       if (inDegrees === null) return;
+      if (!inDegrees) { const a = await askCrsIfUnset(() => projectNow.current, { file: file.name, headers: table.headers || [], rows: project?.crsSet === false ? table.rows : [], x: named.x, y: named.y, points: all }); if (a === undefined) return; } // #6031
       // TASKS.csv #4160 — a project whose CRS was never chosen takes the metric CRS of the points' place, not the placeholder
       let ptsTo = projectTargetEpsg(project);
       const g = inDegrees ? await gridPlacer(project, 4326) : null; // #5304 — a local grid: through its tie, never the CRS of the place
@@ -847,6 +856,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
   });
   const openLidar = async (file) => {
     if (!file) return;
+    const gone = startBatch(); // #6051
     setTerrainError(null);
     try {
       const { inspectLidarFile } = await import("../lib/lidarImport.js");
@@ -857,6 +867,11 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       }
       let epsg = projectTargetEpsg(project); // #4160 — not the placeholder
       if (info.crs.epsg && !onLocalGrid(project) /* #5304 — placed through the tie by lidarCrsPlan */) { const adopted = await askAdoptCrs({ isEmpty: projectIsEmpty, currentEpsg: project?.epsg, declaredEpsg: info.crs.epsg, fileName: file.name, crsUnset: project?.crsSet === false /* #4160 */ }); if (adopted === undefined) return; /* #5436 taken down */ if (adopted) { setEpsg(adopted); epsg = adopted; } }
+      if (!info.crs.epsg) { // #6051
+        const b = info.header, a = await askCrsOfPoints(() => projectNow.current, { gone, file: file.name, points: boxCorners([b.min[0], b.min[1], b.max[0], b.max[1]]) });
+        if (a === undefined) return;
+        epsg = a || epsg;
+      }
       setLidarPending({ file, info, epsg });
     } catch (err) {
       setTerrainError({ info: false, ...readFailure([{ file: file, error: err }]) }); // #5214
@@ -864,7 +879,11 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
   };
   // TASKS.csv #5298 — a PLY: its points read in the worker (1 in keepEvery, up to the target), placed (lib/ply.js placeCloud), added as a point survey
   const confirmPly = async ({ target, placement, centre, headingDeg, colourBy }) => {
-    const { file, epsg } = lidarPending;
+    const { file, epsg, info } = lidarPending;
+    if (placement === "as-is") { // #6051 — a scan placed by hand is where it was put
+      const { min, max } = info.sampleBox, a = await askCrsOfPoints(() => projectNow.current, { gone: startBatch(), file: file.name, points: boxCorners([min[0], min[1], max[0], max[1]]) });
+      if (a === undefined) return;
+    }
     setLidarBusy(true);
     const label = tr("Reading {name}", { name: file.name }), t0 = Date.now(), job = beginJob(label);
     try {
@@ -1238,6 +1257,14 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     const { T, note } = await boundaryCrsTransform({ src: null, dst: batch.epsg || projectTargetEpsg(project), tie: tieOf(project), source: boundarySource, mineSource: mineSourceOf(project) });
     return { map: (pls) => (T ? pls.map((pl) => pl.map((pt) => { const [x, y] = T(pt.x, pt.y); return Number.isFinite(x) && Number.isFinite(y) ? { ...pt, x, y } : pt; })) : pls), note };
   }
+  // TASKS.csv #6060 — the CRS a .shp or a GeoPackage table is brought into: the one it names becomes the project's when it has none (not when a Source CRS was chosen in the pane)
+  const shapeTarget = (batch, file, parsed) => boundaryTarget({ project, batch, src: boundarySource || parsed.geomType === "point" ? null : epsgOf(parsed), points: partsOf(parsed.features).flatMap((p) => p.map(([x, y]) => ({ x, y }))), fileName: file.name, setEpsg, data: everything, gone: batch.gone });
+  // TASKS.csv #6051 — lines that state no CRS, in a project with none: it is asked, once for the files picked together and before any is stored. lines: () => [[{ x, y } | [x, y]]]
+  async function askBatchCrs(batch, file, lines) {
+    if (boundarySource || batch.epsg) return;
+    const a = await askCrsOfPoints(() => projectNow.current, { pick: batch, gone: batch.gone, file: file.name, points: lines().flat().map((p) => (Array.isArray(p) ? { x: p[0], y: p[1] } : p)) });
+    if (a) batch.epsg = a;
+  }
   async function shapeFileToPolylines(file, batch = {}) {
     const name = file.name.toLowerCase();
     // TASKS.csv #424 — KML/KMZ (MTO claims, Google Earth, phone waypoints). Always WGS84, so it is
@@ -1265,6 +1292,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       const layers = gj ? (gj.crsUnknown ? gj.layers.map((l) => ({ ...l, notDegrees: true })) : gj.layers) : gpxToLayers(parseGPX(text));
       const tie = tieOf(project); // #2587
       if (tie) await getProj4Def(Number(tie.epsg)); // a registry code loads on demand (#834)
+      if (layers.every((l) => l.notDegrees)) await askBatchCrs(batch, file, () => partsOf(layers.flatMap((l) => l.features)));
       const src = gj?.epsg || 4326; // #5417 — the CRS the file names, not always degrees
       const target = await boundaryTarget({ project, batch, src: layers.every((l) => l.notDegrees) ? null : src, points: layers.flatMap((l) => l.features.flatMap((f) => f.parts.flat().map(([x, y]) => ({ x, y })))), fileName: file.name, setEpsg }); // #4160
       const { polylines: read, closedFlags, failed, partNames, featureOf, attributes, damaged } = layersToBoundaryPolylines(layers, target, reprojectXY, tie ? (x, y, from) => fileToLocal(tie, x, y, from) : null); // closedFlags: #1760; partNames: #1767
@@ -1277,7 +1305,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       if (gj?.notDegrees || gj?.crsUnknown) {
         const placed = placedEarly || await plainSourceTransform(batch); // the pane's Source CRS, when one is chosen (#4799: always, for a CRS named but unknown)
         const polylines = placed ? placed.map(read) : read;
-        const crs = placed ? placed.note : !target && !tie ? await crsNoteOf(null, null, null) : tr("the file names no CRS and is not in degrees: taken as the project's {dst}. Check where it lies, or set its Source CRS and re-import", { dst: crsLabel(target || project?.epsg) }), note = [crs, hurt?.text].filter(Boolean).join("; ");
+        const crs = placed ? placed.note : !target ? await crsNoteOf(null, null, null) /* on a mine grid too: #6050 */ : tr("the file names no CRS and is not in degrees: taken as the project's {dst}. Check where it lies, or set its Source CRS and re-import", { dst: crsLabel(target) }), note = [crs, hurt?.text].filter(Boolean).join("; ");
         return { polylines, closedFlags, featureOf, attributes, ...(partNames ? { partNames } : {}), note };
       }
       const note = [withLonLatSource(await crsNoteOf(src, target, tie)), hurt?.text].filter(Boolean).join("; ");
@@ -1290,13 +1318,15 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       // in the import handlers), as the map-layer importer does: alone, a zone 9N file landed 409 km off as 'it states no CRS'
       const parts = file.shpParts || {};
       const parsed = name.endsWith(".zip") ? await parseShapefileZip(buf) : parseShapefileParts({ shp: new Uint8Array(buf), dbf: parts.dbf ? new Uint8Array(await parts.dbf.arrayBuffer()) : null, cpg: parts.cpg ? await parts.cpg.text() : null }, 0, parts.prj ? await parts.prj.text() : null);
-      const r = await vectorToBoundaryPolylines(parsed, batch.epsg || projectTargetEpsg(project), { mineGrid: mineGridOf(project), collars, tie: tieOf(project), source: boundarySource, mineSource: mineSourceOf(project) }); // mineGrid: #2586; tie: #2587; source: #2684
+      if (parsed.geomType !== "point" && !statesCrs(parsed)) await askBatchCrs(batch, file, () => partsOf(parsed.features));
+      const r = await vectorToBoundaryPolylines(parsed, await shapeTarget(batch, file, parsed), { mineGrid: mineGridOf(project), collars, tie: tieOf(project), source: boundarySource, mineSource: mineSourceOf(project) }); // mineGrid: #2586; tie: #2587; source: #2684
       // TASKS.csv #2122 (review #2013, Woodjam) — points are not a boundary or a claim: 8 collars became an empty '0 part(s)' boundary,
       // 691 an empty 'Active' claim of 0 ha
       if (!r.polylines.length) throw new Error(parsed.geomType === "point"
         ? tr("it holds points, not lines or polygons: import collars in StrixViewer, samples in Geochem, or any points as a map layer in Geological Mapping.")
         : tr("no lines or polygons were found in it."));
-      if (name.endsWith(".shp") && !parts.prj && !parsed.prjWkt && !r.mineGrid /* #2586 */ && !boundarySource /* #2684 */) r.note = tr("no .prj was read with it (select the .zip, or the .prj with the .shp): the coordinates were taken as EPSG:{dst}, check where it lies", { dst: project?.epsg });
+      const into = batch.epsg || projectTargetEpsg(project); // #6050 — none: the note says that no coordinate system is stated and that the numbers were kept, never the placeholder's code
+      if (into && name.endsWith(".shp") && !parts.prj && !parsed.prjWkt && !r.mineGrid /* #2586 */ && !boundarySource /* #2684 */) r.note = tr("no .prj was read with it (select the .zip, or the .prj with the .shp): the coordinates were taken as EPSG:{dst}, check where it lies", { dst: into });
       return r;
     }
     if (name.endsWith(".gpkg")) {
@@ -1307,7 +1337,8 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       const parts = [];
       for (const layer of layers) {
         if (!layer.features.length) continue;
-        const r = await vectorToBoundaryPolylines(layer, batch.epsg || projectTargetEpsg(project), { mineGrid: mineGridOf(project), collars, tie: tieOf(project), source: boundarySource, mineSource: mineSourceOf(project) }); // #2586; tie: #2587; source: #2684
+        if (layer.geomType !== "point" && !statesCrs(layer)) await askBatchCrs(batch, file, () => partsOf(layer.features));
+        const r = await vectorToBoundaryPolylines(layer, await shapeTarget(batch, file, layer), { mineGrid: mineGridOf(project), collars, tie: tieOf(project), source: boundarySource, mineSource: mineSourceOf(project) }); // #2586; tie: #2587; source: #2684
         if (r.polylines.length) parts.push({ ...r, table: layer.name });
       }
       if (!parts.length) throw new Error(tr("No usable features found in this GeoPackage."));
@@ -1321,7 +1352,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     setBoundaryError(null);
     let imported = 0;
     const failed = [], dxfNotes = [], solids = [], batch = {}; // dxfNotes: #550; solids: #1503; batch: #5417
-    const gone = startBatch(); // #5436
+    const gone = batch.gone = startBatch(); // #5436
     gone.expect?.(files.length);
     for (const file of files) {
       if (gone()) return;
@@ -1341,6 +1372,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
           // TASKS.csv #408 — one boundary per DXF layer, keeping 3D elevations.
           const text = await readDXF(file), unitNote = dxfUnitNote(text).replace(/\.$/, ""), specs = dxfToBoundaries(text, file.name); // #5685
           if (unitNote) dxfNotes.push(`${file.name}: ${unitNote}`);
+          await askBatchCrs(batch, file, () => specs.flatMap((sp) => sp.polylines));
           const st = await plainSourceTransform(batch); // #2684
           if (gone()) return; // #5436
           if (st?.note) dxfNotes.push(`${file.name}: ${st.note}`);
@@ -1357,6 +1389,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         } else {
           const text = await file.text();
           ({ polylines } = parsePLYBoundary(text));
+          await askBatchCrs(batch, file, () => polylines);
           const st = await plainSourceTransform(batch); // #2684
           if (gone()) return; // #5436
           if (st) { polylines = st.map(polylines); if (st.note) dxfNotes.push(`${file.name}: ${st.note}`); }
@@ -1373,9 +1406,11 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     // TASKS.csv #1503 (review #1497, Lawyers) — a face-only DXF (an inversion isosurface) dropped here went nowhere: the error
     // sat in boundaryError, which only the Boundaries pane shows. The solid goes to the 3D View's importer (as the 3D View's own
     // drop does), and the message is shown where the user is: the banner under the ribbon when the Boundaries pane is not open.
+    pickedTogether(solids); // #6051
     if (solids.length) { goToModule("viewer"); requestModuleAction("import-solid", { files: solids }); }
     let msg = imported ? tr("Imported {imported} boundary file(s) ({v} total).", { imported, v: boundaries.length + imported }) : "";
     if (solids.length) msg += `${msg ? " " : ""}${tr("{names}: only faces (a solid, not strings) — handed to StrixViewer's solid import.", { names: solids.map((f) => f.name).join(", ") })}`;
+    if (batch.took && imported) msg += ` ${crsSetText(batch.took)}`; // #6060
     if (dxfNotes.length) msg += ` ${dxfNotes.join(" ")}.`; // #550
     if (msg || failed.length) (geoPane === "boundaries" ? setBoundaryError : setRasterError)(withFailures(msg, failed, !!imported || !!solids.length, batch.more)); // #1503 — visible on every pane
   };
@@ -1399,7 +1434,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     setClaimMsg(null);
     let imported = 0;
     const failed = [], notes = [], batch = {}; // batch: #5417
-    const gone = startBatch(); // #5436
+    const gone = batch.gone = startBatch(); // #5436
     gone.expect?.(files.length);
     for (const file of files) {
       if (gone()) return;
@@ -1431,10 +1466,12 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         } else {
           const isDxf = /\.dxf$/i.test(file.name);
           const text = isDxf ? await readDXF(file) : await file.text(); // #5369
+          const pls = (isDxf ? parseDXF(text) : parsePLYBoundary(text)).polylines;
+          await askBatchCrs(batch, file, () => pls);
           const st = await plainSourceTransform(batch); // #2684
           if (gone()) return; // #5436
           if (st?.note) notes.push(`${file.name}: ${st.note}`);
-          const pls = (isDxf ? parseDXF(text) : parsePLYBoundary(text)).polylines, unitNote = isDxf ? dxfUnitNote(text).replace(/\.$/, "") : ""; // #5685
+          const unitNote = isDxf ? dxfUnitNote(text).replace(/\.$/, "") : ""; // #5685
           if (unitNote) notes.push(`${file.name}: ${unitNote}`);
           addClaim({ name: base, polylines: st ? st.map(pls) : pls });
         }
@@ -1445,6 +1482,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       }
     }
     let msg = imported ? tr("Imported {imported} claim(s) ({v} total).", { imported, v: claims.length + imported }) : "";
+    if (batch.took && imported) msg += ` ${crsSetText(batch.took)}`; // #6060
     if (notes.length) msg += ` ${notes.join(" ")}.`; // #1035
     if (msg || failed.length) setClaimMsg(withFailures(msg, failed, !!imported, batch.more));
   };
@@ -1717,6 +1755,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         const g = await rowsOntoGrid(project, mapped, srcEpsg, onGrid); if (g) { mapped = g.rows; mineNote = g.note.trim(); } // #5304
         if (srcEpsg && !asked && !g) { asked = true; const adopted = await askAdoptCrs({ isEmpty: projectIsEmpty, currentEpsg: project?.epsg, declaredEpsg: srcEpsg, fileName: f.name, at: placeIn(srcEpsg, mapped), crsSet: project?.crsSet === true, crsUnset: project?.crsSet === false }); if (adopted === undefined) return; /* #5436 taken down */ if (adopted) { setEpsg(adopted); target = adopted; } } // at, crsSet: #2833; crsUnset: #4160
         if (degreesUnplaced(project, srcEpsg, target)) throw new Error(unplacedText()); // #6015
+        if (!mineSrc && !srcEpsg && !asked && mapped.length) { asked = true; const a = await askCrsIfUnset(() => projectNow.current, { file: f.name, headers: columns, rows: cleaned.rows, x: xCol, y: yCol, points: mapped, gone: here }); if (a === undefined) return; if (a) target = a; } // #6031 — once for the files
         if (srcEpsg && target && Number(srcEpsg) !== Number(target)) mapped = mapped.map((r) => { const p = reprojectXY(r.x, r.y, srcEpsg, target); return p ? { ...r, x: p.x, y: p.y } : r; });
         kept += mapped.length;
         collected.push(mapped);
@@ -1858,6 +1897,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     const targetEpsg = adopted || projectTargetEpsg(project); // #4160 — never into the placeholder
     const sourceEpsgNow = statedEpsg;
     if (degreesUnplaced(project, statedEpsg, targetEpsg)) { setXyzError({ info: false, text: unplacedText() }); return; } // #6015
+    if (!mineSrc && !statedEpsg) { const a = await askCrsIfUnset(() => projectNow.current, { file: fileName, headers: xyzPending.columns, rows: cleanedRows, x: xCol, y: yCol, points: mapped, gone }); if (a === undefined) return; } // #6031
     if (sourceEpsgNow && targetEpsg && Number(sourceEpsgNow) !== Number(targetEpsg)) {
       const geophysSourceEpsg = sourceEpsgNow;
       let failed = 0;
@@ -1961,6 +2001,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         const drapeTifs = tifs.filter((tif) => !/dem|dtm|dsm|srtm|elev|terrain|topo/i.test(tif.name));
         const sideOf = (f) => rasterSides.images.find((i) => i.file === f) || {}; // #2901
         if (demTifs.length) importTerrain([...demTifs, ...demTifs.flatMap((f) => [sideOf(f).world, sideOf(f).prj].filter(Boolean))]); // #4758
+        pickedTogether([...drapeTifs, ...gxfs]);
         drapeTifs.forEach((tif) => importRaster(tif, sideOf(tif)));
         gxfs.forEach((gxf) => importRaster(gxf, sideOf(gxf)));
         if (plys.length) importBoundaries(plys);

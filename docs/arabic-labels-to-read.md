@@ -161,3 +161,91 @@ take its row out of this list. `test/arabicLabelsToRead5779.test.mjs` fails if a
 | English | Arabic | Where |
 | --- | --- | --- |
 | `{file}: {col} says {name}.` | {file}: يذكر {col} ‏{name}. | the CRS window, over its list |
+
+## The CRS window for any points, not only collars (#6031)
+
+Reworded from the collars' sentences: "points" or "coordinates" for "collars".
+
+| English | Arabic | Where |
+| --- | --- | --- |
+| `— your points land {km} km from here` | — تقع نقاطك على بعد {km} كم من هنا | the CRS window |
+| `— the points do not fit this CRS` | — لا تتوافق النقاط مع نظام الإحداثيات هذا | the CRS window |
+| `The coordinates don't fit this CRS (they land off the globe), so it is the wrong one.` | لا تناسب الإحداثيات هذا النظام (تقع خارج الكرة الأرضية)، لذا هو الخاطئ. | the CRS window |
+| `{file}: which coordinate system are these coordinates in? No conversion is made.` | {file}: في أي نظام إحداثيات كُتبت هذه الإحداثيات؟ لا يجري أي تحويل. | the CRS window |
+| `The {col} column names a local grid ({name}), not a map projection: no CRS here places it on the map.` | يسمّي العمود {col} شبكة محلية ({name})، لا إسقاطًا خرائطيًا: لا يضعها أي نظام إحداثيات هنا على الخريطة. | the CRS window |
+| `{n} of {of} points have eastings {x0}–{x1} and northings {y0}–{y1}, which no UTM / MGA zone has: they look like a local mine grid.` | لدى {n} من أصل {of} نقطة شرقيات {x0}–{x1} وشماليات {y0}–{y1} لا توجد في أي منطقة UTM / MGA: تبدو شبكة منجم محلية. | the CRS window |
+| `{grid} zones (from the column names), with where the points would land` | مناطق {grid} (من أسماء الأعمدة)، مع موقع النقاط في كل منها | the CRS window |
+| `— at {where}` | — عند {where} | the CRS window |
+| `— the points do not fit this zone` | — لا تقع النقاط ضمن هذه المنطقة | the CRS window |
+| `{file}: check EPSG:{code} on the map, then use it: the column names give it. No conversion is made.` | {file}: تحقق من EPSG:{code} على الخريطة ثم استخدمه: أسماء الأعمدة تذكره. لا يجري أي تحويل. | the CRS window |
+| `{file}: pick the zone where these points land: the {cols} column names say {grid}, but not which zone. No conversion is made.` | {file}: اختر النطاق الذي تقع فيه هذه النقاط: تقول أسماء الأعمدة {cols} إنها {grid} دون ذكر النطاق. لا يجري أي تحويل. | the CRS window |
+| `{far} of the {total} points land over 50 km from the others (up to {km} km), so no single CRS places them all.` | {far} من {total} نقطة تقع على بعد يزيد على 50 كم من البقية (حتى {km} كم)، فلا نظام واحد يضعها كلها. | the CRS window |
+
+## A replaced survey in the short message (#6041)
+
+| English | Arabic | Where |
+|---|---|---|
+| `{n} hole(s) ({list})` | {n} ثقب ({list}) | in the messages after an import |
+| ` Replaced {n} earlier row(s) in {v} — Ctrl+Z to undo.` | استُبدلت {n} من الصفوف السابقة في {v}؛ Ctrl+Z للتراجع. | in the messages after an import |
+| `structure picks` | قياسات البنى | in the messages after an import |
+
+## One word for drillholes (#6043)
+
+These 53 texts said بئر / آبار (well); they now say ثقب / ثقوب as the rest of the app, الفوهات for collars and سجلات ثقب الحفر for downhole logs. Two texts about LAS well files keep the word, as the English does.
+
+| English | Arabic |
+|---|---|
+| `A downhole log, by its quartiles` | سجل ثقب الحفر، حسب أرباعه |
+| `Nothing to export: no collars, survey or hole logs are loaded.` | لا شيء للتصدير: لم تُحمَّل فوهات أو مسوحات أو سجلات ثقوب. |
+| `Exported {n} drillhole tables ({files}) as CSV in a .zip. Dips are negative = down and azimuths grid, so they import back with the defaults.` | صُدّرت {n} جداول ثقوب ({files}) بصيغة CSV داخل ملف ‎.zip. الميل سالب = للأسفل والسمت شبكي، لذا تُستورد مجددًا بالإعدادات الافتراضية. |
+| `Export all drillhole tables (.zip of CSV)…` | تصدير كل جداول الثقوب (‎.zip من ملفات CSV)… |
+| `The strip log could not be drawn for {n} hole(s), added without it: {holes}.` | تعذّر رسم سجل الحفر لـ {n} ثقب، أُضيفت بدونه: {holes}. |
+| `Zoom to the holes` | تكبير إلى الثقوب |
+| `Zoom to the holes (to include the models too: right-click the view, Zoom to fit all)` | تكبير إلى الثقوب (لتضمين النماذج أيضًا: انقر بزر الماوس الأيمن على العرض، ثم ملاءمة الكل في العرض) |
+| `Added "{name}" to the map, flat at {z} m below the holes because the project has no terrain. Change its elevation under Maps; its values export as GeoTIFF from the Raster module.` | أُضيف "{name}" إلى الخريطة، مسطحًا عند {z} م أسفل الثقوب لأن المشروع بلا تضاريس. غيّر ارتفاعه من الخرائط؛ تُصدَّر قيمه بصيغة GeoTIFF من وحدة النقطية. |
+| `Ore from one hole / extrapolated` | خام من ثقب واحد / مستقرأ |
+| `Most of this ore is in blocks the estimate classed as extrapolated: the pit rests on grades the drilling does not surround.` | معظم هذا الخام في كتل صنّفها التقدير مستقرأة: تعتمد الحفرة على درجات لا تحيط بها الثقوب. |
+| `The ground is interpolated between the collars, not a terrain.` | سطح الأرض مستكمل بين الفوهات، وليس تضاريس. |
+| `Skipping from the stack (no top contacts it can use — no intervals, or every start is at a hole start or under casing, overburden, a cross-cutting or an older unit; the notes above say which): {skipped}.` | تخطي في العمود (لا توجد تماسات علوية صالحة: لا فترات، أو كل بداية عند بداية الثقب أو تحت تغليف أو غطاء أو وحدة قاطعة أو وحدة أقدم؛ الملاحظات أعلاه تبيّن أيها): {skipped}. |
+| `* Azimuth and dip of the shallowest survey station: the collar record has none.` | * السمت والميل من أقرب محطة مسح إلى السطح: سجل الفوهة لا يحتويهما. |
+| `, at {md} m down this hole` | ، على عمق {md} م في هذا الثقب |
+| `It lies {km} km from the drillholes: check its coordinate system (a neighbouring UTM zone?).` | يقع على بعد {km} كم من الثقوب: تحقق من نظام إحداثياته (منطقة UTM مجاورة؟). |
+| `"{label}": no solid and no volume were made — the intercepts do not behave like one vein (midpoints {v} m RMS off one plane for a {v2} m mean thickness, {v3} intercepts per hole). Split the code into single veins (Modelling codes, intercept sets) and model each.` | "{label}": لم يُنشأ مجسم ولا حجم — التقاطعات لا تتصرف كعرق واحد (نقاط المنتصف على بعد {v} م RMS عن مستوى واحد لسماكة متوسطة {v2} م، و{v3} تقاطعات لكل ثقب). قسّم الرمز إلى عروق منفردة (رموز النمذجة، مجموعات التقاطعات) ونمذج كلًا منها. |
+| `{n} intervals reference hole "{hole_id}", which has no matching collar.{v}` | {n} فترات تشير إلى الثقب "{hole_id}"، الذي لا فوهة له.{v} |
+| `{n} points reference hole "{hole_id}", which has no matching collar.{v}` | {n} نقاط تشير إلى الثقب "{hole_id}"، الذي لا فوهة له.{v} |
+| `{n} assay intervals reference hole "{hole_id}", which has no matching collar.{v}` | {n} فترات تحليل تشير إلى الثقب "{hole_id}"، الذي لا فوهة له.{v} |
+| `Filter holes by a collar field` | تصفية الثقوب حسب حقل في ملف الفوهات |
+| `Downhole logs and custom fields (at each sample's depth)` | سجلات الثقب والحقول المخصّصة (عند عمق كل عينة) |
+| `Any two axes: assay elements, or a downhole log / custom-layer field read at each sample's mid-depth in the same hole.` | أي محورين: عناصر التحليل، أو سجل ثقب الحفر / حقل طبقة مخصّصة يُقرأ عند منتصف عمق كل عينة في الثقب نفسه. |
+| `Downhole log channels` | قنوات سجل ثقب الحفر |
+| `{fileName}: {n} downhole log channel(s) imported as numeric layers{v}: {list}. The first is shown; the others are in the Layers list.` | {fileName}: استُوردت {n} قناة من سجل ثقب الحفر كطبقات رقمية{v}: {list}. تُعرض الأولى؛ والبقية في قائمة الطبقات. |
+| `On the ground between the collars` | على سطح الأرض بين الفوهات |
+| `On the ground between the collars (no terrain): the holes are drawn over it` | على سطح الأرض بين الفوهات (بلا تضاريس): تُرسم الثقوب فوقها |
+| `Unsampled metres inside a sampled hole` | الأمتار غير المأخوذ منها عينات داخل ثقب أُخذت منه عينات |
+| `from a downhole log I pick` | من سجل ثقب الحفر أختاره |
+| `Downhole log that fills the unsampled metres` | سجل ثقب الحفر الذي يملأ الأمتار غير المعاينة |
+| `{s} of the {d} m drilled in the {n} hole(s) that carry {symbol} are sampled ({p} %).` | {s} من أصل {d} م محفورة في {n} ثقب يحمل {symbol} مأخوذ منها عينات ({p} %). |
+| `Unsampled metres read as barren: {m} m in {n} hole(s) filled at the value typed ({v}).` | قُرئت الأمتار غير المأخوذ منها عينات كعقيمة: مُلئت {m} م في {n} ثقب بالقيمة المكتوبة ({v}). |
+| `Unsampled metres read as not known: {m} m of the holes that carry {symbol} have no sample, and the estimate can carry grade into them.` | قُرئت الأمتار غير المأخوذ منها عينات كغير معروفة: {m} م من الثقوب التي تحمل {symbol} بلا عينة، ويمكن أن يحمل التقدير المحتوى إليها. |
+| `Choose how the unsampled metres inside the sampled holes are read (and, for barren, type their value) before running.` | اختر كيف تُقرأ الأمتار غير المأخوذ منها عينات داخل الثقوب المأخوذ منها عينات (وإن كانت عقيمة فاكتب قيمتها) قبل التشغيل. |
+| `Any two axes: assay elements, or a downhole log / custom-layer field averaged over each sample's interval in the same hole (length-weighted).` | أي محورين: عناصر التحليل، أو سجل ثقب الحفر / حقل طبقة مخصصة بمتوسط على فاصل كل عينة في الثقب نفسه (موزون بالطول). |
+| `{n} of the file's {total} interval(s) overlap another in the same hole ({holes} hole(s)); {pct}% have {col} = {value}, which may mark out-of-date rows: the row filter can leave them out.` | {n} من فواصل الملف البالغة {total} تتداخل مع فاصل آخر في الثقب نفسه، في {holes} ثقب؛ لدى {pct}% منها {col} = {value}، وقد يدل ذلك على الصفوف القديمة: يمكن لمرشح الصفوف في الحوار استبعادها. |
+| `{n} of the file's {total} interval(s) overlap another of the same hole, in {holes} hole(s); no column of the file marks them.` | {n} من فواصل الملف البالغة {total} تتداخل مع فاصل آخر في الثقب نفسه، في {holes} ثقب؛ ولا يوجد عمود في الملف يميزها. |
+| `{fileName}: {n} of {total} interval(s) overlap another of the same hole, in {holes} hole(s); {pct}% of them have {col} = {value}, which may mark the out-of-date rows: the import's row filter can leave them out.` | {fileName}: {n} من {total} فاصل تتداخل مع فاصل آخر في الثقب نفسه، في {holes} ثقب؛ لدى {pct}% منها {col} = {value}، وقد يدل ذلك على الصفوف القديمة: يمكن لمرشح صفوف الاستيراد استبعادها. |
+| `From drillholes alone: 3D Modelling > Stratigraphic stack or Implicit surface; or tick 'Use the drillholes' logged contacts' above with each code's unit.` | من الثقوب وحدها: النمذجة ثلاثية الأبعاد > العمود الطبقي أو السطح الضمني؛ أو حدد أعلاه «استخدم التماسات المسجلة للثقوب» مع وحدة كل رمز. |
+| `WA bedded iron (WAMEX report A119232): 147 shallow holes from 2018 on one block of a flat-lying iron deposit under cover, with strand logs, XRF assays, downhole density, gamma and magnetic-susceptibility logs, and Geoscience Australia's magnetic grid over it — nothing synthesized.` | حديد طبقي من أستراليا الغربية (تقرير WAMEX رقم A119232): 147 ثقباً ضحلاً من عام 2018 في قطاع واحد من راسب حديد شبه أفقي تحت غطاء، مع سجلات الطبقات وتحاليل XRF وتسجيلات الكثافة وغاما والقابلية المغناطيسية في الثقوب، وشبكة Geoscience Australia المغناطيسية فوقه؛ لا شيء مُصطنع. |
+| `{name} downhole logs: {list} — along the holes in StrixViewer, in Geophysics > Downhole logs and among the modelling tools' numeric sources.` | سجلات ثقب الحفر من {name}: {list}؛ على طول الثقوب في StrixViewer، وفي الجيوفيزياء > سجلات ثقب الحفر، وضمن المصادر الرقمية لأدوات النمذجة. |
+| `The {name} downhole logs didn't load.` | تعذّر تحميل سجلات ثقب الحفر من {name}. |
+| `Any three corners: assay elements in their own units, or a downhole log / custom-layer field averaged over each sample's interval, each times its factor; each sample is placed by its three values' shares of their sum.` | أي ثلاثة رؤوس: عناصر تحليل بوحداتها، أو سجل ثقب الحفر / حقل طبقة مخصصة بمتوسطه على فترة كل عينة، كل منها مضروب في معامله؛ تُوضع كل عينة بحسب حصة قيمها الثلاث من مجموعها. |
+| `Share of the metal in blocks wholly above or below every sample informing them: grade carried up or down the holes past their samples` | حصة المعدن في كتل تقع بالكامل فوق أو تحت كل عينة تغذيها: محتوى حُمل صعودًا أو نزولًا في الثقوب متجاوزًا عيناتها |
+| `{p} % of the metal at the {c} cut-off is in blocks the estimate carried up or down the holes past every sample informing them. Unsampled chips count as not known unless the estimate filled them.` | {p} % من المعدن عند حد القطع {c} في كتل حملها التقدير صعودًا أو نزولًا في الثقوب متجاوزًا كل عينة تغذيها. يُعد فتات الحفر غير المأخوذ منه عينات غير معروف ما لم يملأه التقدير. |
+| `{p} % of the metal at the {c} cut-off is in blocks the estimate carried up or down the holes past every sample informing them. Unsampled core counts as not known unless the estimate filled it.` | {p} % من المعدن عند حد القطع {c} في كتل حملها التقدير صعودًا أو نزولًا في الثقوب متجاوزًا كل عينة تغذيها. يُعد اللباب غير المأخوذ منه عينات غير معروف ما لم يملأه التقدير. |
+| `Added "{name}" to the map on the ground interpolated between the collars (the project has no terrain).` | أُضيفت "{name}" إلى الخريطة على سطح الأرض المستكمَل بين الفوهات (المشروع بلا تضاريس). |
+| `A wrong UTM zone puts the collars hundreds of kilometres from the project.` | منطقة UTM خاطئة تضع الفوهات على بعد مئات الكيلومترات من المشروع. |
+| `{n} holes, one colour each: too many for a key (the exported figure lists them)` | {n} ثقباً، لون لكل منها: أكثر من أن تُعرض في مفتاح (يسردها الشكل المُصدَّر) |
+| `Zoom to the holes (everything: right-click, Zoom to fit all)` | تكبير إلى الثقوب (الكل: انقر بالزر الأيمن، ثم ملاءمة الكل في العرض) |
+| `Downhole dip guide: the structure log has no contact or bedding code, so no guide is applied.` | دليل الميل داخل الثقب: لا يحتوي سجل البنى على رمز تماس أو تطبق، لذا لم يُطبَّق أي دليل. |
+| `Most of this volume is in extrapolated or unsupported blocks: the tonnage rests on grades the drilling does not surround.` | معظم هذا الحجم في كتل مستقرأة أو بلا دعم: الحمولة تعتمد على درجات لا تحيط بها الثقوب. |
+| `"{label}" was closed ARTIFICIALLY at the edge of the grid ({closingVertices} of its vertices sit there, not on a grade boundary). With no search radius its volume depends on how far the grid reaches past the drilling. Read it as where grades might extend, not a measured volume.` | أُغلق «{label}» إغلاقًا اصطناعيًا عند حافة الشبكة ({closingVertices} من رؤوسه هناك، لا على حد للمحتوى). من دون نصف قطر بحث يعتمد حجمه على مدى امتداد الشبكة خارج الثقوب. اقرأه امتدادًا محتملًا للمحتويات، لا حجمًا مَقيسًا. |
+| `{unitName}: {n} hole(s) give more than one top of this one surface ({list}), so it is forced through all of them. A repeated unit is several surfaces: split it with Modelling codes (Number or Connect) or an intercept set.` | {unitName}: يعطي {n} ثقب أكثر من سطح علوي لهذا السطح الواحد ({list})، فيُجبر على المرور بها كلها. الوحدة المتكررة عدة أسطح: قسّمها برموز النمذجة (الترقيم أو ربط) أو بمجموعة تقاطعات. |
+| `In {crs}, {file} lies {km} km from your data.` | في {crs}، يقع {file} على بعد {km} كم من بياناتك. |

@@ -24,12 +24,13 @@ export async function runImport(start, act) {
   const { makeImportPipeline } = await pipeline();
   const S = { collars: [], survey: [], layers: {}, customLayers: [], notices: [], asked: [], project: { name: "Synthetic", epsg: 26909, crsSet: true }, queue: [], modal: null, ...start };
   const up = (k) => (f) => { S[k] = typeof f === "function" ? f(S[k]) : f; };
-  const ref = { get current() { return S; } };
+  const ref = { get current() { return S; }, set current(v) { Object.assign(S, v); } };
   const base = { startBatch: () => () => false, importModal: S.modal, project: S.project, collars: S.collars, survey: S.survey, layers: S.layers, customLayers: S.customLayers, importStateRef: ref, layerGroupsRef: { current: {} },
     sceneRef: { current: { getObjectByName: () => ({ add() {} }) } }, setCollars: up("collars"), setSurvey: up("survey"), setLayers: up("layers"), setCustomLayers: up("customLayers"), setNotices: up("notices"),
     setImportModal: (m) => { if (m && typeof m === "object") S.asked.push(m); } };
   const h = any({ commitBusyRef: { current: false }, importQueueRef: { current: S.queue }, importQueueTotalRef: { current: S.queue.length }, importActiveRef: { current: S.queue.length > 0 },
     assayHandoffRef: { current: [] }, surfaceHandoffRef: { current: new Set() }, queueLogRef: { current: [] }, batchRowsRef: { current: null }, viewerUiState: {} });
+  Object.assign(base, start.base); Object.assign(h, start.base); // what a test stands in for: addBoundary, addRaster … (#6051)
   await act(makeImportPipeline(any(base), h), S, (modal) => makeImportPipeline(any({ ...base, importModal: modal }), h)); // the third: the pipeline while that dialog is open
   return S;
 }

@@ -15,7 +15,7 @@ import { joinBySampleId } from "../lib/surfaceJoin.js"; // TASKS.csv #1670
 import { parseTableOrWorkbook, isXlsxName } from "../lib/xlsx.js"; // TASKS.csv #444 shared reader; #605 .xlsx
 import { structureRowsFromSamples } from "../lib/structureTable.js"; // TASKS.csv #3869 (#3842)
 import { colorForLithology, CATEGORICAL_SAFE_COLORS, hashColor, colorForVoxelValue, LAYER_META } from "../lib/layers.js"; // colours: #1091; LAYER_META: #2915
-import { num, guessColumn, TARGET_SCHEMAS } from "../lib/layersImport.js"; // TASKS.csv #3590
+import { num, guessColumn, TARGET_SCHEMAS, replacedRows } from "../lib/layersImport.js"; // TASKS.csv #3590
 import { metres6 } from "../lib/depthKey.js"; // TASKS.csv #5745
 import { assayUnitPlan, readUnitRow, hasFeet, feetNames, unitFactor, convertedNote, unitRowNote } from "../lib/headerUnits.js"; // TASKS.csv #5400
 import { depthUnitOf } from "../lib/depthUnitHint.js"; // TASKS.csv #5771
@@ -50,7 +50,7 @@ import { ambiguousDatesText } from "../lib/dateColumns.js"; // TASKS.csv #3200; 
 import { duplicateParents } from "../lib/duplicateParents.js"; // TASKS.csv #4195
 import { assayTextColumns, assayUsedColumns, chosenExtraColumns, assayAttrs, assayDateReaders } from "../lib/assayExtraFields.js"; // TASKS.csv #3728
 import { mixedUnitsList } from "../lib/assayOtherColumns.js"; // TASKS.csv #3923
-import { repeatColumns, columnDetectionLimit, minusOneIsCode, isElementColumn, inferUnit, pickElementColumns, assayExportRows, parseAssayValue, valueIn, readAssayCell, columnPositiveMax, convertUnit, mergeAssayRows, holesWithChangedIntervals, dropHoleAssays, blankDetectionLimit, isBlankAssayCell, oxideOfHeader, fromOxideHeader, oxideUnit, importStoreUnit, oxideBasisUnit, oxideColumnUnit, surfaceAttrColumns, surfaceAttrs, surfaceDateReaders, surfaceAttrsDated /* #3200 */, mergeSurfaceSamples, otherMediumTwins } from "../lib/geochem.js"; // otherMediumTwins: #2085
+import { repeatColumns, columnDetectionLimit, minusOneIsCode, isElementColumn, inferUnit, pickElementColumns, assayExportRows, parseAssayValue, valueIn, readAssayCell, columnPositiveMax, convertUnit, mergeAssayRows, holesWithChangedIntervals, dropHoleAssays, blankDetectionLimit, isBlankAssayCell, oxideOfHeader, fromOxideHeader, oxideUnit, importStoreUnit, oxideBasisUnit, oxideColumnUnit, surfaceAttrColumns, surfaceAttrs, surfaceDateReaders, surfaceAttrsDated, sampleOwnColumns /* #3200 */, mergeSurfaceSamples, otherMediumTwins } from "../lib/geochem.js"; // otherMediumTwins: #2085
 import { suspectReader } from "../lib/suspectGrades.js"; // TASKS.csv #5531 / #5568
 import { DIAGRAMS, SPIDER_DIAGRAMS, GEOCHEM_METHODS, diagramExportRows, protolithForSample, PROVISIONAL_ALTERATION_BOXES, GEOCHEM_LABELS, loggedCodeAt, isSedimentaryCode, noVolcanicCodes /* #2911 */, mergeClassRuns, FITTED_PROTOLITH, fitLeastAlteredBox, nameAiUpTrend , censoredOperand, censoredLeftOut, guessProtolith } from "../lib/geochemDiagrams.js"; // fitted: #2028; nameAiUpTrend: #2145
 import { qcRecordFromFileRow, emptySurfaceQc, looksLikeQcTypeColumn, mergeQcRecords, parentColumn, firstOfDuplicatePairs, surfacePairRow } from "../lib/surfaceQaqc.js"; // TASKS.csv #842; looksLikeQcTypeColumn, mergeQcRecords: #1794
@@ -58,7 +58,7 @@ import { mapInChunks } from "../lib/mapInChunks.js"; // TASKS.csv #583
 import { detectLongAssay, pivotLongAssays, longAssayNote, longRowsInOneUnit, sampleGroups, pickLongCells, pickNotes, longElementCells } from "../lib/longAssays.js"; // TASKS.csv #623
 import { isSurfaceSampleTable, surfaceXYColumns, rowFilterAlsoText } from "../lib/viewer/importHelpers.js"; // TASKS.csv #975; surfaceXYColumns: #2564; rowFilterAlsoText: #5191
 import { seedFromProject, projectImportChoices, importChoicesOf, conversionsOver100 } from "../lib/assayReimport.js"; // TASKS.csv #3217
-import { assayChanges } from "../lib/assayStamp.js"; // TASKS.csv #3686
+import { assayChanges, assayImportReplaced } from "../lib/assayStamp.js"; // TASKS.csv #3686
 import { gradeUnitLabel } from "../lib/geochemColumns.js"; // TASKS.csv #3698 — g/t for a precious metal stored in ppm, in the X-Y axis lists
 import { headerUnit, ounceStored, keptElement } from "../lib/assayCells.js";
 import { certificateSkipped, certificateShort, unitNotRead, noSampleMatch, over100, cellsNotRead, dropRefused, missingElements, boxNotFitted } from "../lib/geochemErrors.js"; // TASKS.csv #5217 B4b, #4678
@@ -68,6 +68,7 @@ import ElementBasisSelect from "../components/ElementBasisSelect.jsx"; // TASKS.
 import GeochemPlot from "../components/GeochemPlot.jsx";
 import { drawnSamples, countedSamples, rockKeyCounts } from "../lib/drawnSamples.js"; // TASKS.csv #5931, #5933
 import { lithologyBySample, lithologyCounts, NOT_LOGGED } from "../lib/sampleLithology.js"; // TASKS.csv #619
+import { assayIn } from "../lib/importRowsGeochem.js";
 import AssayImportModal from "../components/AssayImportModal.jsx";
 import { dbImportRecord, upsertDbImport } from "../lib/dbImports.js"; // TASKS.csv #1963
 import LabCertificateModal from "../components/LabCertificateModal.jsx"; // TASKS.csv #601
@@ -133,7 +134,7 @@ import { axisOf, xyDiagram, xyStats, elementsWithoutValues, ternaryDiagram, TERN
 import { numericSourceChoices, sourceLabel } from "../lib/numericSources.js"; // TASKS.csv #1678
 import { keptMemo } from "../lib/keptMemo.js"; // TASKS.csv #3120 — the derived samples kept across tab visits
 import { surfaceDiagramRows, rockCodeFields, surfaceCodeMap } from "../lib/surfaceDiagramRows.js"; // TASKS.csv #4203 — the diagrams can read the surface samples
-import { requestProjectCrs } from "../lib/projectCrsRequest.js"; // TASKS.csv #1445
+import { askCrsForRows } from "./viewer/importPipelineCrs.js"; // TASKS.csv #1445, #6031
 import { isMineSource, mineSourceOf, mineSourceToProject, mineSourceSentence } from "../lib/mineGrid.js"; // TASKS.csv #2684 — 'Local mine grid' as the samples' Source CRS
 import { flagColumns, flagQualifier, censoredSamples, overAfterFill } from "../lib/assayFlags.js"; // TASKS.csv #2018
 import { groupShapefileParts, parseVectorFile } from "../lib/viewer/importHelpers.js"; // TASKS.csv #2016
@@ -310,7 +311,7 @@ export default function GeochemModule() {
   const returnToRef = useRef(null); // TASKS.csv #3046 (1) — the tab a surface-sample drop came from (Surface Geology): back there after its dialog
   useModuleAction(["import-assay-file"], (_a, p) => { const fs = p?.files || (p?.file ? [p.file] : []); returnToRef.current = p?.returnTo || null; dropUnitsRef.current = p?.depthUnits || null; enqueueAssayFiles(fs); });
   useModuleAction(["import-surface-file"], (_a, p) => { if (p?.file) handleSurfaceFile(p.file); }); // TASKS.csv #4261 — the mapping dialog's "Add to surface samples"
-  const goBackAfterSurface = () => { const back = returnToRef.current; if (!back) return false; returnToRef.current = null; store.goToModule?.(back); return true; };
+  const goBackAfterSurface = () => { const back = returnToRef.current; if (!back || fileQueueRef.current.length) return false; returnToRef.current = null; store.goToModule?.(back); return true; }; // the queue: #6031 — after the drop's last file
   // TASKS.csv #917 — assays straight from a database: this tab's Database button, or a table the 3D View's database
   // Browser panel recognized as assays and handed over
   const [dbOpen, setDbOpen] = useState(false);
@@ -520,6 +521,7 @@ export default function GeochemModule() {
   // when a file opens no dialog (an empty file, a surface-sample table goes to its own import)
   const fileQueueRef = useRef([]);
   const dropUnitsRef = useRef(null); // TASKS.csv #5771 — Metres / Feet as answered for an earlier file of the drop that looked like feet
+  const asSamplesRef = useRef(new WeakSet()); // #6031 — files picked as surface samples: not asked again what they are
   const queueBusyRef = useRef(false);
   const assayOpenRef = useRef(false);
   const nextQueuedFile = () => {
@@ -527,10 +529,10 @@ export default function GeochemModule() {
     const f = fileQueueRef.current.shift();
     if (!f) { dropUnitsRef.current = null; return; } // #5771: with the drop's last file
     queueBusyRef.current = true;
-    handleFile(f, /pxrf|xrf/i.test(f.name)).finally(() => { queueBusyRef.current = false; setTimeout(() => { if (!assayOpenRef.current) nextQueuedFile(); }, 0); });
+    (asSamplesRef.current.has(f) ? handleSurfaceFile(f) : handleFile(f, /pxrf|xrf/i.test(f.name))).finally(() => { queueBusyRef.current = false; setTimeout(() => { if (!assayOpenRef.current) nextQueuedFile(); }, 0); });
   };
   const enqueueAssayFiles = (files) => { fileQueueRef.current.push(...files); nextQueuedFile(); };
-  useEffect(() => { assayOpenRef.current = !!assayModal; if (!assayModal) nextQueuedFile(); }, [assayModal]);
+  useEffect(() => { assayOpenRef.current = !!(assayModal || surfaceModal); if (!assayOpenRef.current) nextQueuedFile(); }, [assayModal, surfaceModal]); // #6031 — the sample window too: a second sample file took the first one's window, and the first was lost without a word
   // TASKS.csv #2016 — a table, or the rows of a point shapefile / GeoPackage / KML (read here, or already read by the 3D view's drop:
   // file.parsedTable). Lines and polygons are not samples.
   const readSampleTable = (file) => {
@@ -829,7 +831,7 @@ export default function GeochemModule() {
     const qcNoDepth = { standard: 0, blank: 0, duplicate: 0 };
     // TASKS.csv #4182 (the Kendal QAQC sheet: 58 blanks, 66 standards, 10 duplicates, no hole or depth columns, 'Loaded 0 assay intervals') — a MARKED QC insert needs no hole either: the lab's and the company's QC sheets list inserts by sample id and batch;
     // it is kept under its certificate (else "QC") for QAQC, and every other row still needs a hole id
-    const validInterval = (r) => { const c = sampleTypeClass(r.sample_type), qc = c === "standard" || c === "blank" || c === "duplicate"; if (!r.hole_id) { if (!qc) return false; r.hole_id = String(r.certificate ?? "").trim() || "QC"; } if (Number.isFinite(r.from) && Number.isFinite(r.to)) return true; if (qc) { qcNoDepth[c]++; r.from = null; r.to = null; return true; } return false; };
+    const validInterval = (r) => { const c = sampleTypeClass(r.sample_type); if (!assayIn(r) /* #6033: the window counts by it too */) return false; if (!r.hole_id) r.hole_id = String(r.certificate ?? "").trim() || "QC"; if (!(Number.isFinite(r.from) && Number.isFinite(r.to))) { qcNoDepth[c]++; r.from = null; r.to = null; } return true; };
     let skippedNoDepth = 0, longPicks = null; // longPicks: #5370
     const overLimitFilled = new Map(); // #600 / #542 — element -> samples filled from the ore-grade column
     const methodJoined = new Map(); // #2328 — element -> Map(method column -> samples it filled)
@@ -895,7 +897,7 @@ export default function GeochemModule() {
             const og = parseAssayValue(r[ol.header]);
             if (readAssayCell(r[ol.header]).kind === "bad_text") notRead[e.symbol] = r[ol.header]; // #4678
             if (og != null && Number.isFinite(og)) {
-              v = convertUnit(og, ol.unit, existingUnit[e.symbol] || e.unit); q = null;
+              v = convertUnit(og, ol.unit, existingUnit[e.symbol] || importStoreUnit(e)); q = null;
               overLimitFilled.set(e.symbol, (overLimitFilled.get(e.symbol) || 0) + 1);
               valueSources[e.symbol] = ol.header;
             }
@@ -906,7 +908,7 @@ export default function GeochemModule() {
               const c2 = answered(readAssayCell(r[mc.header], negativeMode, colMaxOf(mc.header), dlOf(mc.header), posMaxOf(mc.header), minusOneOf(e.symbol)), mc.header);
               if (c2.kind === "bad_text") notRead[e.symbol] ??= r[mc.header]; // #4678
               if (c2.value == null) continue;
-              v = convertUnit(c2.value, mc.unit, existingUnit[e.symbol] || e.unit); q = c2.qualifier || null; valueSources[e.symbol] = mc.header;
+              v = convertUnit(c2.value, mc.unit, existingUnit[e.symbol] || importStoreUnit(e)); q = c2.qualifier || null; valueSources[e.symbol] = mc.header;
               const m = methodJoined.get(e.symbol) || new Map(); m.set(mc.header, (m.get(mc.header) || 0) + 1); methodJoined.set(e.symbol, m);
               break;
             }
@@ -919,7 +921,7 @@ export default function GeochemModule() {
               if (valueSources[e.symbol] === mc.header || repeatHeaders.has(mc.header)) continue;
               const c3 = answered(readAssayCell(r[mc.header], negativeMode, colMaxOf(mc.header), dlOf(mc.header), posMaxOf(mc.header), minusOneOf(e.symbol)), mc.header);
               if (c3.value == null || c3.qualifier) continue;
-              (methodValues[e.symbol] || (methodValues[e.symbol] = {}))[mc.header] = convertUnit(c3.value, mc.unit, existingUnit[e.symbol] || e.unit);
+              (methodValues[e.symbol] || (methodValues[e.symbol] = {}))[mc.header] = convertUnit(c3.value, mc.unit, existingUnit[e.symbol] || importStoreUnit(e));
               const m = methodKept.get(e.symbol) || new Map(); m.set(mc.header, (m.get(mc.header) || 0) + 1); methodKept.set(e.symbol, m);
             }
           }
@@ -1031,7 +1033,9 @@ export default function GeochemModule() {
     setAssayElements((prev) => { const merged = new Map(prev.map((e) => [e.symbol, e])); chosen.map(keptElement).forEach((e) => { if (merged.has(e.symbol) && e.methods) { const m = merged.get(e.symbol); merged.set(e.symbol, { ...m, methods: [...new Set([...(m.methods || []), ...e.methods])] }); } /* #1518 */ if (!merged.has(e.symbol)) merged.set(e.symbol, oxideOfHeader(e.header) ? { ...e, unit: importStoreUnit(e) } : e); }); const last = importChoicesOf(modal); chosen.forEach((e) => { const m = merged.get(e.symbol); if (m) merged.set(e.symbol, { ...m, lastImport: last }); }); /* #3217 — the next import of these opens with them */ return Array.from(merged.values()); }); // #403: oxide-sourced elements are stored in % (#2157: or the ppm / ppb the header says; #2487: or as the oxide, "% Li2O")
     if (!colorElement && chosen.length) setColorElement((chosen.find((e) => e.symbol === "Au") || chosen[0]).symbol);
     const more = (list, k) => list.slice(0, k).map((h) => h.hole_id).join(", ") + (list.length > k ? ", …" : "");
+    const swap = replaceHoles.length ? assayImportReplaced(assays, base, mergeRes.rows, replaceHoles) : { rows: chg.rowsChanged, holes: chg.holes };
     const extra = [
+      replacedRows({ replacedHoles: swap.holes, removedRows: swap.rows }).trim(), // #6048 — first: never behind More
       suspect.note(),
       chosen.some((e) => e.asSupplied) ? tr("Kept as supplied, not recalculated: {list}.", { list: chosen.filter((e) => e.asSupplied).map((e) => `${e.symbol} (${gradeUnitLabel(e.symbol, e.unitLabel || e.unit)})`).join(", ") }) : null, // #3923
       mixedUnitsList(assayElements, chosen) ? tr("This project's assays are in different units: {list}. A sum or ratio of two needs the same unit.", { list: mixedUnitsList(assayElements, chosen) }) : null, // #3923
@@ -1113,7 +1117,7 @@ export default function GeochemModule() {
   // already uses (see that branch's own TASKS.csv #210 comment for why the dedupe matters) — surface
   // sample lab exports have the same "more than one candidate column per element" problem.
   const handleSurfaceFile = (file) => {
-    readSampleTable(file).catch((e) => { setNotices((p) => [...p, tableProblem(file, "read", e)]); return null; }).then((t) => { // #2016
+    return readSampleTable(file).catch((e) => { setNotices((p) => [...p, tableProblem(file, "read", e)]); return null; }).then((t) => { // #2016
         if (!t) return; // TASKS.csv #444 — shared reader: comma decimals + encoding fallback; #611 big files held as columns
         const note = t.note ? ` ${t.note.trim()}` : ""; // TASKS.csv #284
         if (!t.rows.length) { setNotices((p) => [...p, tableProblem(file, "rows")]); return; }
@@ -1179,6 +1183,7 @@ export default function GeochemModule() {
         const ll = !mapping.x && !mapping.y ? lonLatColumns(headers, data) : null;
         if (ll) { mapping.x = ll.x; mapping.y = ll.y; if (!sourceEpsg) { sourceEpsg = String(ll.epsg || 4326) /* #2679 — GDA94 / GDA2020 from the column names (#2166), else WGS 84 */; sourceEpsgFrom = `${ll.x} / ${ll.y}`; } }
         const prev = keep?.prev; // #1670 — after a join: the choices already made in the dialog stand
+        assayOpenRef.current = true; // #6031 — as openAssayModal
         setSurfaceModal(prev ? {
           ...prev, headers, allRows: data,
           mapping: { ...mapping, ...Object.fromEntries(Object.entries(prev.mapping).filter(([, v]) => v)) },
@@ -1202,6 +1207,7 @@ export default function GeochemModule() {
     // a survey's other analyses of an element (Cu by AAS and by ICP-MS) are not sample attributes: only the chosen column is read
     const attrExclude = headers.filter((h) => !mapped.has(h) && isElementColumn(h));
     setPublicOpen(false);
+    assayOpenRef.current = true;
     setSurfaceModal({
       file: null, fileName: entry.name, headers, allRows: rows, mapping, sourceEpsg: entry.sourceEpsg || "4326", sourceEpsgFrom: null, // NURE: NAD27 (#905)
       defaultMedium: "stream sediment", elements, attrExclude,
@@ -1248,10 +1254,9 @@ export default function GeochemModule() {
     const rowAt = allRows.map((r) => ({ lon: num(r[mapping.x]), lat: num(r[mapping.y]) })).find((q) => Number.isFinite(q.lon) && Number.isFinite(q.lat) && Math.abs(q.lon) <= 180 && Math.abs(q.lat) <= 90) || null;
     // TASKS.csv #1445 (review #1352) — the dialog says 'GeoStrix asks on import' when the project CRS was never chosen, and nothing asked:
     // rocks.csv came in with the project still 'CRS: not set'. Now it asks, as a collar import does, showing where the samples would land
-    // (projected coordinates; latitude / longitude goes through the adopt step below, #1148). 'Decide later' imports them as before.
-    if (project?.crsSet === false && !project?.localGrid /* #2180 */ && !fromEpsg && !rowAt && !mineSrc /* #2684 */) {
-      const pts = allRows.slice(0, 2000).map((r) => ({ x: num(r[mapping.x]), y: num(r[mapping.y]) })).filter((q) => Number.isFinite(q.x) && Number.isFinite(q.y));
-      const picked = await requestProjectCrs(tr("These samples' coordinates need the project's coordinate system: choose the one they are in."), pts);
+    // (latitude / longitude has its Source CRS and goes through the adopt step below, #1148). 'Decide later' imports them as before.
+    if (project?.crsSet === false && !project?.localGrid /* #2180 */ && !fromEpsg && !mineSrc /* #2684 */) { // #6031 — also when a row could be degrees (0, 0; a small grid): the dialog has asked about those (Metres)
+      const picked = await askCrsForRows({ file: modal.fileName, headers: modal.headers, rows: allRows, x: mapping.x, y: mapping.y });
       if (picked === undefined) return; // #5436 taken down
       if (picked) toEpsg = Number(picked);
     }
@@ -1293,7 +1298,7 @@ export default function GeochemModule() {
         const ol = e.overLimit && e.header === e.mainHeader ? e.overLimit : null;
         if (ol && parseAssayValue(r[e.header]) === ol.limit) {
           const og = parseAssayValue(r[ol.header]);
-          if (og != null && Number.isFinite(og)) { v = convertUnit(og, ol.unit, existingUnit[e.symbol] || e.unit); over = overAfterFill(over, e.symbol, readAssayCell(r[ol.header]).qualifier) /* #6017 */; overLimitFilled.set(e.symbol, (overLimitFilled.get(e.symbol) || 0) + 1); }
+          if (og != null && Number.isFinite(og)) { v = convertUnit(og, ol.unit, existingUnit[e.symbol] || importStoreUnit(e)); over = overAfterFill(over, e.symbol, readAssayCell(r[ol.header]).qualifier) /* #6017 */; overLimitFilled.set(e.symbol, (overLimitFilled.get(e.symbol) || 0) + 1); }
         }
         if (v != null) values[e.symbol] = v;
       });
@@ -1309,6 +1314,7 @@ export default function GeochemModule() {
         const p = onto ? onto.place(x, y) : reprojectXY(x, y, fromEpsg, toEpsg); // onto: #2320
         if (p) ({ x, y } = p); else { reprojectFailed++; x = NaN; }
       }
+      const unreadMedium = !!mapping.medium && !mediaSet.has(rawMedium) && !mediumAlias(rawMedium);
       const sample = {
         sample_id: mapping.sample_id ? String(r[mapping.sample_id] ?? "").trim() : "",
         x, y, z: zOf(r), // #508 / #606 — a blank (or all-zero) z is missing, not sea level
@@ -1318,9 +1324,9 @@ export default function GeochemModule() {
         ...(over.length ? { over } : {}), // #6017
         ...(nd.length ? { nd } : {}),
         ...(Object.keys(notRead).length ? { notRead } : {}), // #4678
-        ...surfaceAttrsDated(r, attrCols, sampleDates.readers), // dates: #3200
+        ...surfaceAttrsDated(r, [...attrCols, ...sampleOwnColumns(mapping, parentCol, unreadMedium)], sampleDates.readers), // dates: #3200; its type and parent: #6028
       };
-      if (mapping.medium && !mediaSet.has(rawMedium) && !mediumAlias(rawMedium)) fbWords.set(sample, mediumCell); // #3731; the file's spelling: #3756 (3)
+      if (unreadMedium) fbWords.set(sample, mediumCell); // #3731; the file's spelling: #3756 (3)
       return sample;
     });
     // TASKS.csv #1664 (review #1646, Kodiak) — a sample row with no coordinates was dropped with no word (181 Kodiak control rows vanished
@@ -1656,7 +1662,7 @@ export default function GeochemModule() {
         <input ref={certRef} type="file" accept=".csv" multiple style={{ display: "none" }} onChange={(e) => { handleCertificates(e.target.files); e.target.value = ""; }} />
         <input ref={fileRef} type="file" accept=".csv,.tsv,.txt,.xlsx" style={{ display: "none" }} onChange={(e) => { const f = e.target.files[0]; if (f) handleFile(f, false); e.target.value = ""; }} />
         <input ref={pxrfRef} type="file" accept=".csv,.tsv,.txt,.xlsx" style={{ display: "none" }} onChange={(e) => { const f = e.target.files[0]; if (f) handleFile(f, true); e.target.value = ""; }} />
-        <input ref={surfaceFileRef} type="file" multiple accept=".csv,.tsv,.txt,.xlsx,.shp,.dbf,.prj,.cpg,.shx,.zip,.gpkg,.kml,.kmz" /* #2016 */ style={{ display: "none" }} onChange={(e) => { const f = SHP_GROUP(Array.from(e.target.files || []))[0]; if (f) handleSurfaceFile(f); e.target.value = ""; }} />
+        <input ref={surfaceFileRef} type="file" multiple accept=".csv,.tsv,.txt,.xlsx,.shp,.dbf,.prj,.cpg,.shx,.zip,.gpkg,.kml,.kmz" /* #2016 */ style={{ display: "none" }} onChange={(e) => { const fs = SHP_GROUP(Array.from(e.target.files || [])); fs.forEach((f) => asSamplesRef.current.add(f)); enqueueAssayFiles(fs); /* #6031 — each in turn: only the first was read */ e.target.value = ""; }} />
 
         {/* TASKS.csv #5779 (group 6, approved as drawn) — a card for the assays and one for the surface samples; with nothing loaded the panel is as it was */}
         {!assays.length && !surfaceSamples.length ? (<>

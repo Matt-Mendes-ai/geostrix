@@ -94,7 +94,7 @@ const words = (n) => (typeof n === "string" ? n : Array.isArray(n) ? n.map(words
 
 test("in the pane: every row averaged at import, the user's choice kept with the line and its result, and asked about before a result goes", async () => {
   const v = await mount(B); globalThis.document ??= { activeElement: null, body: {} };
-  v.put(() => React.createElement(B.Dcip, { numInput: {} })); await wait();
+  v.put(() => React.createElement(B.Dcip, { numInput: {} })); await wait(); v.s.setEpsg(28355); await wait(); // with a CRS set: without one it is asked (#6051)
   const line = () => v.s.dcipLines[0], pane = () => v.root.find((n) => n.props?.id === "dcip" && n.props.steps).props, shown = () => words(v.root.children);
   const box = () => v.root.findAll((n) => n.props?.["data-ip-flag"] === "" && n.type === "div")[0], ticks = () => box().findAll((n) => n.type === "input");
   const text = fs.readFileSync(new URL("../sample_data/gsq_edinburgh_park/geophysics/ip/L7785400.csv", import.meta.url), "utf8"), file = () => new File([text], "L7785400.csv");

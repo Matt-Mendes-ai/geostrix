@@ -22,6 +22,8 @@ import { parseGeoPackage } from "../lib/gpkg.js";
 import { reprojectXY, getProj4DefSync, crsName, pointTransform, turnGridBearing, bearingTurn, isGeographicCrs } from "../lib/reproject.js";
 import { guessEpsgFromPrjWkt } from "../lib/reprojectMore.js"; // TASKS.csv #3590
 import { buildLayer, findField, autoColorFor, projectClipBox } from "../lib/mapLayerBuild.js"; // TASKS.csv #609 — shared with the 3D-view drop
+import { useAskCrs } from "../modules/viewer/useAskCrs.js"; // TASKS.csv #6051
+import { askCrsForRows } from "../modules/viewer/importPipelineCrs.js"; // TASKS.csv #6031
 import { askAdoptCrs, placeIn, unsetProjectCrs } from "../lib/adoptCrs.js"; // TASKS.csv #607; unsetProjectCrs: #4160
 import { parseQmlStyle, autoCategories, applyQmlToCategories, STRUCTURE_CLASS_COLORS, STRUCTURE_CLASS_LABELS, /* #2266 */ roundedDegrees, } from "../lib/mapLayers.js";
 import { guessStructureColumns, parseStructureRows, bestStationColumn /* #1826 */, STRUCTURE_CLASSES, structureClass, structureCodeKey, convertEach /* #5004 */ } from "../lib/mapStructures.js"; // TASKS.csv #3590
@@ -95,6 +97,7 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
     mapLayers, addMapLayer, updateMapLayer, removeMapLayer, goToModule /* #2793 */, startBatch /* #5487 */,
     surfaceStructures, addSurfaceStructureSet, updateSurfaceStructureSet, removeSurfaceStructureSet,
   collars = [], /* #1325 */ surfaceSamples = [], /* #1715 */ survey = [], layers = {}, desurveyMethod, viewerUiState, /* #1719 */ setStructureCodeClasses /* #2266 */, setStructureSymbolByType /* #3094 */, modellingCodes /* #2407 */, setModellingCodes /* #2956 */ } = useStore();
+  const asking = useAskCrs(project); // #6051
   const mapInput = useRef(null);
   const qmlInput = useRef(null);
   const qmlTargetRef = useRef(null);
@@ -171,7 +174,7 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
     const files = Array.from(fileList || []);
     if (!files.length) return;
     setBusy(true); setMapMsg(null);
-    const here = startBatch(); // #5487 — the layers go to the project the files were picked in; so does what is said of them
+    const ask = asking(), here = startBatch(); // #5487 — the layers go to the project the files were picked in; so does what is said of them
     const lower = (f) => f.name.toLowerCase();
     const base = (f) => f.name.replace(/\.[^.]+$/, "");
     const qmlFiles = files.filter((f) => lower(f).endsWith(".qml"));
@@ -390,6 +393,13 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
         if (!chosen) { release(); setBusy(false); setMapMsg(null); return; } // Cancel: nothing changes
         leftOut = tables.length - keep.size;
       }
+      // TASKS.csv #6051 — none of the layers taken states a CRS, nor does the project: asked once, before any is added
+      const taken = tables.filter((t) => keep.has(t.name));
+      if (taken.length && !mapSourceEpsg && taken.every((t) => !t.epsg)) {
+        const at = taken.flatMap((t) => t.layers.flatMap((l) => (l.features || []).flatMap((f) => (f.parts?.length ? f.parts : [f.geometry || []]).flat().map(([x, y]) => ({ x, y })))));
+        const chosen = await ask(taken[0].name, at);
+        if (chosen === undefined) gone = true; else projectEpsg = chosen || projectEpsg;
+      }
       for (const t of tables) if (keep.has(t.name)) for (const q of t.items) await addNow(q.parsed, q.sourceName, q.opts);
       release();
       if (gone) { setBusy(false); setMapMsg(null); return; }
@@ -549,6 +559,7 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
     const ll = !cols.x && !cols.y ? lonLatColumns(headers, res.data) : null; // TASKS.csv #5593 — as for collars and samples
     if (ll) { cols.x = ll.x; cols.y = ll.y; }
     setPendingStruct({ name: file.name.replace(/\.[^.]+$/, ""), rows: res.data, headers, cols, sourceEpsg: projectTargetEpsg(project) ? String(project.epsg) : "" /* #4160 */, ...(ll ? { sourceEpsg: String(ll.epsg) } : {}) });
+    if (all.length > 1) setStructMsg((m) => ({ ok: false, text: [m?.text, tr("{skipped} other file(s) skipped.", { skipped: all.length - 1 })].filter(Boolean).join(" ") })); // #6031 — one table at a time: the others were left without a word
   };
 
   useEffect(() => { if (handedFiles?.length) { readStructCsv(handedFiles); onHandedTaken?.(); } }, [handedFiles]); // TASKS.csv #4128 — the 3D View import dialog's "Add to Outcrop structures"
@@ -572,6 +583,13 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
     const out = parseStructureRows(p.rows, p.cols, codeClasses);
     const noRows = { ok: false, text: tr("No rows had usable coordinates and dip.") };
     if (!out.rows.length) { setStructMsg(noRows); return; }
+    // TASKS.csv #6031 — no project CRS and none given for the file: asked as a collar import asks. Not for a measurement typed in, nor for samples already in the project
+    let askedEpsg = 0;
+    if (project?.crsSet === false && !project?.localGrid && !p.sourceEpsg && !p.typed && !p.inProject) {
+      const a = await askCrsForRows({ file: p.name, headers: p.headers, rows: p.rows, x: p.cols.x, y: p.cols.y, points: out.rows });
+      if (a === undefined) return; // #5436 taken down
+      askedEpsg = Number(a) || 0;
+    }
     if (Object.keys(picked).length) {
       setStructureCodeClasses(picked);
       // the sets already loaded with those codes take the class too, so one code is not two classes in the project
@@ -581,7 +599,7 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
       });
     }
     const src = isMineSource(p.sourceEpsg) ? 0 : Number(p.sourceEpsg);
-    let dst = Number(projectTargetEpsg(project)) || 0, adoptedNote = ""; // #4160 — not the placeholder
+    let dst = Number(projectTargetEpsg(project)) || askedEpsg, adoptedNote = ""; // #4160 — not the placeholder
     if (!dst && src && project?.crsSet === false && !project?.localGrid) { const a = unsetProjectCrs(src, placeIn(src, out.rows) /* #6031: degrees too, by the columns chosen */, p.name); if (a) { setEpsg(a); dst = a; adoptedNote = tr(" Project CRS set to EPSG:{epsg}.", { epsg: a }); } } // #615's rule
     if (degreesUnplaced(project, src, dst)) { setStructMsg({ ok: false, text: degreesText("ask") }); return; } // #6031 — past 84 degrees no metric CRS is offered: never kept as metres
     let crsNote = "", mineTurned = false; // mineTurned: #2684 — the grid bearings were said as the mine grid's
@@ -646,8 +664,8 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
     let northNote = north.ref === "grid" && !mineTurned ? tr(" Dip directions were taken as grid north (the project grid); for compass or true-north readings, set North on the import card and import again.") : "", rows = out.rows;
     if (north.ref !== "grid") {
       // TASKS.csv #2262 — dst is the PLACEHOLDER epsg while the CRS is not set (truthy), so this message never showed and the convergence of
-      // BC UTM 9N was applied to a WA mine grid: test crsSet too
-      if (!dst || project?.crsSet === false) { setStructMsg({ ok: false, text: tr("The project has no coordinate system yet, so true / magnetic north can't be converted to grid north. Choose the project CRS first.") }); return; }
+      // BC UTM 9N was applied to a WA mine grid: dst is 0 then (#4160), and the CRS chosen for this import once there is one (#6031)
+      if (!dst) { setStructMsg({ ok: false, text: tr("The project has no coordinate system yet, so true / magnetic north can't be converted to grid north. Choose the project CRS first.") }); return; }
       if (north.ref === "magnetic") { try { await loadIgrf(); } catch { setStructMsg({ ok: false, text: tr("Couldn't load the magnetic field model (IGRF) — nothing was imported.") }); return; } }
       const c = bearingsToGrid(out.rows, north.ref, dst, north.date);
       rows = c.rows;
@@ -683,16 +701,16 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
   // TASKS.csv #2753 — since side 6's e3aa5f76 the ones off the terrain or over a gap are drawn flat at the samples' plan elevation (the flatZ the 3D View
   // uses: lib/viewer/surfacePlacement.js surfaceFlatElevation), not at its edge or filled level
   const structNoZText = (noZ, g) => (g.off ? tr(" {noZ} had no elevation: {ground} sit on the terrain; {off} lie outside it or over its gaps and are drawn flat at {z} m, the samples' plan elevation.", { noZ, ground: g.ground, off: g.off, z: Math.round(surfaceFlatElevation(collars, surfaceSamples, collars.length > 1 && collarsLookUnderground(collars, survey).underground)).toLocaleString() }) : tr(" {noZ} had no elevation and sit on the terrain{v}.", { noZ, v: "" }));
+  // the rows Import brings in, once it has its columns (#6033: the card counted the others too)
+  const usableRows = useMemo(() => { const c = pendingStruct?.cols; return !c ? [] : c.x && c.y && c.dip && (c.dipDir || c.strike) ? parseStructureRows(pendingStruct.rows, c, project?.structureCodeClasses).rows : pendingStruct.rows; }, [pendingStruct?.rows, pendingStruct?.cols, project?.structureCodeClasses]);
   // TASKS.csv #2266 — the pending file's type codes that would be Other (no rule, no class kept for this project), most frequent first
   const unknownCodes = useMemo(() => {
-    const col = pendingStruct?.cols?.type;
-    if (!col || pendingStruct.typed) return [];
+    if (!pendingStruct?.cols?.type || pendingStruct.typed) return [];
     const m = new Map();
     // TASKS.csv #3851 (3) - only the codes of the rows that will be imported: a repeated header row's 'STRUCTURE' asked for a class no reading has
-    const usable = parseStructureRows(pendingStruct.rows, pendingStruct.cols, project?.structureCodeClasses).rows;
-    usable.forEach((r) => { const k = structureCodeKey(r.type); if (k && structureClass(k, project?.structureCodeClasses) === "other") m.set(k, (m.get(k) || 0) + 1); });
+    usableRows.forEach((r) => { const k = structureCodeKey(r.type); if (k && structureClass(k, project?.structureCodeClasses) === "other") m.set(k, (m.get(k) || 0) + 1); });
     return [...m].sort((a, b) => b[1] - a[1]);
-  }, [pendingStruct?.rows, pendingStruct?.cols, pendingStruct?.typed, project?.structureCodeClasses]);
+  }, [usableRows, pendingStruct?.cols, pendingStruct?.typed, project?.structureCodeClasses]);
   const row = { display: "flex", alignItems: "center", gap: 6, marginTop: 7 };
   const lbl = { color: "var(--color-text-faint)", width: 94, flexShrink: 0 };
   const msgBox = (m, card) => m && ( // card: on a grey panel, a white one when nothing is wrong
@@ -932,7 +950,7 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
         {!terrain && !pendingNow && <div style={small}>{tr("No terrain yet: make one in Maps > Terrain. Map layers and measurements then sit on the ground.")}</div>}{/* TASKS.csv #1719 */}
         {pendingNow ? (<>{/* a file chosen (or a measurement typed): its columns, then Import; the sets come back after it */}
         <div className="tl-card" style={{ gap: 7 }} onChangeCapture={() => setMatched(true)}>
-          <div style={{ fontSize: "var(--font-size-base)", color: "var(--color-text)" }}>{tr(pendingStruct.rows.length === 1 ? "{name}: {rows} row — check the columns" : "{name}: {rows} rows — check the columns", { name: pendingStruct.name, rows: pendingStruct.rows.length })}</div>
+          <div style={{ fontSize: "var(--font-size-base)", color: "var(--color-text)" }}>{tr(usableRows.length === 1 ? "{name}: {rows} row — check the columns" : "{name}: {rows} rows — check the columns", { name: pendingStruct.name, rows: usableRows.length })}</div>
           {!pendingStruct.cols.dip && <div role="status" className="tl-caution">{tr("No dip column found.")}</div>}{/* TASKS.csv #4256 (13) — said on the column step, not after Import */}
           {[["x", tr("Easting")], ["y", tr("Northing")], ["z", tr("Elevation")], ["dip", tr("Dip")], ["dipDir", tr("Dip dir.")], ["strike", tr("Strike")], ["dipQuad", tr("Dip quadrant")], ["type", tr("Type")], ["station", tr("Station")], ["comment", tr("Comments")], ["group", tr("Area / zone")]].map(([k, label]) => ( /* station: #1442; dipQuad: #2083; group: #3843 */
             <div key={k} className="tl-row">
@@ -983,7 +1001,7 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
             <div className="tl-card" data-add-choices="">
               <button type="button" className="gs-btn gs-btn--block tl-btn" style={choice} onClick={chooseStruct} title={tr("Formats: .csv, .xlsx, MapInfo .tab / .mif")}><FolderOpen size={15} />{tr("From a file…")}</button>
               {sampleStructs && ( /* TASKS.csv #3842 - samples already in the project that carry a strike and a dip */
-                <button type="button" onClick={() => { setAdding(null); setStructMsg(null); setPendingStruct({ name: tr("Surface samples"), rows: sampleStructs.rows, headers: sampleStructs.headers, cols: sampleStructs.cols, sourceEpsg: projectTargetEpsg(project) ? String(project.epsg) : "" /* #4160 */ }); }} className="gs-btn gs-btn--block tl-btn" style={choice} title={tr("Samples already in the project with a Strike and a Dip: check the columns, then add them as outcrop measurements at their positions.")}>{tr("Add the {n} sample(s) with a strike and dip as structures", { n: sampleStructs.n })}</button>
+                <button type="button" onClick={() => { setAdding(null); setStructMsg(null); setPendingStruct({ name: tr("Surface samples"), rows: sampleStructs.rows, headers: sampleStructs.headers, cols: sampleStructs.cols, inProject: true, sourceEpsg: projectTargetEpsg(project) ? String(project.epsg) : "" /* #4160 */ }); }} className="gs-btn gs-btn--block tl-btn" style={choice} title={tr("Samples already in the project with a Strike and a Dip: check the columns, then add them as outcrop measurements at their positions.")}>{tr("Add the {n} sample(s) with a strike and dip as structures", { n: sampleStructs.n })}</button>
               )}
               <button type="button" onClick={() => saveFile({ quiet: "success", suggestedName: "outcrop_measurements_template.csv", filters: [{ name: "CSV", extensions: ["csv"] }], content: "Station,Easting,Northing,Elevation,Type,Dip,Dip direction,Strike,Comments\r\n" })}
                 title={tr("A CSV with the column headers this importer reads, to fill in a spreadsheet")} className="gs-btn gs-btn--block tl-btn" style={choice}><Download size={15} />{tr("Template CSV")}</button>

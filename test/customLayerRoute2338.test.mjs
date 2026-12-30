@@ -22,7 +22,7 @@ test("the skipped rows are said as the built-in routes say them", () => {
 
 test("the commit, the dialog's name field and the trash icon", () => {
   const p = readFileSync(new URL("../src/modules/viewer/importPipelineImpl.js", import.meta.url), "utf8");
-  assert.match(p, /cDropped\.push\(\{ reason: "no interval", example: row\.hole_id \}\)/);
+  assert.match(p, /const why = customOut\(row\);[\s\S]{0,120}why === "no interval" \? \{ example: row\.hole_id \}/); // the rule: lib/importRows.js (#6033)
   assert.match(p, /\{fileName\}: nothing added: no row has both a value and an interval/); // #3899: shorter
   assert.match(p, /name: layerName/);
   const d = readFileSync(new URL("../src/components/ImportMappingModal.jsx", import.meta.url), "utf8");

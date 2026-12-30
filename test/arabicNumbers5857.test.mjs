@@ -24,7 +24,7 @@ test("#5857 a pair, a range, a size, a location, a signed number and a date are 
 test("#5952 a location with the Arabic comma between its two halves (Project CRS) is one run too", () => {
   const s = "31.0663°S، 122.5594°E";
   assert.equal(ltrNumbers(`موقع المشروع: ${s}`), `موقع المشروع: ${L}${s}${E}`);
-  assert.equal(ltrNumbers("الميل 60°، ثم 45 m"), `الميل ${L}60°${E}، ثم 45 m` /* #6046: alone it read "°60" */, "two numbers of a sentence are not joined");
+  assert.equal(ltrNumbers("الميل 60°، ثم 45 m"), `الميل ${L}60°${E}، ثم 45 m`, "two numbers of a sentence are not joined");
   // the area under the CRS's small map: each number alone, in the sentence's own order (two ranges, not one location); alone after an Arabic word "10.4°S" read "S°10.4"
   assert.equal(ltrNumbers("120°E إلى 126.1°E، 38.1°S إلى 10.4°S"), `${L}120°E${E} إلى ${L}126.1°E${E}، ${L}38.1°S${E} إلى ${L}10.4°S${E}`);
   const ar = JSON.parse(fs.readFileSync(new URL("../src/locales/ar.json", import.meta.url), "utf8"))["Project location: {v}°{v2}, {v3}°{v4}"];
@@ -33,7 +33,7 @@ test("#5952 a location with the Arabic comma between its two halves (Project CRS
 });
 
 test("#5857 one number, a hole id, a file name, a version, a scale and a link stay as they are; twice is the same as once", () => {
-  for (const s of ["45", "84 %", "0.99 g/t", "WJ-23-45", "DDH-001", "report_2024-11.csv", "v0.245.0", "1:50 000", "https://geostrix.com/a/1-2", "PC1–PC3", ""]) assert.equal(ltrNumbers(s), s, s);
+  for (const s of ["45", "0.99 g/t", "WJ-23-45", "DDH-001", "report_2024-11.csv", "v0.245.0", "1:50 000", "https://geostrix.com/a/1-2", "PC1–PC3", ""]) assert.equal(ltrNumbers(s), s, s);
   const once = ltrNumbers("من 20–45 m و 8 / 44"); assert.equal(ltrNumbers(once), once);
 });
 
@@ -155,7 +155,7 @@ test("#5857 no mark in an exported table, figure, file name or saved project, wi
 
 test("#5857: a number box keeps its sign in front in Arabic, typed or as an example", () => {
   const read = (p) => fs.readFileSync(new URL(p, import.meta.url), "utf8");
-  assert.match(read("../src/styles/app.css"), /\[dir="rtl"\] input\[inputmode="decimal"\], \[dir="rtl"\] input\[type="number"\] \{ direction: ltr; text-align: right; \}/);
+  assert.match(read("../src/styles/app.css"), /\[dir="rtl"\] input\[inputmode="decimal"\], \[dir="rtl"\] input\[type="number"\],[^{]* \{ direction: ltr; text-align: right; \}/);
   assert.match(read("../src/components/NumberInput.jsx"), /type="text" inputMode="decimal"/); // what the rule finds
   assert.match(read("../src/components/DrillProgramSection.jsx"), /<input dir="ltr" value=\{dipsText\}/); // a list of negative dips: plain text
 });

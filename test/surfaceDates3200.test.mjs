@@ -35,6 +35,6 @@ test("the dates are stored as ISO dates with a year field; day / month that cann
 test("the surface import uses them and says when it cannot read the order", () => {
   const g = fs.readFileSync(new URL("../src/modules/GeochemModule.jsx", import.meta.url), "utf8");
   assert.ok(g.includes("const sampleDates = surfaceDateReaders(allRows, attrCols);"));
-  assert.ok(g.includes("...surfaceAttrsDated(r, attrCols, sampleDates.readers),"));
+  assert.ok(/\.\.\.surfaceAttrsDated\(r, \[\.\.\.attrCols, [^\]]*\], sampleDates\.readers\),/.test(g));
   assert.ok(g.includes('if (sampleDates.ambiguous.length) setNotices((p) => [...p, ambiguousDatesText(modal.fileName, sampleDates.ambiguous)'));
 });

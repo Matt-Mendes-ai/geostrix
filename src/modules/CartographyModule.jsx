@@ -343,7 +343,7 @@ export default function CartographyModule({ embedded = false, forcePane = null }
                 {at && odd ? " " + tr("That is near a pole: almost certainly not the CRS these coordinates are in.") : ""}
                 {at && !odd && !inside ? " " + tr("Read as {v}, these numbers fall outside the area it is used in ({area}): they are not in it.", { v: crsName(newCrs) || tr("EPSG:{newCrs}", { newCrs }), area: areaText(area) }) : ""}
                 {spread?.far ? " " + tr("{far} of the {total} collars are more than 50 km from the others (up to {km} km): they are not in one coordinate frame.", { far: spread.far, total: spread.total, km: spread.km.toLocaleString() }) : ""}
-                {small ? " " + tr("{n} of {of} collars have eastings {x0}–{x1} and northings {y0}–{y1}, which no UTM / MGA zone has: they look like a local mine grid.", { n: small.n, of: small.of, x0: Math.round(small.x[0]).toLocaleString(), x1: Math.round(small.x[1]).toLocaleString(), y0: Math.round(small.y[0]).toLocaleString(), y1: Math.round(small.y[1]).toLocaleString() }) : ""}
+                {small ? " " + tr("{n} of {of} points have eastings {x0}–{x1} and northings {y0}–{y1}, which no UTM / MGA zone has: they look like a local mine grid.", { n: small.n, of: small.of, x0: Math.round(small.x[0]).toLocaleString(), x1: Math.round(small.x[1]).toLocaleString(), y0: Math.round(small.y[0]).toLocaleString(), y1: Math.round(small.y[1]).toLocaleString() }) : ""}
               </>;
               if (both) return (
                 <Note role="note">

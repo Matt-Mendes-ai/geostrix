@@ -26,16 +26,22 @@ export function assayChanges(before, after) {
   const by = (rows) => { const m = new Map(); for (const r of rows || []) { if (!r) continue; const k = `${holeIvKey(r)}|${r.source || ""}`; if (!m.has(k)) m.set(k, []); m.get(k).push(r); } return m; };
   const id = (r) => String(r.sample_id ?? "").trim();
   const old = by(before);
-  let updated = 0, valuesChanged = 0; const holes = new Set();
+  let updated = 0, valuesChanged = 0, rowsChanged = 0; const holes = new Set();
   for (const [k, rows] of by(after)) for (const r of rows) {
     const olds = old.get(k);
     const o = olds && (olds.includes(r) ? r : olds.find((x) => id(x) === id(r)) || (olds.length === 1 && rows.length === 1 ? olds[0] : null));
     if (!o || o === r) continue;
-    updated++;
+    updated++; const was = valuesChanged;
     for (const k of Object.keys(o.values || {})) {
       const a = o.values[k], b = r.values?.[k];
       if (b === undefined || !(Object.is(a, b) || (Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) <= 1e-12 * Math.max(1, Math.abs(a))))) { valuesChanged++; holes.add(r.hole_id); }
     }
+    if (valuesChanged > was) rowsChanged++;
   }
-  return { updated, valuesChanged, holes: [...holes] };
+  return { updated, valuesChanged, rowsChanged, holes: [...holes] };
+}
+// TASKS.csv #6048 — the earlier samples an import replaced: those of the holes taken out for it (dropped: [{ hole_id }]; kept: what was left), and those with another value now
+export function assayImportReplaced(before, kept, after, dropped) {
+  const c = assayChanges(kept, after);
+  return { rows: before.length - kept.length + c.rowsChanged, holes: [...new Set([...dropped.map((h) => h.hole_id), ...c.holes])] };
 }

@@ -28,9 +28,9 @@ test("typed inside the right zone: the same zone first", () => {
 test("the dialog ranks by landing only with collars, and says the distance", () => {
   const m = readFileSync(new URL("../src/components/ProjectCrsModal.jsx", import.meta.url), "utf8");
   assert.match(m, /hasCollars \? crsCandidatesByLanding\(at\.lon, at\.lat, collars\) : crsCandidatesAt\(at\.lon, at\.lat\)/);
-  assert.match(m, /tr\("— your collars land \{km\} km from here", \{ km: c\.km\.toLocaleString\(\) \}\)/);
+  assert.match(m, /tr\("— your points land \{km\} km from here", \{ km: c\.km\.toLocaleString\(\) \}\)/);
   for (const l of ["es", "pt", "fr", "ar"]) {
     const d = JSON.parse(readFileSync(new URL(`../src/locales/${l}.json`, import.meta.url), "utf8"));
-    for (const k of ["— your collars land {km} km from here", "— the collars do not fit this CRS"]) assert.ok(d[k], `${l}: ${k}`);
+    for (const k of ["— your points land {km} km from here", "— the points do not fit this CRS"]) assert.ok(d[k], `${l}: ${k}`);
   }
 });

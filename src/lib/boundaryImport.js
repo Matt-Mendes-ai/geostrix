@@ -13,7 +13,7 @@ const withDatum = (note, ...codes) => { const d = [datumNote(codes[0], codes[1])
 import { t as tr } from "./i18n.js"; // TASKS.csv #1974 — the CRS notes in the interface language
 import { readsAsMineGrid, mineToProject, kmFromCollars, partsBox, isMineSource, mineSourceNote } from "./mineGrid.js"; // TASKS.csv #2586; isMineSource, mineSourceNote: #2684
 import { fileToLocal, tieOf } from "./localGridTie.js"; // TASKS.csv #2587
-import { placeIn, unsetProjectCrs } from "./adoptCrs.js"; // TASKS.csv #5417
+import { takeFileCrs } from "./geophysFileCrs.js"; // TASKS.csv #6060
 import { projectTargetEpsg } from "./projectTarget.js"; // TASKS.csv #5417
 
 // parsed: { features: [{ geometry, parts? }], geomType, epsg?, prjWkt? } (parseShapefileZip / a parseGeoPackage layer)
@@ -25,9 +25,12 @@ import { projectTargetEpsg } from "./projectTarget.js"; // TASKS.csv #5417
 // MGA numbers, 6,240 km from the collars, saying 'the project has no coordinate system yet'.
 // source / mineSource (TASKS.csv #2684): a Source CRS chosen in the Boundaries / Claims pane (components/SourceCrsField.jsx) over the file's
 // own: an EPSG code, or "mine" with mineSource = lib/mineGrid.js mineSourceOf(project) ('Local mine grid (no CRS)')
+export const epsgOf = (parsed) => Number(parsed.epsg) || (parsed.prjWkt ? guessEpsgFromPrjWkt(parsed.prjWkt) : null) || null;
+export const statesCrs = (parsed) => !!epsgOf(parsed); // TASKS.csv #6051
+export const partsOf = (features) => (features || []).flatMap((f) => (f.parts?.length ? f.parts : [f.geometry || []]));
 export async function vectorToBoundaryPolylines(parsed, projectEpsg, { mineGrid = null, collars = null, tie = null, source = null, mineSource = null } = {}) {
   const dst = Number(projectEpsg) || null;
-  const src = Number(parsed.epsg) || (parsed.prjWkt ? guessEpsgFromPrjWkt(parsed.prjWkt) : null) || null;
+  const src = epsgOf(parsed);
   const box = () => partsBox((parsed.features || []).flatMap((f) => (f.parts?.length ? f.parts : [f.geometry])));
   const { T, note, mineGridUsed } = await boundaryCrsTransform({ src, prjWkt: parsed.prjWkt, dst, box, mineGrid, collars, tie, source, mineSource });
   const closed = parsed.geomType === "polygon";
@@ -118,19 +121,24 @@ export function claimsFromVector(result, baseName, max = 300) {
 // TASKS.csv #1466 — isAreaBoundary (a boundary that can stand for an area): in areaBoundary.js since TASKS.csv #3159, re-exported here.
 export { isAreaBoundary } from "./areaBoundary.js";
 
+// TASKS.csv #6050 — what became of coordinates whose CRS is known in a project that has none (#2287): through its grid's tie, or kept as they are
+export function tiedNote(src, tie) { const note = tr("brought into the local grid through its tie to EPSG:{tie} (from EPSG:{src})", { tie, src }); return note; }
+export function keptNote(src) { const note = tr("the project has no coordinate system yet: its EPSG:{src} coordinates were kept as they are, check where it lies", { src }); return note; }
+
 // TASKS.csv #4160 — the CRS a KML / GPX / GeoJSON boundary is brought into: the project's, or for a project whose CRS was never chosen the one the
 // file gives it (lib/adoptCrs.js unsetProjectCrs), set as the project's; null keeps the numbers (#2287; a tied grid goes through its tie).
 // TASKS.csv #5417 (Codex review 2, A2-011) — src: the code the file states (a GeoJSON's 'crs' member; null when it states none and is not in
 // degrees). It was always read as degrees, so a file in UTM left the project with no CRS. batch: one import's files share it, so the second file
 // meets the CRS the first one gave the project (`project` is the one the import started with).
-export async function boundaryTarget({ project, batch = {}, src = 4326, points = [], fileName = null, setEpsg }) {
+// data: () => the store, gone: the pick's startBatch() (#6060, a .shp or a GeoPackage — asked first when the project's data would lie far from the file); batch.took, then: the CRS given, for the message. undefined: another project is shown
+export async function boundaryTarget({ project, batch = {}, src = 4326, points = [], fileName = null, setEpsg, data = null, gone = null }) {
   if (tieOf(project)) return null;
   let t = batch.epsg || projectTargetEpsg(project);
   if (!src) return t;
   await getProj4Def(src); // a registry code loads on demand (#834)
   if (!t && project?.crsSet === false && !project?.localGrid) {
-    t = unsetProjectCrs(src, placeIn(src, points), fileName);
-    if (t) { setEpsg(t); batch.epsg = t; }
+    t = await takeFileCrs({ project, src, points, fileName, data, batch, gone });
+    if (t) { setEpsg(t); batch.epsg = t; if (data) batch.took = t; }
   }
   if (t) await getProj4Def(Number(t));
   return t;
@@ -152,13 +160,13 @@ export async function boundaryCrsTransform({ src = null, prjWkt = null, dst = nu
     const ok = src === Number(tie.epsg) || !!pointTransform(src, Number(tie.epsg));
     if (ok) {
       T = (x, y) => { const r = fileToLocal(tie, x, y, src); return r ? [r.x, r.y] : [x, y]; };
-      note = tr("brought into the local grid through its tie to EPSG:{tie} (from EPSG:{src})", { tie: tie.epsg, src });
+      note = tiedNote(src, tie.epsg);
     } else note = tr("its CRS (EPSG:{src}) cannot be brought through the local grid's tie to EPSG:{tie}: the coordinates were kept as they are, check where it lies", { src, tie: tie.epsg });
   } else if (src && dst && src !== dst) {
     await Promise.all([getProj4Def(src), getProj4Def(dst)]); // registry codes load on demand (#834)
     T = pointTransform(src, dst);
     note = T ? withDatum(tr("its {src} was reprojected to the project's {dst}", { src: crsLabel(src), dst: crsLabel(dst) }), src, dst) : tr("its CRS (EPSG:{src}) could not be converted: the coordinates were taken as EPSG:{dst}, check where it lies", { src, dst });
-  } else if (src && !dst) note = tr("the project has no coordinate system yet: its EPSG:{src} coordinates were kept as they are, check where it lies", { src }); // #2287
+  } else if (src && !dst) note = keptNote(src);
   else if (src) note = tr("in {crs}, the project's coordinate system", { crs: crsLabel(src) }); // already the project CRS: said too (#2467)
   else if (!dst) note = tr("neither the file nor the project states a coordinate system: the coordinates were kept as they are, check where it lies"); // #2287
   else {
