@@ -204,6 +204,7 @@ export function provenanceLines(name, provenance, extra = {}) {
     out.push(bar(pc(q.samplePoints, (n) => `Sample points: ${n}`), pc(q.cellsEstimated, (n) => `cells estimated: ${n}${q.singleHoleCells ? ` (${q.singleHoleCells} informed by a single hole)` : ""}`)));
     if (q.anisotropy) out.push(anisotropyLine(q.anisotropy)); // #674
     if (q.searchEllipsoidM) out.push(`Search ellipsoid semi-axes along the trend: ${q.searchEllipsoidM.join(" x ")} m (the block model's ellipsoid for the same radius)`);
+    if (q.searchAlong) out.push(alongLine(q.searchAlong), "Thin lodes come out too thick along a surface: not for tonnes"); // #5990
     if (q.searchPlanes?.some(Boolean)) out.push(`Search planes, one per drilled area: ${fieldText(q.searchPlanes)}`); // #5448 — these three were in the shell's record and not in its file
     if (q.reachLimit?.fromCompositesAtCutoffM > 0) out.push(`Kept within ${q.reachLimit.fromCompositesAtCutoffM} m of the composites at the cut-off (${q.reachLimit.holeSpacingM > 0 ? `hole spacing ${q.reachLimit.holeSpacingM} m${q.reachLimit.towardsM != null ? `, over half the search radius: shortened evenly towards ${q.reachLimit.towardsM} m at the whole of it` : ""}` : `no hole spacing inside the search; usual run at the cut-off ${q.reachLimit.runAtCutoffM} m, the runs' mean weighted by length`}), in ${q.reachLimit.holeSpacingM > 0 ? `the ${q.reachLimit.areas} drilled area(s) with no search plane` : `${q.reachLimit.areas} drilled area(s)`}`); // #5852
     if (q.bodiesRemoved?.bodies) out.push(`Bodies removed for holding no composite at the cut-off: ${q.bodiesRemoved.bodies} (${q.bodiesRemoved.volumeM3} m3)`); // #5852
@@ -214,7 +215,7 @@ export function provenanceLines(name, provenance, extra = {}) {
     for (let i = out.length - 1; i >= 0; i--) if (!out[i]) out.splice(i, 1); // a line with no piece left
   }
   // #674 — "No anisotropy" only when there was none (it followed the trend line above whenever a trend was used)
-  const anis = provenance?.anisotropy || (own && (provenance.searchPlanes?.some(Boolean) || provenance.envelope?.areas?.some?.(Boolean) /* #5451 */));
+  const anis = provenance?.anisotropy || (own && (provenance.searchAlong /* #5990 */ || provenance.searchPlanes?.some(Boolean) || provenance.envelope?.areas?.some?.(Boolean) /* #5451 */));
   const modelled = /^geoML\b/.test(provenance?.tool || "") || !!provenance?.indicatorSearch; // #5448 — fitted by a covariance or searched along a plane: neither "no anisotropy" nor "no variogram" holds
   // #862 — a hand-built construction is not an interpolation: the grade-shell closing line ("No anisotropy, no
   // variogram...") read as if one had been run
@@ -245,6 +246,8 @@ function envelopeLines(q, env, tightToo) {
     bar(pc(c.partsDropped, (n) => `Small parts dropped: ${n}`), pc(c.voidsFilled, (n) => `voids filled: ${n}`), pc(g.n, (n) => `composites inside: ${n}${pc(g.medianGrade, (v) => `, median ${+v.toPrecision(3)}${has(q.unit) ? ` ${q.unit}` : ""}`) || ""}${pc(g.shareAtCutoff, (v) => `, ${Math.round(100 * v)} % at or above the cutoff`) || ""}`)),
   ].filter(Boolean);
 }
+// #5990 — the surface a search followed, as a file states it; the block model's file says it too
+export const alongLine = (r) => `Search along the surface "${r.name}" (${r.points} points, as it was then): ${r.alongM} m along it, ${r.acrossM} m across`;
 const bar2 = (...pieces) => pieces.filter(Boolean).join(", ");
 // #5448 — a stored value without what it does not hold: a null or NaN inside an object goes, in a list (where its place counts) it reads n/a
 function stated(v) {

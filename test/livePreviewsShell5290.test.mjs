@@ -51,7 +51,7 @@ test("wiring (C): the ghost only while the Cut-off step is open, never a surface
   const cut = pane.slice(pane.indexOf('{ key: "element"'), pane.indexOf('{ key: "shape"'));
   assert.match(cut, /<div \{\.\.\.inUse\} role="group" aria-label=\{tr\("Cut-off"\)\} onInput=\{\(e\) => \{ const r = parseDecimal\(e\.target\.value\); draft\.current\.set\(r\.ok && !r\.empty \? r\.value : null\); \}/);
   assert.match(cut, /onBlur=\{\(e\) => \{ draft\.current\.set\(null\); inUse\.onBlur\(e\); \}\}/);
-  assert.match(cut, /<ShellCutPreview \{\.\.\.shellPreview\} \/>/);
+  assert.match(cut, /<ShellCutPreview \{\.\.\.shellPreview\} along=\{follow \? along\.run\(\) : null\} \/>/ /* #5990 */);
   assert.doesNotMatch(pane, /useState\([^)]*\)[^\n]*draft/i); // the draft is not pane state
   assert.match(sh, /const typed = useSyncExternalStore\(draft\.subscribe, draft\.get\);/);
   assert.match(sh, /createElement\(StepPreview, \{ preview/); // the one Preview slot: tagged Approximate, Cancel while a stale one runs

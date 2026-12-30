@@ -2,7 +2,7 @@
 // and in Grade-tonnage. The error is marked as in the window when it is not under the plain average. Nothing when no check was run.
 import React from "react";
 import { t as tr } from "../lib/i18n.js";
-import { FIT_ALL, FIT_EACH, noBetter, sigText } from "../lib/crossValRows.js";
+import { FIT_ALL, FIT_EACH, noBetter, sigText, SURFACE_ALL } from "../lib/crossValRows.js";
 import { gradeUnitLabel } from "../lib/geochemColumns.js";
 
 export default function CheckRecord({ params }) {
@@ -17,6 +17,7 @@ export default function CheckRecord({ params }) {
       {" · "}<bdi dir="ltr">r {sigText(k.correlation)}</bdi>
       {(k.variogram === FIT_ALL || k.variogram === FIT_EACH) && <>{" · "}{tr("Per-hole refit")}: {k.variogram === FIT_EACH ? tr("yes") : tr("no")}</>}
       {k.holesKeptFullFit > 0 && <>{" · "}{tr("Full fit kept")}: {tr(k.holesKeptFullFit === 1 ? "{n} hole" : "{n} holes", { n: k.holesKeptFullFit })}</>}
+      {k.surface === SURFACE_ALL && <>{" · "}{tr("The surface used every hole: the error reads low.")}</>}{/* #5990 */}
     </div>
   );
 }

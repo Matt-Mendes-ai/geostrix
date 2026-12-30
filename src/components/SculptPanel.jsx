@@ -42,7 +42,7 @@ function Edited({ surface, noVolume }) {
 
 function Brush({ surface, sculpt, noVolume }) {
   const info = sculpt.anchorInfo, move = tr(". Click elsewhere on the surface to move it.").replace(/^[.\s]+/, "");
-  const under = info && `${tr("{vertices} of {totalVertices} vertices under the brush ({triangles} triangles). Falloff is smooth to zero at the rim, so the patch bends rather than spiking. Brush built in {buildMs} ms.", { vertices: info.vertices.toLocaleString(), totalVertices: info.totalVertices.toLocaleString(), triangles: info.triangles.toLocaleString(), buildMs: info.buildMs })}${noVolume ? "" : ` ${tr("(exact, not an estimate — computed over the affected triangles only)")}`}`;
+  const under = info && `${tr("{vertices} of {totalVertices} vertices under the brush ({triangles} triangles). Falloff is smooth to zero at the rim.", { vertices: info.vertices.toLocaleString(), totalVertices: info.totalVertices.toLocaleString(), triangles: info.triangles.toLocaleString(), buildMs: info.buildMs })}${noVolume ? "" : ` ${tr("(exact, not an estimate — computed over the affected triangles only)")}`}`;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 9 }}>
       {info ? <div style={{ ...small, display: "flex", alignItems: "center", gap: 6, color: "var(--color-text-secondary)" }} title={noVolume ? `${move} ${under}` : move}><Crosshair size={13} style={{ flexShrink: 0 }} />{ltr(`${num(info.world.x, 1)} E / ${num(info.world.y, 1)} N / ${num(info.world.z, 1)} m`)}</div>
@@ -56,7 +56,7 @@ function Brush({ surface, sculpt, noVolume }) {
       {info && !noVolume && <div style={{ fontSize: "var(--font-size-base)" }}><Line name={tr("Volume change")} title={under}>{signed(info.dV)}</Line></div>}
       {info && info.flipped > 0 && (
         <div style={{ ...small, color: "var(--color-danger-fg)", background: "color-mix(in srgb, var(--color-danger-fg) 8%, var(--color-bg))", border: "1px solid color-mix(in srgb, var(--color-danger-fg) 30%, var(--color-bg))", borderRadius: 6, padding: "5px 7px" }}>
-          <strong>{tr(info.flipped === 1 ? "{flipped} triangle is now inside out." : "{flipped} triangles are now inside out.", { flipped: info.flipped })}</strong>{" "}{tr("Reduce the offset or widen the radius: the patch went through the surface, so the volume and any tonnage are meaningless, though the mesh still reports watertight.")}</div>
+          <strong>{tr(info.flipped === 1 ? "{flipped} triangle is now inside out." : "{flipped} triangles are now inside out.", { flipped: info.flipped })}</strong>{" "}{tr("Reduce the offset or widen the radius: the patch went through the surface, so the volume and any tonnage are meaningless.")}</div>
       )}
       <button type="button" className="gs-btn gs-btn--primary gs-btn--block" style={{ justifyContent: "center", marginBottom: 0 }} onClick={sculpt.apply} disabled={!info || !sculpt.offset} title={tr("Commit this edit to the surface")}><Check size={14} />{tr("Apply")}</button>
       <Squares items={[

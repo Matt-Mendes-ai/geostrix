@@ -46,7 +46,7 @@ export default function AlterationPane({ panel, altCustomLayers, altPointLayers 
     ...altCustomLayers.map((c) => [`custom:${c.id}`, tr("{name} (custom layer)", { name: c.name })]), ...altPointLayers.map((c) => [`points:${c.id}`, tr("{name} (points)", { name: c.name })]) /* #4210 */].filter(Boolean);
   const levels = altVocab && [...new Map(altVocab.levels.map((l) => [l.rank, l])).values()].map((l) => [String(l.rank), altVocab.levels.filter((x) => x.rank === l.rank).map((x) => x.label).join(" / ")]);
   const pickField = (f) => { const v = altVocabFields.find((x) => x.field === f), at = v && v.levels[Math.min(1, v.levels.length - 1)]; setAltSource((s) => ({ ...s, field: f, vocab: !!v, min: v ? String(at.rank) : s.min, minLabel: v ? at.label : null })); };
-  const onlyTip = tr("Only the intervals whose field is at or above this value become altered samples; the rest count as unaltered, which is what closes the halo.");
+  const onlyTip = tr("Only the intervals whose field is at or above this value become altered samples.");
   // "Code", not "Assemblage": #1574 — a project's Alteration log holds oxidation forms. "mcode:<group>" (#3876): a group from Lithology is one unit, its rows by their effective code
   const codeName = alterationTarget ? alterationTarget.replace(/^mcode:/, "") : tr("Choose a code…");
   const code = (

@@ -22,7 +22,7 @@ test("every setting of the four steps is in the window, where it belongs", () =>
   const WHERE = {
     Samples: ["setCompositeLength(", "setUseComposites(", "setMinCoverage(", "<UnsampledColumn", "setFloorModes(", "setSamplesFrom(", "setLogValues", "setIncludeQAQC", "<GeochemCompositingNote"],
     Domain: ["setDomainKey(", "setRestrictToDomain", "setNoCodeAsDomain", "<DomainCaps", "setShellId(", "setBelowGround"],
-    Search: ["setMinSamples(", "setMaxSamples(", "setMinHoles(", "setMaxPerHole(", "setFlatReach(", "chooseHeights(", "setHgMin(", "setHgFactor(", "setMaterialHoles", "setPlanePref"],
+    Search: ["setMinSamples(", "setMaxSamples(", "setMinHoles(", "setMaxPerHole(", "setFlatReach(", "chooseHeights(", "setHgMin(", "setHgFactor(", "setMaterialHoles", "<AlongField" /* #5990: in place of the plane's tick */],
     Blocks: ["setCellHeight(", "setPadding(", "setGridMode(", 'tr("Origin {axis}"', "setBlockBudget(", "setClassifySupport"],
     Variogram: ["setVgModel(", "setDrift(", "setVgNugget", "setVgSill", "setVgRange"],
   };
@@ -34,7 +34,7 @@ test("on the shared shell: one step, Run then Add as the one primary; a stale re
   assert.equal(between("const steps = [{", "}];").split("key: ").length - 1, 1, "one step");
   assert.match(m, /const canAdd = fresh && result\.blocksEstimated > 0;/); assert.match(m, /fresh = !!result && !stale && !running/);
   assert.match(m, /primary: canAdd \? \{ label: added \? tr\("Added ✓"\) : addLabel, onClick: askName, disabled: added \} : \{ label: runLabel, onClick: run, disabled: !canRun \|\| !!weakFitAsk/);
-  assert.ok(m.includes("!bounds || overLimit || reachPending || running || !symbol || !uns.ready /* #2417 */"), "Run is held back as before");
+  assert.ok(m.includes("!bounds || overLimit || reachPending || running || alongPending || (mayFollow && along.gone) /* #5990 */ || !symbol || !uns.ready /* #2417 */"), "Run is held back as before");
   assert.match(m, /\{canAdd && \(result\.supportCounts \|\| result\.variogram\) && <MoreMenu/, "the other models: only of the result shown");
   const panel = between("const resultPanel = result && (", "const menu = ");
   assert.match(panel, /opacity: stale \? 0\.45 : 1/); assert.equal((panel.match(/disabled=\{stale\}/g) || []).length, 4, "the check, the hole-out check, its button and Grade-tonnage");

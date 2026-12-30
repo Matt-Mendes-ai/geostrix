@@ -21,14 +21,17 @@ export function holeOutRecord(run, r, { element = null, unit = null } = {}) {
   if (!(r?.n > 0)) return null;
   const o = run?.opts || {}, v = o.method === "ok" ? o.variogram : null, each = !!(v?.fitted && o.refitVariogram);
   return { element, unit, method: o.method, holesScored: r.holesScored, holes: r.totalHoles, compositesScored: r.n, composites: r.totalPoints, rmse: r.rmse, averageRmse: r.averageRmse, correlation: r.correlation,
-    ...(v ? { variogram: each ? FIT_EACH : v.fitted ? FIT_ALL : FIT_TYPED } : {}), ...(each ? { holesKeptFullFit: r.keptFit || 0 } : {}) };
+    ...(v ? { variogram: each ? FIT_EACH : v.fitted ? FIT_ALL : FIT_TYPED } : {}), ...(each ? { holesKeptFullFit: r.keptFit || 0 } : {}), ...(r.surfaceMade ? { surface: sawAll(r) ? SURFACE_ALL : SURFACE_EACH } : {}) /* #5990 */ };
 }
+// TASKS.csv #5990 — a surface GeoStrix drew through the ore: made again without each left-out hole, or not (then the error reads low). sawAll: also when some holes kept the full one
+export const SURFACE_ALL = "drawn through every hole's ore, the left-out one's too: the error reads low", SURFACE_EACH = "drawn again without each left-out hole";
+export const sawAll = (r) => r.surfaceMade === "all" || r.keptSurface > 0;
 // the window's mark: the estimate does no better than the plain average of the other holes
 export const noBetter = (r) => r.rmse >= r.averageRmse;
 export function holeOutLine(k) { // the exports' line, to four figures (the screen's 0.0004 is a 0)
   const f = (v) => (Number.isFinite(v) ? String(Number(v.toPrecision(4))) : "not known");
   return `Hole-out check (${[k.element, k.method].filter(Boolean).join(", ")}): ${k.holesScored} of ${k.holes} holes and ${k.compositesScored} of ${k.composites} composites scored, each hole from the others | RMSE ${f(k.rmse)}${k.unit ? ` ${k.unit}` : ""} (the plain average of the other holes: ${f(k.averageRmse)}${noBetter(k) ? "; the estimate is no better than it" : ""}) | correlation ${f(k.correlation)}`
-    + (k.variogram ? ` | variogram ${k.variogram}${k.holesKeptFullFit > 0 ? `; ${k.holesKeptFullFit} hole(s) kept the full fit` : ""}` : "");
+    + (k.variogram ? ` | variogram ${k.variogram}${k.holesKeptFullFit > 0 ? `; ${k.holesKeptFullFit} hole(s) kept the full fit` : ""}` : "") + (k.surface ? ` | surface ${k.surface}` : "");
 }
 
 // TASKS.csv #5988 — the errors by hole, worst first by share: the hole's part (0-1) of the total squared error of the composites scored. -> [{ hole, n, rmse,
@@ -61,13 +64,14 @@ export function crossValRows(r, { symbol = "value" } = {}) {
 // TASKS.csv #5481 — the run's settings as the CSV's header lines, so a check can be told from another and done again. run: { opts } as the check took them;
 // params: the estimate's record (composites, cap, unit, search ellipsoid).
 const WEIGHTING = { nn: "nearest composite", idw1: "inverse distance", idw2: "inverse distance squared", idw3: "inverse distance cubed", mls1: "moving least squares", ok: "ordinary kriging" };
-export function crossValSettings(run, params = {}, keptFit = 0) {
+export function crossValSettings(run, params = {}, keptFit = 0, result = null) {
   const o = run?.opts || {}, p = params || {}, t = p.searchTrend, hg = o.highGrade, v = o.method === "ok" ? o.variogram : null;
   const per = [o.minHoles > 1 ? Math.max(1, Math.ceil(o.maxSamples / o.minHoles)) : null, o.maxPerHole > 0 ? Math.floor(o.maxPerHole) : null].filter((x) => x != null); // perHoleCap's rule (estimation.js imports this file)
   return [
     `Search: radius ${p.searchRadiusWasUnlimited ? "not limited" : `${o.searchRadius} m`}, ${o.minSamples} to ${o.maxSamples} composites, at least ${o.minHoles || 1} hole(s)${per.length ? `, at most ${per.reduce((a, b) => Math.min(a, b))} per hole` : ""}`
       + (t ? `; ellipsoid ${t.ellipsoidM.join(" x ")} m, dip ${t.dip} towards ${t.dipAzimuth}, pitch ${t.pitch}` : "") + (hg ? `; composites at or above ${hg.min}${p.unit ? ` ${p.unit}` : ""} within ${Math.round(hg.radiusM)} m` : "")
       + (o.restrictToDomain ? `; only composites of the nearest composite's domain${o.noCodeAsDomain ? " (no code: a domain of its own)" : ""}` : "")
+      + (p.searchAlong ? `; along the surface "${p.searchAlong.name}", ${p.searchAlong.alongM} m along it and ${p.searchAlong.acrossM} m across${result?.surfaceMade ? ` (${sawAll(result) ? SURFACE_ALL : SURFACE_EACH}${result.surfaceMade === "each" && result.keptSurface ? `; ${result.keptSurface} hole(s) kept the full surface` : ""})` : ""}` : "") /* #5990 */
       + (p.heightsFrom ? `; heights from "${p.heightsFrom.name}" (built from every hole, the left-out one too, so the error can read low)` : "") /* #5543 */,
     `Composites: ${p.compositeLengthM ? `${p.compositeLengthM} m` : "the samples as they are"}${p.capValue != null ? `, capped at ${p.capValue}${p.unit ? ` ${p.unit}` : ""}` : ", not capped"}`,
     `Weighting: ${WEIGHTING[o.method] || o.method}${/^idw/.test(o.method) && o.lengthWeight !== false ? ", each composite by its length and coverage" : ""} | Transform: ${o.log10 ? "log10, back in data units" : "none"}`,

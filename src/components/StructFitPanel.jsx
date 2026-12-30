@@ -198,7 +198,7 @@ export default function StructFitPanel({ method, of: runOf = "", unit, keptScope
           <div className="tl-card">
             {fit ? (<>
               <div style={{ color: "var(--color-text)" }}>{tr(FIT_STOPPED[fit.result.stopped] || fit.result.stopped)} {tr("Misfit in uncertainties: {a} at the start, {b} after ({r} round(s)).", { a: figure(fit.result.rmsStart), b: figure(fit.result.rmsEnd), r: fit.result.history.length - 1 })}</div>
-              {fit.rows.some((r) => r.atLimit) && <div>{tr("A point at the limit of its distance: the survey would move it further. Check the unit values and the uncertainty before allowing more.")}</div>}
+              {fit.rows.some((r) => r.atLimit) && <div>{tr("A point at the limit of its distance: the survey would move it further.")}</div>}
               {fit.result.history.some((h) => h.reasons?.length) && <div>{tr("Steps refused: {list}", { list: [...new Set(fit.result.history.flatMap((h) => h.reasons || []))].slice(0, 3).join("; ") })}</div>}
             </>) : out ? <div>{tr("Seen: the survey would notice a move within your distance. Not constrained: it would not, so a fit could move that contact freely.")}</div>
               : surf?.fromHoles > 0 && <div>{tr("{n} of the {surface} points come from drillhole contacts and cannot move.", { n: surf.fromHoles, surface: surf.name })}</div>}

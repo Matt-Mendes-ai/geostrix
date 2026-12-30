@@ -46,6 +46,7 @@ export function useCapAudit({ assays, symbol, unit, elementUnits, capValue, onSe
   );
   const warn = audit ? capWarningText(audit.pctMetalRemoved, zone) : "";
   return {
+    oreFrom: minPcts?.cut ?? null, // #5990 — where the mineralized samples start
     pcts, minPcts, over, choose, r975, r99, audit, auditText, risk, warn, capButton, arr, overlaps, // arr, overlaps: Estimation draws its own table (#5779)
     buttons: <>{capButton("P97.5", pcts.p975, r975)}{capButton("P99", pcts.p99, r99)}</>,
     line: audit ? <div role="status" title={auditText} style={{ color: warn ? "var(--color-warn-text)" : "var(--color-text-secondary)" }}>{tr("Cap {v} {unit}: {k} of {n} samples capped, {pct} % of the metal removed.", { v: +toShown(audit.capValue).toPrecision(6), unit: unitLabel || unit, k: fmtNum(audit.nCapped), n: fmtNum(audit.nSamples), pct: audit.pctMetalRemoved.toFixed(1) })}{warn ? " " + capWarningText(audit.pctMetalRemoved, zone, { short: true }) : ""}</div> : null,

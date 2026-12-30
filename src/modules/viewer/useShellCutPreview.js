@@ -42,7 +42,7 @@ function makeShellCutClient() {
   };
 }
 
-export function useShellCutPreview({ enabled, symbol, unit, elementUnits, assays, includeQAQC = false, collars, survey, desurveyMethod, useComposites, compositeLength, minCoverage, capValue, searchRadius, cellSize, padding, method, minHoles, closeShell, planeSearch, shellMode = "tight", cutoff, groupRef, originRef }) {
+export function useShellCutPreview({ enabled, symbol, unit, elementUnits, assays, includeQAQC = false, collars, survey, desurveyMethod, useComposites, compositeLength, minCoverage, capValue, searchRadius, cellSize, padding, method, minHoles, closeShell, planeSearch, shellMode = "tight", along = null /* #5990: { surface, record } */, cutoff, groupRef, originRef }) {
   const client = useRef(null);
   if (!client.current) client.current = makeShellCutClient();
   useEffect(() => () => client.current.stop(), []);
@@ -51,7 +51,7 @@ export function useShellCutPreview({ enabled, symbol, unit, elementUnits, assays
   if (data.current.of?.[0] !== assays || data.current.of?.[1] !== collars || data.current.of?.[2] !== survey) data.current = { of: [assays, collars, survey], seq: data.current.seq + 1 };
   const cap = Number.isFinite(capValue) && capValue > 0 ? capValue : null;
   const pointsKey = JSON.stringify([symbol, unit, !!includeQAQC, useComposites, compositeLength, minCoverage, cap, data.current.seq, desurveyMethod]);
-  const fieldKey = JSON.stringify([pointsKey, searchRadius, cellSize, padding, method, minHoles]);
+  const fieldKey = JSON.stringify([pointsKey, searchRadius, cellSize, padding, method, minHoles, along && [along.record.id, along.record.print, along.record.acrossM]]);
   const wanted = useRef(null);
   wanted.current = enabled ? fieldKey : null;
   const key = enabled && symbol && Number.isFinite(cutoff) ? JSON.stringify([fieldKey, cutoff, !!planeSearch, shellMode, !!closeShell]) : null;
@@ -66,10 +66,10 @@ export function useShellCutPreview({ enabled, symbol, unit, elementUnits, assays
       placed.current = { key: a.pointsKey, points: pts };
     }
     if (!pts.length) return null;
-    await client.current.field(a.fieldKey, await packPointsSliced(pts, { signal }), { cellSize, searchRadius, padding, method, minHoles });
+    await client.current.field(a.fieldKey, await packPointsSliced(pts, { signal }), { cellSize, searchRadius, padding, method, minHoles, surface: along?.surface || null });
     if (signal.aborted) throw cancelled();
     const o = originRef?.current || { x: 0, y: 0, z: 0 };
-    return client.current.cut(a.fieldKey, a.cutoff, { x: o.x, y: o.y, z: o.z }, { searchM: searchRadius, padM: padding, plane: !!planeSearch, mode: shellMode }, !!closeShell); // #5852 — the run's own limits
+    return client.current.cut(a.fieldKey, a.cutoff, { x: o.x, y: o.y, z: o.z }, { searchM: searchRadius, padM: padding, plane: !!planeSearch, mode: shellMode, surface: along?.surface || null }, !!closeShell); // #5852 — the run's own limits
   }, { enabled });
   // the ghost: the newest cut, while the step is open
   useEffect(() => {

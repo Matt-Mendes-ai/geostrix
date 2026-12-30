@@ -6116,6 +6116,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
           checkedHoleIds={checkedHoleIds} modelArea={modelArea} // TASKS.csv #1570; #2544
           areaStrings={designStrings.filter((s) => s.closed && s.vertices.length > 2)}
           onAddModel={(model) => { const id = addVoxelModel(model); setNotices((p) => [...p, { ...notice("Added block model \"{name}\" ({cells} cells).", { name: model.name, cells: model.cells.length.toLocaleString() }), level: "info" /* #1418 */ }]); return id; }}
+          onAddSurface={addWorldMeshSurface} // #5990
           onClose={() => setGradeEstOpen(false)}
         />
       )}

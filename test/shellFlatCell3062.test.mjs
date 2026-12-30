@@ -29,7 +29,7 @@ test("a flat search's warp: the search reaches R across and the reach up and dow
 
 test("wiring: the run's flat search, per-axis cell and budget; the pane's fields; ViewerModule's state", () => {
   const r = fs.readFileSync(new URL("../src/modules/viewer/modellingRuns.js", import.meta.url), "utf8");
-  assert.match(r, /const flatT = !shellTrend\.enabled \? flatSearchTrend\(numericSearchRadius, numericFlatReach, tr\("flat search"\)\) : null;/);
+  assert.match(r, /const flatT = along \? null : !shellTrend\.enabled \? flatSearchTrend\(numericSearchRadius, numericFlatReach, tr\("flat search"\)\) : null;/);
   const c = fs.readFileSync(new URL("../src/lib/viewer/shellCell.js", import.meta.url), "utf8"); // #5932: the run's choice of cell, moved there
   assert.match(c, /const cellOf = \(c\) => \(anisotropy\.flat \? \{ dx: c \* scl\.major, dy: c \* scl\.major, dz: \(cz \?\? c\) \* scl\.minor \} : \{ dx: c, dy: c, dz: anisotropy\.enabled \? c : cz \?\? c \}\);/);
   assert.match(r, /bounds, cellSize: cellOf\(cs\), method: numericMethod,/);

@@ -12,7 +12,8 @@ export function shellComparison(model, solids) {
   // TASKS.csv #3790 (Scottie Gold) — the NEWEST shell of the element was 'the' shell: after a forced Envelope of 1,059 m³ the table said 'the grade shell ... encloses 0.00 Mm³' beside a 0.67 Mm³ shell
   // at the same cut-off. The element's LARGEST shell is the comparison (a slim envelope is rarely what a report is read against); ties go to the newest
   // TASKS.csv #5614 — the rule of the estimate (gradeShellOf): a sound shell first, and why the shell is no default (notByDefault: "wall" with wallShare, or "misses")
-  const sh = gradeShellOf((solids || []).map((q) => ({ ...q, positions: q.vertices })), el);
+  const along = (p) => p?.searchAlong?.id ?? null; // #5990: a shell along a surface and a model along none (or another) are not the same body
+  const sh = gradeShellOf((solids || []).filter((q) => along(q.params) === along(model.params)).map((q) => ({ ...q, positions: q.vertices })), el);
   if (!sh) return null;
   let modelM3 = 0;
   for (const c of model.cells || []) if (c.value >= sh.cutoff) modelM3 += blockVolume(c) || 0; // #5767: a partial block by its filled share, as the table's

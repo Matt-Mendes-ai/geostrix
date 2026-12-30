@@ -48,6 +48,7 @@ const SURFACE_TYPES = [
   { key: "clipped_solid", label: "Clipped solid (one side of a surface)" }, // TASKS.csv #1950
   { key: "boolean_solid", label: "Combined solid (intersection, union or difference)" }, // TASKS.csv #1951
   { key: "trimmed_surface", label: "Trimmed" }, // TASKS.csv #5359
+  { key: "ore_surface", label: "Through the ore" }, // TASKS.csv #5990
   { key: "merged_ground", label: "Merged ground" }, // TASKS.csv #5358
   // TASKS.csv #144 — a vein/dyke is modelled as a PAIR of walls plus (optionally) the solid between
   // them, so the three parts get distinct types: they are not interchangeable, and the checker (#90)
@@ -68,6 +69,7 @@ const SURFACE_TYPES = [
   { key: "explicit_surface_kept", label: "Explicit surface — kept version (frozen)" }, // TASKS.csv #878
   { key: "other", label: "Other" },
 ];
+const AlongRecord = lazyPart(() => import("../../components/AlongRecord.jsx")); // TASKS.csv #5990
 const NarrowRangeNote = lazyPart(() => import("../../components/NarrowRangeNote.jsx")); // TASKS.csv #5344
 const VeinParts = lazyPart(() => import("./panes/VeinParts.jsx")); // TASKS.csv #5585
 const ClosureNote = lazyPart(() => import("./ClosureNote.jsx")); // TASKS.csv #1689; #3961: lazy (an artificially closed surface's card)
@@ -241,6 +243,7 @@ export function SurfaceVolume({ s, p, bare = false }) {
           presenting it with false confidence. */}
         {!bare && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)", marginTop: 10, marginBottom: 4, borderTop: "1px solid var(--color-divider)", paddingTop: 8 }}>{said().volume}</div>}
         {s.params?.shellOf && <NarrowRangeNote of={s} />}
+        {s.params?.searchAlong && <AlongRecord params={s.params} line />}{/* #5990 */}
         {implicitMeshesRef.current[s.id]?.userData?.lod && lodSeq >= 0 && ( /* TASKS.csv #795 */
           <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 4 }}>{tr("Drawn with {n} of {m} triangles to keep the view smooth; volumes, sections and exports use the full mesh.", { n: Math.round(implicitMeshesRef.current[s.id].userData.lod.triangles).toLocaleString(), m: Math.round(implicitMeshesRef.current[s.id].userData.lod.full).toLocaleString() })}</div>
         )}
@@ -367,7 +370,7 @@ export const said = () => ({
   version: (s, info) => (s.accepted ? tr("Version {v} of {lineage} — marked as the version you are working from (a record of your choice, not a validation of the run)", { v: info.index + 1, lineage: info.lineage.length }) : tr("Version {v} of {lineage} of this surface", { v: info.index + 1, lineage: info.lineage.length })),
   mesh: (s) => tr("{vertexCount} vertices, {faceCount} faces", { vertexCount: s.vertexCount, faceCount: s.faceCount }), constraints: (d) => tr(d.constraints.length === 1 ? "{constraints} constraint" : "{constraints} constraints", { constraints: d.constraints.length }),
 });
-export const DomainIntro = (rest) => <div {...rest}>{tr("A domain is one or more faults plus a side of each (AND), so it can lie between two faults. Pick fault surfaces below; with none, or a deleted one, it matches everything. Saved with the project.")}</div>;
+export const DomainIntro = (rest) => <div {...rest}>{tr("A domain is one or more faults plus a side of each (AND), so it can lie between two faults. Pick fault surfaces below; with none, or a deleted one, it matches everything.")}</div>;
 export const ImportSolid = ({ as: As = "button", ...rest }) => <As title={tr("Import a solid (pit shell, stope, wireframe): DXF, OBJ, Leapfrog .msh, GOCAD .ts or Surpac .dtm with its .str. Coordinates are used as-is.")} {...rest} />;
 export const LithoStale = () => <span style={{ flexShrink: 0, fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)", border: "1px solid var(--color-border)", borderRadius: 4, padding: "1px 4px" }} title={tr("Built from a lithology log that has changed since (replaced, re-imported or edited). Run it again to model the log as it is now.")}>{tr("source changed")}</span>;
 export const surfaceActs = ({ askPrompt, confirmRemoveSurface, implicitMeshesRef, openRowMenu, removeImplicitSurface, setImplicitSurfaces, setSolidToolsFor, setStyleTarget, toggleImplicitSurface, zoomToImplicitSurface }) => {
@@ -385,7 +388,7 @@ export const canOffset = (s) => s.closure !== "closed" && !["unit_volume", "vein
 export function OffsetCopy({ s, p, bare = false }) {
   const { makeOffsetSurface, offsetIn, setOffsetIn } = p;
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 6, fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)" }} title={tr("A copy of this surface moved along its normal (a true thickness, positive = its upper side) or vertically, e.g. a hangingwall from a footwall plus the vein's width.")}>
+    <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 6, fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)" }} title={tr("A copy of this surface moved along its normal (a true thickness, positive = its upper side) or vertically.")}>
       {!bare && <span style={{ flexShrink: 0 }}>{said().offset}</span>}
       <NumberInput allowEmpty step={1} value={offsetIn[s.id]?.d === "" ? null : offsetIn[s.id]?.d ?? null} placeholder="m" onChange={(v) => setOffsetIn((p) => ({ ...p, [s.id]: { ...p[s.id], d: v == null ? "" : String(v) } }))} style={{ ...smallSel, width: 56 }} aria-label={tr("Offset distance (m)")} />
       <select value={offsetIn[s.id]?.mode || "normal"} onChange={(e) => setOffsetIn((p) => ({ ...p, [s.id]: { ...p[s.id], mode: e.target.value } }))} style={{ ...smallSel, flex: 1, minWidth: 0 }} aria-label={tr("Offset direction")}>

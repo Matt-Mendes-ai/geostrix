@@ -24,6 +24,7 @@ export async function makeVoxelShellWith({ setNotices, addUndrilledSolid }, whol
   const name = `${model.name} ${rangeText}${model.property ? ` ${model.property}` : ""} shell${kept ? " (largest body)" : ""}${countedTag(whole)}`;
   const closure = r.closingVertices > 0 ? "artificial" : "natural";
   const { volumeM3, params } = shellRecord(model, { lo, hi }, r, kept), included = model.cells.filter((c) => c.unmeasured && c.value >= lo && c.value <= hi).length;
+  if (whole.params?.searchAlong) params.searchAlong = whole.params.searchAlong; // TASKS.csv #5990: as thick as the model it is cut from
   if (counts) Object.assign(params, { blocksCounted: counts, ...(whole.seenBody ? { seenBody: whole.seenBody } : {}) /* #5877 */, ...(included ? { extrapolatedCellsInRange: included } : {}) });
   const cells = (kept ? r.keptCells : r.cellsInside).toLocaleString(), vol = fig(Math.round(volumeM3).toLocaleString()); // TASKS.csv #5725 — its blocks' volume
   addUndrilledSolid({ name, positions: r.positions, indices: r.indices, volumeM3, type: "geophysical_shell", closure, color: "#7b3fa0", tag: "voxelshell", params, tip: `${name}\n${cells} cells in the range\n${vol} m³` });
