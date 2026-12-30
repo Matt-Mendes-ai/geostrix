@@ -91,7 +91,7 @@ export const sliceLabelPt = (k) => (9.5 * k * 72) / 96;
 const STEPS = [1, 2, 5, 10, 20, 25, 50, 100];
 // Split it for pages pageW x pageH px at depth scale 1 : denom, from (x, y) on the first page and `top` on the others, leaving
 // `bottom` px under each slice (its page caption). -> { k (page px per picture px), w, pages: [{ parts, h, from, to }] } or { error }
-export function splitStripLog(el, { pageW, pageH, denom, x = 40, y = 40, top = 40, bottom = 64, right = 40 }) {
+export function splitStripLog(el, { pageW, pageH, denom, x = 40, y = 40, top = 40, bottom = 64, right = 40, band = true /* false (#5705): the first page without the heading and keys, which stand in the sheet's box */ }) {
   const g = stripLogGeometry(el);
   if (!g) return { error: "not-svg" };
   const k = el.depthHeightAtCaptureM / (denom * M_PER_PAGE_PX) / g.naturalH;
@@ -99,7 +99,7 @@ export function splitStripLog(el, { pageW, pageH, denom, x = 40, y = 40, top = 4
   if (x + w > pageW - right + 0.5) return { error: "too-wide", w };
   const head = HEAD_PX, foot = g.foot; // head: #3856; foot: #4291
   const room = (from, extra) => Math.floor((pageH - from - bottom) / k - extra); // body px a page can take
-  const firstRoom = room(y, g.bodyTop + foot), nextRoom = room(top, head + foot);
+  const firstRoom = room(y, g.bodyTop + foot - (band ? 0 : g.bandPx)), nextRoom = room(top, head + foot);
   if (!(nextRoom > g.ppm) || !(firstRoom > 0)) return { error: "too-tall-header" };
   // cut at a round depth: a tick's label (drawn from about 6 px above its line to 3 px below) stays whole on the page above
   const cutAfter = (fromPx, roomPx) => {
@@ -117,9 +117,9 @@ export function splitStripLog(el, { pageW, pageH, denom, x = 40, y = 40, top = 4
     const to = cutAfter(at, first ? firstRoom : nextRoom);
     const last = to >= g.bodyPx;
     const body = [g.bodyTop + at, g.bodyTop + to];
-    const parts = first ? [[0, body[1]]] : [[g.bandPx, g.bandPx + head], body];
+    const parts = first ? [[band ? 0 : g.bandPx, body[1]]] : [[g.bandPx, g.bandPx + head], body];
     if (last) parts[parts.length - 1] = [parts[parts.length - 1][0], g.naturalH];
-    else parts.push([g.naturalH - foot, g.naturalH]);
+    else parts.push([g.naturalH - foot + 4, g.naturalH]); // + 4: under the hole's last depth label, whose lower half stood on this page's own (#5705)
     const hPx = parts.reduce((s, [a, b]) => s + (b - a), 0);
     const toD = last ? g.d1 : g.d0 + (to - 4) / g.ppm;
     pages.push({ parts, h: hPx * k, from: fromD, to: toD });

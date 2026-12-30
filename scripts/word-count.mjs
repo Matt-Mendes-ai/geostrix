@@ -26,7 +26,7 @@
 //    the `full` of a caution { short, full } and what a run did (did.push), which windowParts' Cautions keeps behind the short line and behind "N more notes".
 //      suggestions   the guided suggestions' reasons, notes and problems (TASKS.csv #5575): the text key of say(key) and because(field, key)
 //                    as imported from lib/auto/autoCommon.js, which calls tr() itself, so no tr() call is there to see. Their own surface, not in "all".
-// Not counted: strings that are not translated (data, keys, codes), the locale files, Help bodies in other languages (there are none), a project's own text.
+// Not counted: a printed sheet's own words (sheetText(), lib/sheetText.js, TASKS.csv #6046: page text, not the interface), strings that are not translated (data, keys, codes), the locale files, Help bodies in other languages (there are none), a project's own text.
 // Re-run it after any rewording; the "before" report of #3899 is the first run of this file.
 import fs from "node:fs";
 import path from "node:path";

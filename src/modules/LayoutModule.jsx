@@ -22,8 +22,11 @@ import { samplesTableRows, holesWithoutCollars } from "../lib/samplesTable.js"; 
 import { mergeCaseTwins } from "../lib/legendCaseTwins.js"; // TASKS.csv #2609
 import { collarGridName } from "../lib/gridName.js"; // TASKS.csv #2306
 import PatternSwatch from "../components/PatternSwatch.jsx"; // TASKS.csv #1995
+import { FlowKey, SheetTable, sheetLines } from "../components/LayoutSheetParts.jsx"; // TASKS.csv #5705
+import { flowFit } from "../lib/layoutFramedSheets.js";
 import SectionFigure from "../components/SectionFigure.jsx"; // TASKS.csv #5705
-import { sheetDate } from "../lib/sheetFrame.js"; // #5705
+import { fittedPx } from "../lib/sheetFrame.js";
+import { sheetDate, sheetText, sheetTextOf } from "../lib/sheetText.js"; // #6046 // #5705
 import { savePDF, saveFile, exportPDFData, canvasPngBytes, sendSectionResnap, showSection } from "../lib/desktop.js"; // saveFile / exportPDFData: TASKS.csv #909 Export PNG; canvasPngBytes: #1040; sendSectionResnap: #1485
 import { pdfOptions } from "../lib/pageFormats.js"; // TASKS.csv #511
 import { useStore, useSetTaskProgress } from "../lib/store.jsx"; // useSetTaskProgress: #1644
@@ -34,7 +37,7 @@ import { niceScaleNumber } from "../lib/figureScale.js"; // TASKS.csv #311 — s
 import { planKeyItems } from "../lib/planKeyLegend.js"; // TASKS.csv #3419
 import { planSectionSource } from "../lib/planSections.js"; // #5705
 import { planLayerLegend, planWorldRect, visibleMapLayers, visibleBoundaries } from "../lib/planLayers.js"; // TASKS.csv #5247 — the Plan map sheet draws the visible map layers and boundaries
-import { PLAIN_PLAN_KEY, planSheet, sheetSources, sectionSheet, sectionFactsText, redrawnFigure /* #5705 */, logSheet, interceptsSheet, fillFrame, northInBand, refitSheet } from "../lib/layoutSheets.js"; // TASKS.csv #3912 — one-click sheets
+import { plainPlanKey, planSheet, sheetSources, sectionSheet, sectionFactsText, redrawnFigure /* #5705 */, logSheet, interceptsSheet, fillFrame, northInBand, refitSheet } from "../lib/layoutSheets.js"; // TASKS.csv #3912 — one-click sheets
 import { useModuleAction } from "../lib/menuRequests.js"; // TASKS.csv #3932 — an AI app's make_sheet
 import { landedSection } from "../lib/sectionGuide.js"; // TASKS.csv #5212
 import { useUiMode } from "../lib/uiMode.js"; // TASKS.csv #3912 — the Add menu's All-tools items
@@ -398,7 +401,7 @@ export default function LayoutModule() {
     setLayoutPageFormat(activeLayoutPageId, f);
     // TASKS.csv #4305 — a one-click sheet lays its own elements out again for the new paper (lib/layoutSheets.js refitSheet); the plan needs the holes it was fitted to
     const sheet = activePage?.sheet || null;
-    const sheetName = projectTitleOf(project), sheetCtx = sheet?.kind === "plan" ? { projectName: sheetName, collars: [...checkedOnly(collars, holeVisibilityNow()), ...plannedAsCollars(plannedHoles)], traces: planTraces(collars, survey, project?.desurveyMethod), presets: SCALE_PRESETS } : { projectName: sheetName, presets: SCALE_PRESETS };
+    const sheetName = projectTitleOf(project), sheetCtx = sheet?.kind === "plan" ? { projectName: sheetName, collars: [...checkedOnly(collars, holeVisibilityNow()), ...plannedAsCollars(plannedHoles)], traces: planTraces(collars, survey, project?.desurveyMethod), presets: SCALE_PRESETS } : { projectName: sheetName, presets: SCALE_PRESETS, collars: tableCollars || [] /* #5705: an intercept table's map */ };
     const sr = sheet ? refitSheet(elements, sheet, oldFormat, f, { credit, ...sheetCtx }) : { refitted: 0 };
     setElements((prev) => { const t = refitStockTemplate(prev || [], f), s = sheet ? refitSheet(t.refitted ? t.elements : prev || [], sheet, oldFormat, f, { credit, ...sheetCtx }) : null, base = s?.refitted ? s.elements : t.refitted ? t.elements : prev || []; const out = refitStarterOf(base, oldFormat, f, credit); return out === (prev || []) ? prev : out; }); // #3702 — functional, on the elements as they are
     setFormatNote(r.refitted || sr.refitted ? tr("Refitted to the new paper.") : "");
@@ -483,7 +486,7 @@ export default function LayoutModule() {
         const el = elements.find((e) => e.id === img.replaceElementId);
         const aspect = img.naturalW && img.naturalH ? img.naturalW / img.naturalH : el.aspect;
         if (img.depthHeightAtCaptureM > 0 && el.depthHeightAtCaptureM > 0) { // TASKS.csv #3873 (a) — a strip log drawn again: its place and its depth scale (1 : N on paper) stay, the picture is the new one
-          const denom = depthScaleDenom(el), upd0 = { ...el, src: patternsAsVectors(img.src, img.naturalH), naturalW: img.naturalW, naturalH: img.naturalH, aspect, depthHeightAtCaptureM: img.depthHeightAtCaptureM, legendItems: img.legendItems || el.legendItems, stripSpec: img.stripSpec || el.stripSpec, ...(img.stripFootPx > 0 ? { stripFootPx: img.stripFootPx } : {}) /* #4291 */, ...(img.keyDrawn ? { keyDrawn: true } : {}) };
+          const denom = depthScaleDenom(el), upd0 = { ...el, src: patternsAsVectors(img.src, img.naturalH), naturalW: img.naturalW, naturalH: img.naturalH, aspect, depthHeightAtCaptureM: img.depthHeightAtCaptureM, legendItems: img.legendItems || el.legendItems, stripSpec: img.stripSpec || el.stripSpec, ...(img.stripFootPx > 0 ? { stripFootPx: img.stripFootPx } : {}) /* #4291 */, ...(img.keyDrawn ? { keyDrawn: true } : {}), ...(img.logSheet ? { logSheet: img.logSheet } : {}) /* #5705 */ };
           const h = denom > 0 ? depthHeightForScale(upd0, denom) : el.h;
           next.set(el.id, { ...upd0, h, w: h * aspect });
           depthNote = tr("The strip log was drawn again at {ppm} px per metre; it stays at 1 : {d} on this page.", { ppm: +(img.naturalH / img.depthHeightAtCaptureM).toPrecision(3), d: Math.round(denom || 0).toLocaleString() });
@@ -536,7 +539,7 @@ export default function LayoutModule() {
       // ViewerModule's buildSectionPayload): the exact {label,color} pairs actually drawn in this
       // section, so a legend bound to this image (see syncLegendFromView below) can match it
       // without needing a live theme, which a flattened snapshot doesn't have.
-      return { id: img.id, type: "image", label: img.label || "Snapshot", src: img.depthHeightAtCaptureM > 0 ? patternsAsVectors(img.src, img.naturalH) /* TASKS.csv #3875 - a strip log's pattern fills as vector tiles, not bitmaps */ : img.src, aspect, x: spot.x, y: spot.y, w, h, worldWidthAtCaptureM: img.worldWidthAtCaptureM, plotW: img.plotW ?? null, barDrawn: img.barDrawn, verticalExaggeration: img.verticalExaggeration ?? null /* #944 */, sectionAzimuth: Number.isFinite(img.sectionAzimuth) ? img.sectionAzimuth : null /* #1489 */, ...(img.sheetData ? { sheetData: img.sheetData } : {}), /* #5705 */ depthHeightAtCaptureM: img.depthHeightAtCaptureM ?? null /* #1480 */, planMap: !!img.planMap /* #1864 */, ...(img.planView && img.targetWorld && img.worldHeightAtTarget ? { mapsView: !!img.mapsView, planView: true, trueScale: true, targetWorld: img.targetWorld, worldHeightAtTarget: img.worldHeightAtTarget, cameraAzimuthDeg: 0, utmGrid: !!img.utmGrid, ...(img.mapsCapture ? { mapsCapture: img.mapsCapture } : {}) /* #3491 */ } : {}) /* #3194 — a Maps snapshot: north up at a known scale, for the coordinate grid */, naturalW: img.naturalW, naturalH: img.naturalH, legendItems: img.legendItems || null, sectionTabId: img.sectionTabId || null, textFactor: img.textFactor || 1 /* #1485 */, ...(img.keyDrawn ? { keyDrawn: true } : {}) /* #2739 — the image draws its own key */, ...(img.stripSpec ? { stripSpec: img.stripSpec } : {}) /* TASKS.csv #3873 (a) — the choices the strip log window reopens with */, ...(img.stripFootPx > 0 ? { stripFootPx: img.stripFootPx } : {}) /* #4291 */ };
+      return { id: img.id, type: "image", label: img.label || "Snapshot", src: img.depthHeightAtCaptureM > 0 ? patternsAsVectors(img.src, img.naturalH) /* TASKS.csv #3875 - a strip log's pattern fills as vector tiles, not bitmaps */ : img.src, aspect, x: spot.x, y: spot.y, w, h, worldWidthAtCaptureM: img.worldWidthAtCaptureM, plotW: img.plotW ?? null, barDrawn: img.barDrawn, verticalExaggeration: img.verticalExaggeration ?? null /* #944 */, sectionAzimuth: Number.isFinite(img.sectionAzimuth) ? img.sectionAzimuth : null /* #1489 */, ...(img.sheetData ? { sheetData: img.sheetData } : {}), /* #5705 */ depthHeightAtCaptureM: img.depthHeightAtCaptureM ?? null /* #1480 */, planMap: !!img.planMap /* #1864 */, ...(img.planView && img.targetWorld && img.worldHeightAtTarget ? { mapsView: !!img.mapsView, planView: true, trueScale: true, targetWorld: img.targetWorld, worldHeightAtTarget: img.worldHeightAtTarget, cameraAzimuthDeg: 0, utmGrid: !!img.utmGrid, ...(img.mapsCapture ? { mapsCapture: img.mapsCapture } : {}) /* #3491 */ } : {}) /* #3194 — a Maps snapshot: north up at a known scale, for the coordinate grid */, naturalW: img.naturalW, naturalH: img.naturalH, legendItems: img.legendItems || null, sectionTabId: img.sectionTabId || null, textFactor: img.textFactor || 1 /* #1485 */, ...(img.keyDrawn ? { keyDrawn: true } : {}) /* #2739 — the image draws its own key */, ...(img.stripSpec ? { stripSpec: img.stripSpec } : {}) /* TASKS.csv #3873 (a) — the choices the strip log window reopens with */, ...(img.stripFootPx > 0 ? { stripFootPx: img.stripFootPx } : {}) /* #4291 */, ...(img.logSheet ? { logSheet: img.logSheet } : {}) /* #5705 — its heading and keys as words, for the Hole log sheet */ };
     });
     for (const a of additions) { const f = fits.get(a.id); if (f && Math.abs(a.w - f.w) < 0.5) a.autoFit = f; } // TASKS.csv #5228
     // TASKS.csv #1128 — a cross-section snapshot comes with its legend as a Layout element (movable, editable, bound to
@@ -1033,7 +1036,7 @@ export default function LayoutModule() {
       const drawing = plan ? drillPlanDrawing({ ...plan, labels: "none" }, tableCollars || [], assays, assayElements, plannedHoles, planTraces(tableCollars || [], survey, project?.desurveyMethod), project?.desurveyMethod, project?.displayUnits, sectionSource) : null;
       const key = drawing ? planKeyItems(drawing) : [];
       // #5705 — the holes' own key, then the classes of the results the plan marks
-      const holeKey = [...(key.length ? key : PLAIN_PLAN_KEY), ...(drawing ? planSheetItems(plan, drawing, assays, assayElements, project?.displayUnits) : [])];
+      const holeKey = [...(key.length ? key : plainPlanKey(sheetText)), ...(drawing ? planSheetItems(plan, drawing, assays, assayElements, project?.displayUnits) : [])];
       res = (plan && planSheet({ ...args, legendItems: holeKey })) || first;
       // TASKS.csv #5247 — the visible map layers and boundaries under the holes, each with its legend entries ahead of the holes' key; the legend's width sets the frame, so the layers the frame holds are listed again
       // for the frame it ends up with (twice at most: a key that narrows or widens it moves the edge a little)
@@ -1045,25 +1048,26 @@ export default function LayoutModule() {
           if (!L.groups.length) break;
           if (last && sig(last) === sig(L)) break;
           last = L;
-          cur = planSheet({ ...args, legendItems: legendGroupsToItems(capLegendGroups([...L.groups, { label: "Drillholes", items: holeKey }], 12)), layers: { mapIds: L.mapIds, boundaryIds: L.boundaryIds } }) || cur;
+          cur = planSheet({ ...args, legendItems: legendGroupsToItems(capLegendGroups([...L.groups, { label: sheetText("Drillholes"), items: holeKey }], 12)), layers: { mapIds: L.mapIds, boundaryIds: L.boundaryIds } }) || cur;
         }
         if (last) res = cur;
       }
       name = tr("Plan map");
     }
     if (kind === "section") { res = sectionSheet({ format: fmt, credit: credits, source: sheetSrc.section, presets: SCALE_PRESETS, stamp, framed: 2, logo, projectName: projectTitleOf(project) }); name = tr("Cross-section"); }
-    if (kind === "log") { res = logSheet({ format: { ...pageFormatOf(activePage), orientation: "portrait" }, credit: credits, source: sheetSrc.log, stamp, end: sheetSrc.logEnd /* #4268 — the first page and what it leaves out */ }); name = tr("Hole log"); if (res) res.format = { ...pageFormatOf(activePage), orientation: "portrait" }; }
-    if (kind === "intercepts") { res = interceptsSheet({ format: fmt, credit: credits, source: sheetSrc.intercepts, stamp, more: sheetSrc.interceptsMore /* #4268 */, moreText: (n) => tr("… and {n} more intercept(s), not shown on this sheet", { n }) }); name = tr("Intercepts table"); }
+    if (kind === "log") { res = logSheet({ format: { ...pageFormatOf(activePage), orientation: "portrait" }, credit: credits, source: sheetSrc.log, stamp, framed: 2, logo, projectName: projectTitleOf(project), holes: tableCollars || [], crop: (src, parts) => { try { return cropStripLogSlices(src, parts); } catch { return null; } } /* #5705 */ }); name = tr("Hole log"); if (res) res.format = { ...pageFormatOf(activePage), orientation: "portrait" }; }
+    if (kind === "intercepts") { res = interceptsSheet({ format: fmt, credit: credits, source: sheetSrc.intercepts, rest: sheetSrc.interceptsRest, stamp, framed: 2, logo, projectName: projectTitleOf(project), holes: tableCollars || [] /* #5705 */ }); name = tr("Intercepts table"); }
     if (!res) { setExportNote({ text: tr("Nothing to lay out for this sheet yet."), error: true }); return { ok: false, error: SHEET_NEEDS[kind] || "Nothing to lay out for this sheet yet." }; }
     undoCheckpoint?.();
     // TASKS.csv #4281 — a cross-section copy whose text would print under 6.5 pt is taken again at the sheet's width by its section window (as the
     // pane's button does; its new picture replaces the copy on the page added just below); the window being closed leaves the pane's advice
+    const made = res.pages || [res]; // #5705: a deep log or a long table takes several
     const pic = kind === "section" ? res.elements.find((e) => e.type === "image" && !e.figure /* #5705: a sheet's own drawing asks nothing of the window */) : null, pt = pic ? sectionTextPt(pic) : null;
     // TASKS.csv #4612 — a tall section left the frame's width half empty: its window draws the wider strip that fills it at the same round scale (and
     // the text for that width); with the window closed the sheet stays as it was laid out
     if (pic?.sectionTabId && res.widen) sendSectionResnap({ tabId: pic.sectionTabId, elementId: pic.id, textFactor: sectionTextFactor({ w: res.widen.w }), stripWorldWidthM: res.widen.worldWidthM });
     else if (pic?.sectionTabId && pt != null && pt < 6.5) sendSectionResnap({ tabId: pic.sectionTabId, elementId: pic.id, textFactor: sectionTextRequest(pic) });
-    const ids = addPagesOnPaper(addLayoutPages, setLayoutPageFormat, [{ name, elements: res.elements, sheet: { kind, stamp, ...(kind === "plan" || kind === "section" ? { frame: 2 } : {}), ...(kind === "log" && sheetSrc.logEnd != null ? { end: sheetSrc.logEnd } : {}) } /* #4305 — for a refit to new paper */ }], res.format || fmt, starterId); // a hole log: portrait
+    const ids = addPagesOnPaper(addLayoutPages, setLayoutPageFormat, made.map((pg, i) => ({ name: i ? `${name} (${i + 1})` : name, elements: pg.elements, ...(made.length > 1 ? { batch: `sheet_${stamp}` } : {}), sheet: { kind, stamp: pg.stamp ?? stamp, frame: 2 } /* #4305 — for a refit to new paper */ })), res.format || fmt, starterId); // a hole log: portrait
     return { ok: true, name, ids }; // #3932 — for an AI app's make_sheet
   };
   // TASKS.csv #3932 — an AI app's make_sheet (lib/mcpActions.js, only while 'Allow AI apps to make changes' is on): the same sheet as the button, its result handed back
@@ -2733,9 +2737,9 @@ function PlaceControls({ sel, updateSelected, fit = null, onLegendBox = null }) 
 }
 // TASKS.csv #5779 — the rows of a drill plan's legend, as the Plan map sheet lists them: the map layers its frame holds, then the holes' own key, the results' classes and the section lines
 function planLegendRows(plan, { d, assays, assayElements, displayUnits, mapLayers, boundaries }) {
-  const key = planKeyItems(d), holes = [...(key.length ? key : PLAIN_PLAN_KEY), ...planSheetItems(plan, d, assays, assayElements, displayUnits)];
+  const key = planKeyItems(d), holes = [...(key.length ? key : plainPlanKey(sheetTextOf(plan))), ...planSheetItems(plan, d, assays, assayElements, displayUnits)];
   const L = plan.layers ? planLayerLegend({ mapLayers, boundaries, rect: planWorldRect(plan) }) : null;
-  return L?.groups.length ? legendGroupsToItems(capLegendGroups([...L.groups, { label: "Drillholes", items: holes }], 12)) : holes;
+  return L?.groups.length ? legendGroupsToItems(capLegendGroups([...L.groups, { label: sheetTextOf(plan)("Drillholes"), items: holes }], 12)) : holes;
 }
 // a legend holds a plan's key: at least half of the key's lines are among its rows (one renamed or taken out is still that key)
 function sameKey(items, rows) {
@@ -2789,6 +2793,7 @@ const WIDTH_ONLY = new Set(["title", "text", "callout", "legend", "table", "titl
 // flow of #1480 / #2134. Shared by the element and the export's pre-flight.
 function legendLayout(el, pageW = 1123, pageH = 794) {
   const o = { rowH: legendRowH, labelW: legendLabelW, pageH, y: Number(el.y) || 0 };
+  if (el.flow && !el.legendCols) return { cols: 1, shown: (el.items || []).length, left: flowFit(el.items || [], { w: Number(el.w) || 200, h: Number(el.h) || 100, stack: !!el.stack, measure: measureTableText(layoutFontStack(el.fontFamily)) }).left }; // #5705: a sheet's key says itself what it leaves out
   if (isLegendBox(el)) return legendBoxFit(el.items || [], { ...o, boxW: Number(el.w) || null, boxH: Number(el.h) || null, cols: el.legendCols ?? null });
   return legendFit(el.items || [], { ...o, x: Number(el.x) || 0, pageW });
 }
@@ -2869,11 +2874,11 @@ function LayoutElement({ el, selected, multiSelected, onDown, print = false, onR
     );
   }
   if (el.type === "text") {
-    const b = frameBorder(el);
+    const b = frameBorder(el), words = fillText(el.text, ctx);
     return (
       <div style={{ ...wrap, width: el.w, border: b, padding: b !== "none" ? 8 : 0, boxSizing: "border-box" }} onMouseDown={onDown} onDoubleClick={startEdit} data-el-id={el.id} {...kb}>
         {editing ? inPlace({ fontSize: el.fontSize ?? printPx(printPt.body), fontWeight: el.bold ? 700 : 400, fontStyle: el.italic ? "italic" : "normal", textAlign: el.align || "left", color: el.color || INK }, true) /* #2944 */
-          : <div style={{ fontSize: el.fontSize ?? printPx(printPt.body), fontWeight: el.bold ? 700 : 400, fontStyle: el.italic ? "italic" : "normal", textAlign: el.align || "left", color: el.color || INK, whiteSpace: "pre-wrap" /* #1868 */ }}>{fillText(el.text, ctx)}</div>}
+          : <div style={{ fontSize: el.fontSize ?? printPx(printPt.body), fontWeight: el.bold ? 700 : 400, fontStyle: el.italic ? "italic" : "normal", textAlign: el.align || "left", color: el.color || INK, whiteSpace: "pre-wrap" /* #1868 */, ...(el.fit ? { fontSize: fittedPx(el, words), lineHeight: 1.2 } : null) /* #6046 */ }}>{sheetLines(el, words)}</div>}
         {handles}
       </div>
     );
@@ -2904,7 +2909,7 @@ function LayoutElement({ el, selected, multiSelected, onDown, print = false, onR
     if (el.figure && el.sheetData && el.figFit) { // TASKS.csv #5705 — a sheet's own section, drawn here (vector in the PDF)
       return (
         <div style={{ ...wrap, width: el.w, height: el.h }} onMouseDown={onDown} data-el-id={el.id} {...kb}>
-          <SectionFigure el={el} onMoveLabel={print || !onFigureLabels ? null : (key, off) => onFigureLabels(el.id, key, off)} />
+          <SectionFigure el={el} sectionSource={ctx?.sectionSource} onMoveLabel={print || !onFigureLabels ? null : (key, off) => onFigureLabels(el.id, key, off)} />
           {handles}
         </div>
       );
@@ -3054,8 +3059,14 @@ function LayoutElement({ el, selected, multiSelected, onDown, print = false, onR
   // columns (up to 4) as it needs to end above the sheet's bottom margin, from the rows' printed heights
   // TASKS.csv #2134 — held to the room right of the legend too; rows past the sheet are left out and counted
   const legendLay = el.type === "legend" ? legendLayout(el, ctx?.pageW || 1123, ctx?.pageH || 794) /* #2869 row rules; #3395 a sized box */ : { cols: 1, shown: 0, left: 0 };
-  const legendCols = legendLay.cols;
-  const legendItems = el.type === "legend" ? (legendLay.left ? [...(el.items || []).slice(0, legendLay.shown), [legendLay.box ? tr("+ {n} more row(s) do not fit in the legend's box", { n: legendLay.left }) /* #3395 */ : tr("+ {n} more row(s) do not fit on the sheet: move the legend up or left, or edit it", { n: legendLay.left }), null, { note: true, left: true }]] : el.items || []) : [];
+  const legendCols = legendLay.cols, leftOut = (n) => tr("+ {n} more row(s) do not fit in the legend's box", { n });
+  const legendItems = el.type === "legend" ? (legendLay.left ? [...(el.items || []).slice(0, legendLay.shown), [legendLay.box ? leftOut(legendLay.left) /* #3395 */ : tr("+ {n} more row(s) do not fit on the sheet: move the legend up or left, or edit it", { n: legendLay.left }), null, { note: true, left: true }]] : el.items || []) : [];
+  if (el.type === "legend" && el.flow && !el.legendCols) return ( /* TASKS.csv #5705 — a hole log sheet's key: its swatches run on like words */
+    <div style={{ ...wrap, width: el.w, height: el.h, border: frameBorder(el), boxSizing: "border-box" }} onMouseDown={onDown} data-el-id={el.id} {...kb}>
+      <FlowKey el={el} font={FONT} more={leftOut} />
+      {handles}
+    </div>
+  );
   if (el.type === "legend") {
     // TASKS.csv #3395 — a sized box: its own width and height, the rows poured into its columns top to bottom (column-fill auto), each
     // group heading held with its first row
@@ -3137,6 +3148,13 @@ function LayoutElement({ el, selected, multiSelected, onDown, print = false, onR
   }
   // TASKS.csv #911 — a table: live drillhole collars, or a static copy (Best intercepts' results). Print typography (pt),
   // numbers right-aligned in tabular figures, a hairline grid; rows beyond the limit are counted, not dropped silently.
+  if (el.type === "table" && el.look === "sheet") return ( /* TASKS.csv #5705 — the Intercepts table sheet */
+    <div style={{ ...wrap, width: el.w, fontFamily: FONT, color: INK }} onMouseDown={onDown} data-el-id={el.id} {...kb}>
+      {el.title && <div style={{ fontSize: printPx((el.fontPt || printPt.small) + 2), fontWeight: 700, marginBottom: 4 }}>{fillText(el.title, ctx)}</div>}
+      <SheetTable el={el} font={FONT} border={frameBorder(el)} note={el.note ? fillText(el.note, ctx) : ""} />
+      {handles}
+    </div>
+  );
   if (el.type === "table") {
     let columns = el.columns || [], rows = el.rows || [], more = 0, surveyNote = null, head = null, nextRow = 0; // head, nextRow: #1638
     if (el.source === "collars") {

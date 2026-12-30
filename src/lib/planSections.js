@@ -13,15 +13,42 @@ const points = (s) => (s.vertices?.length > 1 ? s.vertices.map((v) => [v.x, v.y]
 // sections (straight) and bentSections -> [{ name, at: [[x, y], ...] in project units, fence }], the ones drawn by hand first
 export function planSectionSource(sections, bentSections) {
   const out = [];
-  for (const s of [...(sections || []).filter((x) => !x.groupId), ...(bentSections || [])]) out.push({ name: s.name || "", at: points(s) });
-  for (const s of sections || []) if (s.groupId) out.push({ name: s.name || "", at: points(s), fence: true });
-  return out.filter((s) => s.at.every(([x, y]) => Number.isFinite(x) && Number.isFinite(y)));
+  for (const s of [...(sections || []).filter((x) => !x.groupId), ...(bentSections || [])]) out.push({ id: s.id, name: s.name || "", at: points(s) });
+  for (const s of sections || []) if (s.groupId) out.push({ id: s.id, name: s.name || "", at: points(s), fence: true });
+  return lettered(out.filter((s) => s.at.every(([x, y]) => Number.isFinite(x) && Number.isFinite(y))));
+}
+
+// #6046 — every line's letter, whatever part of them a sheet shows: the plan and the line's own section sheet say the same. A fence's lines that a
+// plan of them all shows come first
+const spreadOf = (fence, room) => (fence.length <= room ? fence : Array.from({ length: room }, (_, i) => fence[Math.floor(((i + 0.5) * fence.length) / room)]));
+function lettered(lines) {
+  const drawn = lines.filter((s) => !s.fence), fence = lines.filter((s) => s.fence), first = new Set(spreadOf(fence, Math.max(0, MOST - drawn.length)));
+  lettersFor([...drawn, ...first, ...fence.filter((s) => !first.has(s))]).forEach(([s, letter]) => { s.letter = letter; });
+  return lines;
+}
+// a line called "B-B'" keeps its B (the first of that name), the others take the next free letters
+function lettersFor(lines) {
+  const used = new Set(), own = new Map();
+  for (const s of lines) { const letter = NAMED.exec(s.name)?.[1].toUpperCase(); if (letter && !used.has(letter)) { used.add(letter); own.set(s, letter); } }
+  let next = 0;
+  const free = () => { while (used.has(letterAt(next))) next++; used.add(letterAt(next)); return letterAt(next); };
+  return lines.map((s) => [s, own.get(s) || free()]);
+}
+// what stands at the left and right end of a section's drawing: section: { ax, ay, bx, by }, left to right; id: the project's section it was cut on
+// -> ["A", "A′"] or ["A′", "A"], null for a line the project does not have
+export function sectionEndNames(source, section, id = null) {
+  const off = (s) => { const [a, b] = [s.at[0], s.at[s.at.length - 1]], d = (p, x, y) => Math.hypot(p[0] - x, p[1] - y), { ax, ay, bx, by } = section; return [d(a, ax, ay) + d(b, bx, by), d(b, ax, ay) + d(a, bx, by)]; };
+  const line = (source || []).find((s) => id != null && s.id === id) || (source || []).find((s) => s.at.length === 2 && off(s).some((d) => d < 1));
+  if (!line) return null;
+  const [same, turned] = off(line), names = [line.letter, `${line.letter}′`];
+  return turned < same ? names.reverse() : names;
 }
 
 const letterAt = (i) => (i < 26 ? String.fromCharCode(65 + i) : letterAt(Math.floor(i / 26) - 1) + letterAt(i % 26));
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
-export const letterBox = ({ x, y, text }) => ({ x0: x - HALF - (text.length > 1 ? 2 : 0), y0: y - HALF, x1: x + HALF + (text.length > 1 ? 2 : 0), y1: y + HALF });
+const halfOf = (text) => HALF + [0, 0, 2, 5][Math.min(3, text.length)]; // "AB′": #6046
+export const letterBox = ({ x, y, text }) => ({ x0: x - halfOf(text), y0: y - HALF, x1: x + halfOf(text), y1: y + HALF });
 // clear of the boxes, and of the traces (#5732: a letter's white box hides what it stands on)
 const clear = (a, boxes, traces) => !boxes.some((b) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0) && !traces.some((t) => t.some((p, i) => i && segmentOnBox(t[i - 1], p, a, 1)));
 
@@ -33,14 +60,16 @@ export function sectionLetters(pts, letter, frame, blocked = [], traces = []) {
   if (len < 40) return null;
   const ux = (b[0] - a[0]) / len, uy = (b[1] - a[1]) / len;
   const at = ([x, y], dir, text) => {
-    const put = (d) => ({ x: clamp(x + ux * d * dir, x0 + HALF + 1, x1 - HALF - 1), y: clamp(y + uy * d * dir, y0 + HALF + 1, y1 - HALF - 1), text });
+    const side = text.length > 2 ? halfOf(text) + 1 : HALF + 1;
+    const put = (d) => ({ x: clamp(x + ux * d * dir, x0 + side, x1 - side), y: clamp(y + uy * d * dir, y0 + HALF + 1, y1 - HALF - 1), text });
     for (let d = HALF + 2; d < Math.min(120, len / 3); d += 7) if (clear(letterBox(put(d)), blocked, traces)) return put(d);
     return put(HALF + 2);
   };
   return [at(a, 1, letter), at(b, -1, `${letter}′`)];
 }
 
-// source (planSectionSource) -> the lines that show on the plan element's map: [{ letter, pts, letters: [first, last] }]
+// source (planSectionSource) -> the lines that show on the plan element's map: [{ letter, pts, letters: [first, last] }]. A plan saved before #6046
+// (no `letters`) counts its letters over the lines it shows, as it did
 export function planSectionLines(source, el, blocked = [], traces = []) {
   const w = el.w || 600, h = el.h || 400, ppm = pxPerMetre(el.scale), cx = el.centre?.x ?? 0, cy = el.centre?.y ?? 0, frame = [0, 0, w, h];
   const toPx = ([x, y]) => [w / 2 + (x - cx) * ppm, h / 2 - (y - cy) * ppm], inView = [];
@@ -49,11 +78,8 @@ export function planSectionLines(source, el, blocked = [], traces = []) {
     if (sectionLetters(pts, "A", frame)) inView.push({ ...s, pts });
   }
   const drawn = inView.filter((s) => !s.fence), fence = inView.filter((s) => s.fence), room = Math.max(0, MOST - drawn.length);
-  const spread = fence.length <= room ? fence : Array.from({ length: room }, (_, i) => fence[Math.floor(((i + 0.5) * fence.length) / room)]);
-  const chosen = [...drawn.slice(0, MOST), ...spread], own = chosen.map((s) => NAMED.exec(s.name)?.[1].toUpperCase()), used = new Set(own.filter(Boolean));
-  let next = 0;
-  const free = () => { while (used.has(letterAt(next))) next++; used.add(letterAt(next)); return letterAt(next); };
-  return chosen.map((s, i) => { const letter = own[i] && own.indexOf(own[i]) === i ? own[i] : free(); return { letter, pts: s.pts, letters: sectionLetters(s.pts, letter, frame, blocked, traces) }; });
+  const chosen = [...drawn.slice(0, MOST), ...spreadOf(fence, room)];
+  return (el.letters === "project" ? chosen.map((s) => [s, s.letter]) : lettersFor(chosen)).map(([s, letter]) => ({ letter, pts: s.pts, letters: sectionLetters(s.pts, letter, frame, blocked, traces) }));
 }
 
 // the same lines in an inset's px (toLocal), with their letters where they show in it

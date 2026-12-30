@@ -100,10 +100,14 @@ export function stereonetFurniture(o) {
 // TASKS.csv #1048 (also exploration geologist #8) — the strip log's title block and code keys: the hole ID was only in
 // the dialog header and the file name. o: { holeId, collar ({ x, y, z, azimuth, dip, length }), maxDepth, pxPerMeter,
 // tracks: [{ title, items: [{ label, color }] }] (the codes shown in each colour track), date }
+const num = (v, d = 0) => (Number.isFinite(+v) && v !== "" && v != null ? (+v).toFixed(d) : null);
+const collarAt = (c, rlNote) => [num(c.x, 1) && `E ${num(c.x, 1)}`, num(c.y, 1) && `N ${num(c.y, 1)}`, num(c.z, 1) && `RL ${num(c.z, 1)}${rlNote ? ` (${rlNote})` : ""}`].filter(Boolean).join(", ");
+// TASKS.csv #5705 — what the heading says, for the hole log's sheet, whose box says it instead: where the collar is and how long the hole is
+export const stripLogFacts = (o) => ({ at: collarAt(o.collar || {}, o.rlNote), eoh: num(o.collar?.length) ? Number(o.collar.length) : null });
 export function stripLogFurniture(o) {
-  const c = o.collar || {}, num = (v, d = 0) => (Number.isFinite(+v) && v !== "" && v != null ? (+v).toFixed(d) : null);
+  const c = o.collar || {};
   // rlNote: TASKS.csv #3131 — what #3004's rule says of the RL ('filled at import, not in the collar file' / 'probably a missing value'), after it
-  const at = [num(c.x, 1) && `E ${num(c.x, 1)}`, num(c.y, 1) && `N ${num(c.y, 1)}`, num(c.z, 1) && `RL ${num(c.z, 1)}${o.rlNote ? ` (${o.rlNote})` : ""}`].filter(Boolean).join(", ");
+  const at = collarAt(c, o.rlNote);
   const att = num(c.azimuth, 1) != null && num(c.dip, 1) != null ? `azimuth ${num(c.azimuth, 1)}°, dip ${dipPrinted(c.dip, { downPositive: true })}° (at the collar)` /* TASKS.csv #3878 - the sign kept: negative = down */ : null;
   const caption = [
     [at && `Collar ${at}`, att].filter(Boolean).join(" · ") || "Collar position not loaded",

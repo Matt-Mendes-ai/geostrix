@@ -175,7 +175,7 @@ test("the person's own section name is kept, and a picture sent without the data
 });
 
 test("both sheets date as 24 Dec 2026 and draw a four-part scale bar", async () => {
-  const { sheetBoxElements, sheetDate } = await import("../src/lib/sheetFrame.js");
+  const { sheetBoxElements } = await import("../src/lib/sheetFrame.js"), { sheetDate } = await import("../src/lib/sheetText.js");
   assert.equal(sheetDate(new Date(2026, 11, 24)), "24 Dec 2026");
   const els = sheetBoxElements({ format: null, stamp: 1, figure: "Plan map" });
   assert.equal(els.find((e) => e.type === "scale").parts, 4);

@@ -38,13 +38,14 @@ const tickStride = (ticks) => (ticks.reduce((w, t) => w + String(t).length * 4.8
 const headerSize = (label) => Math.max(7, Math.min(10.5, (TRACK_W - 8) / (String(label).length * 0.62)));
 
 import { arrMin, arrMax } from "../lib/arrayStats.js"; // TASKS.csv #371 — no Math.min/max(...spread)
+import { sheetText, LOG_WORDS } from "../lib/sheetText.js";
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
 import { fmtSig3 as fmtLegendValue } from "../lib/numberFormat.js"; // TASKS.csv #3713 - the 3D legend's number words
 import { distinctBoundFormat } from "../lib/legendScale.js"; // TASKS.csv #5646
 import { exportSvgMarkup } from "../lib/svgExport.js"; // TASKS.csv #1089 — font, size, no UI chrome
 import { embedFigureFont } from "../lib/svgFontEmbed.js"; // TASKS.csv #2610 — the subset Exo 2 inside the figure
 import { localDate } from "../lib/localDate.js";
-import { stripLogFurniture, pngScaleFor } from "../lib/figureFurniture.js"; // TASKS.csv #1048
+import { stripLogFurniture, stripLogFacts /* #5705 */, pngScaleFor } from "../lib/figureFurniture.js"; // TASKS.csv #1048
 import { stripLogTextPt } from "../lib/atlas.js"; // TASKS.csv #1480 — the size its labels print at
 import { gradeUnitLabel } from "../lib/geochemColumns.js"; // TASKS.csv #3586 — g/t for Au / Ag / Pt / Pd stored in ppm
 import { lazyModal } from "../lib/lazyModal.jsx"; // TASKS.csv #3560 A1
@@ -292,13 +293,18 @@ export default function StripLog({ holeId, assumedSpans = null /* #4174 */, coll
   // TASKS.csv #1048 — hole, collar, attitude, depth, scale and a key of the codes in each colour track, drawn into the file
   const [pngNote, setPngNote] = useState("");
   const [photoOpen, setPhotoOpen] = useState(null), [photoPending, setPhotoPending] = useState(false); // #5296 — the viewer, and photos still loading (the exports wait for them)
-  const furniture = () => stripLogFurniture({ holeId, collar, fromDepth: d0, maxDepth: d1, rlNote /* #3131 */, pxPerMeter, date: localDate() /* the local day, not UTC's (#2703's rule) */,
-    tracks: tracks.filter((t) => t.kind === "fill" || t.kind === "struct" || t.kind === "stack" || t.kind === "spectra" /* #5634 */).map((t) => { // struct: #1400
+  const furniture = () => stripLogFurniture({ holeId, collar, fromDepth: d0, maxDepth: d1, rlNote /* #3131 */, pxPerMeter, date: localDate() /* the local day, not UTC's (#2703's rule) */, tracks: keyTracks() });
+  const keyTracks = () => tracks.filter((t) => t.kind === "fill" || t.kind === "struct" || t.kind === "stack" || t.kind === "spectra" /* #5634 */).map((t) => { // struct: #1400
       const seen = t.codes || [...new Set(t.rows.map((r) => r.value).filter((v) => v != null && v !== ""))];
       const named = (v) => (t.nameFn ? `${v} ${t.nameFn(v) !== v ? `(${t.nameFn(v)})` : ""}`.trim() : String(v));
       const withMeaning = (v) => { const n = named(v), m = meaningOf(t, v, n); return m ? `${n} — ${m}` : n; }; // #2821
-      return { title: t.title || t.label, items: seen.map((v) => ({ label: withMeaning(v), color: t.colorFn(v), ...(t.key === "litho" && patternOf(v) ? { pattern: patternFill(patternOf(v), t.colorFn(v)) } : {}) })) }; // pattern: #1995
-    }) });
+      return { title: t.title || t.label, items: seen.map((v) => ({ label: withMeaning(v), color: t.colorFn(v), ...(t.key === "litho" && patternOf(v) ? { pattern: patternFill(patternOf(v), t.colorFn(v)), code: patternOf(v) } : {}) })) }; // pattern: #1995
+    });
+  // TASKS.csv #5705 — the heading and the keys as words and rows, all of them, for the Hole log sheet, whose box carries them; a title's words after its first ": " say how the track is drawn
+  const forSheet = () => ({ holeId, facts: stripLogFacts({ collar, rlNote }), key: keyTracks().filter((t) => t.items.length).flatMap((t) => {
+    const [name, ...how] = String(t.title).split(": "), said = (s) => (LOG_WORDS.includes(s) && !/^(custom|model)/.test(t.key) ? sheetText(s) : s); // #6046
+    return [[said(name), null, { heading: true }], ...(how.length ? [[said(capital(how.join(": "))), null, { note: true }]] : []), ...t.items.map((it) => [it.label, it.color, ...(it.code != null ? [{ pattern: it.code }] : [])])];
+  }) });
   // TASKS.csv #1480 (review #1352) — the strip log to Layout, as the section window, level plan and Best intercepts do: the same
   // figure as the SVG export (the chosen assay tracks, the depth axis and its metres, the collar caption and the colour-track
   // key), and its colour tracks as the bound Layout legend. Layout fits it to the sheet; when that would print its 9.5 px labels
@@ -315,7 +321,7 @@ export default function StripLog({ holeId, assumedSpans = null /* #4174 */, coll
     // TASKS.csv #1641 (review #1497, Lawyers) — a depth range is part of the label: two sends of 21AGBDD007 (whole hole, 100-250 m) were both 'Strip log — 21AGBDD007'
     const rangeText = ranged ? `, ${Number(d0.toFixed(1))}-${Number(d1.toFixed(1))} m` : "";
     const addTo = onAddToLayout;
-    embedFigureFont(markup).catch(() => markup).then((m) => addTo({ label: `Strip log — ${holeId}${rangeText}` /* project data stays English */, src: `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(m)))}` /* #2610 — with the subset Exo 2 */, naturalW: fw, naturalH: fh, legendItems, depthHeightAtCaptureM: fh / pxPerMeter /* #1480 — Layout's depth scale */, keyDrawn: legendItems.length > 0 /* #2739 — the image draws its colour key: Layout need not add a second legend */, stripFootPx: H + keyH - sy(d1) /* #4291 — the captions and keys under the last metre: a split page copies them whole */, stripSpec: { holeId, assaySymbol, extraSymbols, logScale, rangeFrom, rangeTo, pxPerMeter, customTracks: customTracks.filter((k) => customChoices.some((c) => c.key === k)), sideBySide } /* #3873 (a) — what Layout reopens it with; custom tracks, side by side: #4282 */, ...(replaceElementId ? { replaceElementId } : {}) }));
+    embedFigureFont(markup).catch(() => markup).then((m) => addTo({ label: `Strip log — ${holeId}${rangeText}` /* project data stays English */, src: `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(m)))}` /* #2610 — with the subset Exo 2 */, naturalW: fw, naturalH: fh, legendItems, depthHeightAtCaptureM: fh / pxPerMeter /* #1480 — Layout's depth scale */, logSheet: forSheet(), keyDrawn: legendItems.length > 0 /* #2739 — the image draws its colour key: Layout need not add a second legend */, stripFootPx: H + keyH - sy(d1) /* #4291 — the captions and keys under the last metre: a split page copies them whole */, stripSpec: { holeId, assaySymbol, extraSymbols, logScale, rangeFrom, rangeTo, pxPerMeter, customTracks: customTracks.filter((k) => customChoices.some((c) => c.key === k)), sideBySide } /* #3873 (a) — what Layout reopens it with; custom tracks, side by side: #4282 */, ...(replaceElementId ? { replaceElementId } : {}) }));
     const ptAt = (h) => stripLogTextPt(h, Math.min(700 * (h / fw), 794 - 160)); // Layout: 700 px wide, at most the sheet height less margins (A4 landscape)
     const pt = ptAt(fh), pt1 = ptAt(fh - (d1 - d0) * (pxPerMeter - 1)); // the same log drawn at 1 px/m
     const wide = 700 * (fh / fw) <= 794 - 160; // Layout's 700 px width, not the sheet height, sets its size: many tracks
@@ -458,7 +464,7 @@ export default function StripLog({ holeId, assumedSpans = null /* #4174 */, coll
               const x0 = DEPTH_COL_W + ti * TRACK_W;
               return (
                 <g key={t.key}>
-                  {(() => { const hl = headerLines(t.label, TRACK_W - 8), hs = headerSize(hl.reduce((p, l) => (l.length > p.length ? l : p))) /* the longer line sets the size */; return <text x={x0 + TRACK_W / 2} y={PAD_TOP - 14 - (hl.length - 1) * (hs + 1)} fontSize={hs} fontWeight="600" textAnchor="middle" fill="#1a2028">{hl.map((l, k) => <tspan key={k} x={x0 + TRACK_W / 2} dy={k ? hs + 1 : 0}>{l}</tspan>)}<title>{t.title || t.label}</title></text>; })() /* two lines: #2481 */}{/* #3141 — sized to its track (a 14-letter custom name ran under the next header) */}
+                  {(() => { const hl = headerLines(t.label, TRACK_W - 8), hs = headerSize(hl.reduce((p, l) => (l.length > p.length ? l : p))) /* the longer line sets the size */; return <text x={x0 + TRACK_W / 2} y={PAD_TOP - 17 /* #6046: clear of the range under it */ - (hl.length - 1) * (hs + 1)} fontSize={hs} fontWeight="600" textAnchor="middle" fill="#1a2028">{hl.map((l, k) => <tspan key={k} x={x0 + TRACK_W / 2} dy={k ? hs + 1 : 0}>{l}</tspan>)}<title>{t.title || t.label}</title></text>; })() /* two lines: #2481 */}{/* #3141 — sized to its track (a 14-letter custom name ran under the next header) */}
                   <rect x={x0} y={sy(d0)} width={TRACK_W - 6} height={sy(d1) - sy(d0)} fill="none" stroke="#dde1e6" />
                   {t.kind === "photo" && <StripLogPhotos x0={x0} w={TRACK_W - 6} sy={sy} rows={t.rows} roots={stripProject?.corePhotos?.roots || []} scrollRef={scrollRef} zoom={zoom} onOpen={setPhotoOpen} onPending={setPhotoPending} />}
                   {t.kind === "bar" && t.scaleLabel && t.max > 0 && <text x={x0 + TRACK_W / 2} y={PAD_TOP - 5} /* #4291 — above the header strip a split page copies (lib/stripLogPages.js HEAD_PX) */ fontSize="10" textAnchor="middle" fill="#65717e">{barCaption(t)}</text> /* TASKS.csv #3558 — the scale where the track starts, not only 3,000 px down */}
@@ -530,7 +536,7 @@ export default function StripLog({ holeId, assumedSpans = null /* #4174 */, coll
                     if (!(w > 0)) return null;
                     return <rect key={i} x={x0 + 2} y={sy(r.from)} width={w} height={Math.max(0.5, sy(r.to) - sy(r.from))} fill={assayColor ? assayColor(t.sym, v) : "#c9863d"} opacity="0.85"><title>{`${r.from}-${r.to} m: ${v} ${gradeUnitLabel(t.sym, elementUnits[t.sym])}`}</title></rect>;
                   })}
-                  {t.kind === "assaybar" && t.sym && peakValueLabels(t.rows.map((r) => { const v = valueIn(r, t.sym, elementUnits[t.sym] || "ppm", elementUnits); return v == null || !Number.isFinite(v) ? null : { v, y: (sy(r.from) + sy(r.to)) / 2, f: barFrac(t.sym, v) }; }).filter(Boolean), { gapPx: 13 }).map((pk) => { const txt = sigText(pk.v, 3), tw = txt.length * 10 * 0.55 + 4, tx = x0 + TRACK_W - 7; return <g key={`pk${pk.y}`} pointerEvents="none"><rect x={tx - tw} y={pk.y - 7} width={tw} height={12} fill="#ffffff" fillOpacity="0.85" /><text x={tx - 2} y={pk.y + 3.5} fontSize="10" textAnchor="end" fill="#1a2028">{txt}</text></g>; })}{/* TASKS.csv #3859 — the highest values written at their bars */}
+                  {t.kind === "assaybar" && t.sym && peakValueLabels(t.rows.map((r) => { const v = valueIn(r, t.sym, elementUnits[t.sym] || "ppm", elementUnits); return v == null || !Number.isFinite(v) ? null : { v, y: (sy(r.from) + sy(r.to)) / 2, f: barFrac(t.sym, v) }; }).filter(Boolean), { gapPx: 13 }).map((pk) => { const txt = sigText(pk.v, 3), tw = txt.length * 10 * 0.62 + 5, tx = x0 + TRACK_W - 6.5; /* #6046: over the bar's end */ return <g key={`pk${pk.y}`} pointerEvents="none"><rect x={tx - tw} y={pk.y - 7} width={tw + 0.5} height={12} fill="#ffffff" fillOpacity="0.85" /><text x={tx - 3} y={pk.y + 3.5} fontSize="10" textAnchor="end" fill="#1a2028">{txt}</text></g>; })}{/* TASKS.csv #3859 — the highest values written at their bars */}
                   {t.kind === "pxrfdots" && t.sym && t.rows.map((r, i) => { // #1695 — a pXRF reading: a dot at its depth, scaled to the pXRF readings' own maximum
                     const v = valueIn(r, t.sym, elementUnits[t.sym] || "ppm", elementUnits);
                     if (v == null || !Number.isFinite(v) || !(pxrfRange[t.sym] > 0)) return null;

@@ -15,7 +15,7 @@ import { drawnZRange } from "../lib/sectionExtent.js";
 import { defaultSectionVE, plotAspect } from "../lib/sectionVE.js";
 import { colors } from "../lib/theme.js";
 import { wrapText } from "../lib/figureFurniture.js";
-import { compassName, sectionAzimuth, niceStep, ticksIn, topMarks, padGroups, titleCorner, densify, reportIntercepts, placeBoxes, columnBoxes, fillColumn, clearLabels, gridBoxes, leadTo, spreadTies, sheetEndDepths, asideBoxes, sheetBoxes, fillAreas, closedRings, isOverburden, extendToEdges, nameSpot, insidePoints, roomBoxes, apartNames, settleNames, endNames } from "../lib/sectionReport.js";
+import { compassName, windName, sectionAzimuth, niceStep, ticksIn, topMarks, padGroups, titleCorner, densify, reportIntercepts, placeBoxes, columnBoxes, fillColumn, clearLabels, gridBoxes, leadTo, spreadTies, sheetEndDepths, asideBoxes, sheetBoxes, fillAreas, closedRings, isOverburden, extendToEdges, nameSpot, insidePoints, roomBoxes, apartNames, settleNames, endNames } from "../lib/sectionReport.js";
 import SectionResultTable from "./SectionResultTable.jsx"; // #5790
 import { tableForm } from "../lib/sectionResultTable.js";
 import { measureTableText } from "../lib/collarTable.js";
@@ -334,7 +334,9 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   const rlOff = Number.isFinite(rlOffset) ? rlOffset : 0;
   const zMarks = ticksIn(minZ + rlOff, maxZ + rlOff, step).map((v) => ({ v, y: sz(v - rlOff) })).filter((m) => m.y > frame.y + fs(sheet ? 40 : 30 /* clear of the direction letters */) && m.y < frame.y + frame.h - 4);
   const gz = elevationProfile?.length > 1 ? [elevationProfile[0].z, elevationProfile[elevationProfile.length - 1].z] : []; // the ground at each side
-  const letters = !!sheet && !gridAligned(section); // #5705: off the grid, A and B and the distance from A, never eastings
+  const letters = !!sheet && !gridAligned(section); // #5705: off the grid, the distance along the section, never eastings
+  // what stands at the two ends. #6046: on a new sheet the plan's letters, each with its direction; a sheet saved before keeps A and B
+  const endText = [az + 180, az].map((v, i) => { const wind = compassName(v); return !sheet?.ends ? (!letters ? wind : i ? `${wind}  B` : `A  ${wind}`) : sheet.ends.names ? `${sheet.ends.names[i]} (${windName(v)})` : windName(v); });
   const top = letters ? { axis: "", marks: ticksIn(0, (maxL - minL) * unitM, niceStep((maxL - minL) * unitM, 6)).map((v) => ({ value: v, l: minL + v / unitM })) } : topMarks(section, minL, maxL, sheet ? 5 : 4);
   const num = (v) => Math.round(v).toLocaleString("en-CA").replace(/,/g, " ");
 
@@ -440,7 +442,7 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
     return { id: n.id, x: at[0], y: at[1] - fs(10), ang: 0, collar: true };
   });
   // #5858: at the collar, only what stands clear in the frame; a hole whose collar (or end) is not in the figure is named along it, near where it comes in (goes out)
-  const corners = [frame.x, frame.x + frame.w - fs(46)].map((x) => ({ x, y: frame.y, w: fs(46), h: fs(21) })), touch = (a, b) => a.x + 0.1 < b.x + b.w && a.x + a.w > b.x + 0.1 && a.y + 0.1 < b.y + b.h && a.y + a.h > b.y + 0.1; // a name moved in stands exactly against an elevation
+  const cornerW = endText.map((t) => (sheet?.ends?.names ? t.length * fs(11) + 8 : fs(46))), corners = [frame.x, frame.x + frame.w - cornerW[1]].map((x, i) => ({ x, y: frame.y, w: cornerW[i], h: fs(21) })), touch = (a, b) => a.x + 0.1 < b.x + b.w && a.x + a.w > b.x + 0.1 && a.y + 0.1 < b.y + b.h && a.y + a.h > b.y + 0.1; // a name moved in stands exactly against an elevation
   const elevations = zMarks.flatMap((m) => [frame.x, frame.x + frame.w - zW].map((x) => ({ x, y: m.y - fs(18), w: zW, h: fs(18) })));
   const holePts = atCollar && !sheet ? drawn.flatMap((h) => densify(h.pts, 3)) : [], marksAt = pads.map((p) => { const k = collarHalf(p); return { x: p.x - k, y: p.y - k * 1.5, w: 2 * k, h: k * 1.5 }; });
   const fits = (n) => !n.box || (n.box.y >= frame.y && ![...corners, ...elevations].some((o) => touch(n.box, o)));
@@ -519,7 +521,7 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
     solid: [
       ...placedNames.filter((n) => n.box && written.has(nameKey(n))).map((n) => gapless(n.box)), ...(sheet && nameMode === "along" ? placedNames.filter((n) => written.has(nameKey(n))).flatMap((n) => { const a = (n.ang * Math.PI) / 180, c = Math.cos(a), sn = Math.sin(a), half = (n.id.length * fs(8)) / 2; return densify([[n.x - half * c + fs(10) * sn, n.y - half * sn - fs(10) * c], [n.x + half * c + fs(10) * sn, n.y + half * sn - fs(10) * c]], fs(8)).map(([x, y]) => ({ x: x - fs(7), y: y - fs(7), w: fs(14), h: fs(14) })); }) : []), ...sheetDepths.labels.map((l) => l.rect),
       ...zMarks.flatMap((m) => [frame.x, frame.x + frame.w - fs(46)].map((x) => ({ x, y: m.y - fs(17), w: fs(46), h: fs(19) }))),
-      { x: frame.x, y: frame.y, w: letterW(`${letters ? "A  " : ""}${compassName(az + 180)}`), h: fs(21) }, { x: frame.x + frame.w - letterW(`${compassName(az)}${letters ? "  B" : ""}`), y: frame.y, w: letterW(`${compassName(az)}${letters ? "  B" : ""}`), h: fs(21) },
+      { x: frame.x, y: frame.y, w: letterW(endText[0]), h: fs(21) }, { x: frame.x + frame.w - letterW(endText[1]), y: frame.y, w: letterW(endText[1]), h: fs(21) },
       { x: frame.x + frame.w / 2, y: frame.y + frame.h - fs(18), w: frame.w / 2, h: fs(18) }, // what is left out is said here
       ...(planeText ? [{ x: frame.x + frame.w - planeText.length * fs(5.5) - 12, y: frame.y + frame.h - fs(32), w: planeText.length * fs(5.5) + 12, h: fs(14) }] : []), // #5848: the plane, over it
       ...(data.wrongPaths || filled.crossing.length ? [{ x: frame.x, y: frame.y, w: frame.w, h: fs(44) }] : []),
@@ -773,7 +775,7 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
           <text x={side ? frame.x + frame.w - 4 : frame.x + 4} y={m.y - fs(5)} textAnchor={side ? "end" : "start"} fontSize={fs(12)} fill={INK} {...HALO} strokeWidth="5" /* #5858: a hole starts at the edge */>{`${m.v.toLocaleString("en-CA").replace(/,/g, " ")} m`}</text>
         </g>
       )))}
-      {[[`${letters ? "A  " : ""}${compassName(az + 180)}`, frame.x + 6, "start"], [`${compassName(az)}${letters ? "  B" : ""}`, frame.x + frame.w - 6, "end"]].map(([t, x, anchor]) => <text key={anchor} x={x} y={frame.y + fs(16)} textAnchor={anchor} fontSize={fs(18)} fontWeight="700" fill={INK}>{t}</text>)}
+      {[[endText[0], frame.x + 6, "start"], [endText[1], frame.x + frame.w - 6, "end"]].map(([t, x, anchor]) => <text key={anchor} x={x} y={frame.y + fs(16)} textAnchor={anchor} fontSize={fs(18)} fontWeight="700" fill={INK}>{t}</text>)}
       {filled.crossing.length > 0 && !printing && <text data-crossing="" x={frame.x + frame.w / 2} y={frame.y + fs(16)} textAnchor="middle" fontSize={fs(12)} fill="#8a1c12">{tr("{a} and {b} cross: not filled", { a: filled.crossing[0][0], b: filled.crossing[0][1] })}</text>}
       {data.wrongPaths && wrapText(data.wrongPaths, Math.floor(frame.w / (0.56 * fs(12) * wide))).map((line, i) => <text key={i} x={frame.x + frame.w / 2} y={frame.y + fs(36) + i * fs(15)} textAnchor="middle" fontSize={fs(12)} fill="#8a1c12">{line}</text>)}
       {!sheet && bars.map((r) => (

@@ -19,8 +19,8 @@ test("#4291 the last page ends at the hole's last metre, whatever the window dre
   const r = splitStripLog(logEl(), { pageW: 794, pageH: 1123, denom: 1000 });
   assert.ok(r.pages.length >= 3, String(r.pages.length));
   assert.ok(Math.abs(r.pages.at(-1).to - 604.72) < 1e-6, String(r.pages.at(-1).to));
-  // every continuation page copies the whole caption band from under the last metre
-  for (const p of r.pages.slice(0, -1)) assert.deepEqual(p.parts.at(-1), [g.naturalH - 66, g.naturalH]);
+  // every continuation page copies the whole caption band from under the last depth label (#5705: 4 px below the last metre; the captions' tops are 5 px or more below it)
+  for (const p of r.pages.slice(0, -1)) assert.deepEqual(p.parts.at(-1), [g.naturalH - 62, g.naturalH]);
   // a picture sent before the field existed: the window's 34 px
   assert.equal(PAD_BOTTOM, 34);
   assert.ok(Math.abs(stripLogGeometry(logEl({ foot: 34, withFoot: false })).d1 - 604.72) < 1e-6);
