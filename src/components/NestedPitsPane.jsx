@@ -34,6 +34,7 @@ import { t as tr, t as trRaw } from "../lib/i18n.js"; // tr: the Chart below the
 import { currencyOf, withCurrency, moneyText } from "../lib/currency.js"; // TASKS.csv #3797 (b) - the project currency
 import { modelWithCodeDensity } from "../lib/densityByCode.js"; // TASKS.csv #2647 — the shell's per-code densities
 import { PitDensity } from "./PitShellDensity.js"; // TASKS.csv #2647, #5768
+import { PitCutNote } from "./PitShellCut.jsx"; // TASKS.csv #6067
 import { blockDensities } from "../lib/blockDensity.js";
 import NotOfferedGrades from "./NotOfferedGrades.jsx"; // TASKS.csv #2646
 import CollarLevelsNote from "./CollarLevelsNote.jsx"; // TASKS.csv #2584 — the lowest collar used where collars stand on benches
@@ -143,7 +144,7 @@ export default function NestedPitsPane({ surfaces = [], onAdd, onToggle, onRemov
       tip: tr("Conceptual pit shell at revenue factor {rf}: not a mine plan, a Reserve or a Resource", { rf: r.rf }),
       params: { tool: "conceptual pit shell (maximum closure, exact), nested series", currency: cur /* TASKS.csv #3877 - the project currency the prices and costs were typed in (blank: $) */, ...(area ? { pitArea: area.name } : {}) /* #4874 */, inputs: { ...inputs, densityFrom: res.densityFrom || null /* #5762 */, revenueFactor: r.rf, unit: valueUnit(model) ? "" : unit }, blockModel: model?.name, gradeUnit: unit, revenueFactor: r.rf, seriesId: res.seriesId,
         oreTonnes: Math.round(r.oreT), wasteTonnes: Math.round(r.wasteT), stripRatio: r.stripRatio == null ? null : +r.stripRatio.toFixed(2), meanGrade: r.meanGrade == null ? null : +r.meanGrade.toPrecision(4), containedMetal: Math.round(r.metalU * res.metalFactor), containedMetalUnit: res.metalUnit,
-        cutoffGrade: +res.cutoffBase.toPrecision(3), undiscountedMargin: Math.round(r.moneyBase), valuedAt: "the entered price",
+        cutoffGrade: +res.cutoffBase.toPrecision(3), ...(r.touchesEdge ? { cutAtGridEdge: true } : {}) /* #6067 */, undiscountedMargin: Math.round(r.moneyBase), valuedAt: "the entered price",
         ...(inputs.by && res.byMetalUnit ? { byProduct: { blockModel: lastPit.params?.byProduct?.blockModel || byModel?.name || null, element: byEl, gradeUnit: inputs.by.unit, price: inputs.by.price, priceUnit: inputs.by.priceUnit, recovery: inputs.by.recovery, meanGrade: r.meanGrade2 == null ? null : +r.meanGrade2.toPrecision(4), containedMetal: Math.round((r.metalU2 || 0) * res.byMetalFactor), containedMetalUnit: res.byMetalUnit }, cutoffBasis: lastPit.params?.cutoffBasis || null } : {}), /* #1917 */ npv: r.npv == null ? null : Math.round(r.npv), yearsToMine: r.years == null ? null : +r.years.toFixed(1), miningRateTpa: res.rate, discountPct: res.discountPct, maxDepthM: Math.round(r.maxDepth), gridCellM: res.cell.map((v) => +v.toFixed(1)), groundFrom: res.groundSource, reachesModelBase: r.touchesBase,
         caution: "conceptual: one of a nested series, valued at the entered price; the schedule mines the shells as pushbacks at one rate with no stockpiles, ramps, dilution, capital or closure; not a Mineral Reserve or Resource", generatedAt: new Date().toISOString() },
     });
@@ -155,6 +156,7 @@ export default function NestedPitsPane({ surfaces = [], onAdd, onToggle, onRemov
     ...res.runs.map((r) => ({ section: "shell", revenue_factor: r.rf, ...pitSettingsCells({ ...inputs, densityFrom: res.densityFrom }, cur) /* #3799 — density, recovery, costs, slope, cut-off */, ...topCutCells(model?.params) /* #3794 */, price: res.price, price_unit: res.priceLabel, element: element || "" /* #2594 — what the grade and contained_metal are of */, ore_t: Math.round(r.oreT), [`mean_grade_${res.unit.replace("%", "pct")}`]: r.meanGrade == null ? "" : +r.meanGrade.toPrecision(4), contained_metal: Math.round(r.metalU * res.metalFactor), metal_unit: res.metalUnit, ...Object.fromEntries((res.alsoLabels || []).map((l, k) => [`mean_${l}`, r.also?.[k]?.meanGrade == null ? "" : +r.also[k].meanGrade.toPrecision(4)])) /* #3084 */, waste_t: Math.round(r.wasteT), strip_ratio: r.stripRatio == null ? "" : +r.stripRatio.toFixed(2), max_depth_m: Math.round(r.maxDepth), undiscounted_margin_at_entered_price: Math.round(r.moneyBase), years_to_mine: r.years == null ? "" : +r.years.toFixed(2), npv: r.npv == null ? "" : Math.round(r.npv), ...(inputs?.by && res.byMetalUnit ? { by_product: byEl, by_product_mean_grade: r.meanGrade2 == null ? "" : +r.meanGrade2.toPrecision(4), by_product_contained_metal: Math.round((r.metalU2 || 0) * res.byMetalFactor), by_product_metal_unit: res.byMetalUnit } : {}) /* #1917 */, crs: crsCell(project) })),
     ...res.yearly.map((y) => ({ section: "year", year: y.year, rock_t: Math.round(y.rockT), ore_t: Math.round(y.oreT), cash_undiscounted: Math.round(y.cash) })),
   ]) });
+  const cutRuns = (res?.runs || []).filter((r) => r.touchesEdge); // TASKS.csv #6067
   const line = (label, v) => <div style={row}><span>{label}</span><b>{v}</b></div>;
 
   const nestKey = useMemo(() => (res ? ++nestSeq : null), [res]); // TASKS.csv #4070 part 3 — a new series opens the Result step
@@ -238,6 +240,7 @@ export default function NestedPitsPane({ surfaces = [], onAdd, onToggle, onRemov
           })()}
           {res.coarsened && <div style={warn}>{tr("The grid was made coarser to stay within the limit, so the walls are coarser than the block model.")}</div>}
           {res.runs.some((r) => r.touchesBase) && <div style={warn}>{tr("A shell reaches the bottom of the block model: it may go deeper if the body does.")}</div>}
+          {cutRuns.length > 0 && <PitCutNote of={cutRuns.map((r) => r.rf).join(", ")} style={warn} />}{/* TASKS.csv #6067: by revenue factor */}
           <button onClick={exportCsv} className="gs-btn gs-btn--block" style={{ marginTop: 6 }}><Download size={13} /> {tr("Shells and years CSV")}</button>
           <div style={{ ...note, marginTop: 4 }}>{tr("Conceptual, from your inputs and this block model: the schedule has no stockpiles, ramps, dilution, capital or closure, and each shell is mined whole before the next. Not a Mineral Reserve, a Resource or a value of the project.")}</div>
           <PitDensity res={res} style={note} />{/* #5768 */}
