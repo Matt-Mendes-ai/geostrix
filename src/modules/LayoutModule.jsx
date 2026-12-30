@@ -7,7 +7,7 @@ import { Ribbon, RibbonGroup, RibbonButton } from "../components/Ribbon.jsx"; //
 import { confirmDestructive } from "../lib/confirmDestructive.js"; // TASKS.csv #386
 import { MapPinned, Sheet, Rows3, Scissors, Plus, X, Maximize2, Image as ImageIcon, Compass, Ruler, FileDown, MonitorPlay, RefreshCw, Grid3x3, Trash2, Square, ArrowUpRight, Pencil, MessageSquare, Save, FolderOpen, LogIn, Camera, LayoutGrid, Lock, Download, Upload, HardDrive } from "../components/icons.js";
 import { projectTitleOf } from "../lib/projectTitle.js"; // TASKS.csv #3611 / #3612
-import { newTitleBlock, STOCK_TEMPLATES, stockTemplateElements, templateFile, parseTemplateFile, templateElements, templateOnPage /* #6089 */, sharedTitleRows /* #3714 */, titleBlockHeight /* #3868 */, refitStockTemplate, documentTitle /* #3612 */, titleBlockSpot } from "../lib/layoutTitleBlock.js"; // refitStockTemplate: #2312; // TASKS.csv #1868; templateElements: #1487
+import { newTitleBlock, STOCK_TEMPLATES, stockTemplateElements, templateFile, parseTemplateFile, templateElements, templateOnPage, textsNaming /* #6089 */, sharedTitleRows /* #3714 */, titleBlockHeight /* #3868 */, refitStockTemplate, documentTitle /* #3612 */, titleBlockSpot } from "../lib/layoutTitleBlock.js"; // refitStockTemplate: #2312; // TASKS.csv #1868; templateElements: #1487
 import ComputerTemplates from "../components/ComputerTemplates.jsx"; // TASKS.csv #1487
 import { keepTemplateOnComputer } from "../lib/computerTemplates.js"; // TASKS.csv #1487
 import { hasComputerTemplates } from "../lib/desktop.js"; // TASKS.csv #1487
@@ -199,7 +199,7 @@ export default function LayoutModule() {
     surfaceElements = [], // TASKS.csv #1869 — the samples table's element list
     mapLayers, surfaceSampleLegend, // TASKS.csv #948 — the Surface Geology map's legend groups
     surfaceStructures, // TASKS.csv #1437 — the outcrop sets' legend group
-    assays, assayElements, voxelModels, // TASKS.csv #725 — the legend loads assay classes and block-model keys too
+    assays, assayElements, voxelModels, generatedSurfaces, explicitSurfaces /* #6089 */, // TASKS.csv #725 — the legend loads assay classes and block-model keys too
     // TASKS.csv #101 — same "must survive the Viewer round-trip unmount" reasoning as elements/
     // layoutSelectRequest above: local state here would silently drop the grid's viewport binding
     // every time Enter/Refresh switches away to the 3D View tab and back.
@@ -1134,6 +1134,8 @@ export default function LayoutModule() {
   const [promptState, setPromptState] = useState(null); // { title, defaultValue, onSubmit } | null
   const askPrompt = (title, defaultValue, onSubmit) => setPromptState({ title, defaultValue: defaultValue || "", onSubmit });
 
+  // TASKS.csv #6089 — typed text stays in a template: how many of its texts name a hole or a model is said when it is saved, exported or kept for every project
+  const checkText = (els) => { const n = textsNaming(els, [...(collars || []).map((c) => c.hole_id), ...(plannedHoles || []).map((h) => h.name), ...[voxelModels, generatedSurfaces, explicitSurfaces].flatMap((l) => (l || []).map((m) => m.name))]); return n ? tr("Check {n} text(s): they name holes or models of this project.", { n }) : ""; };
   const saveAsTemplate = () => {
     askPrompt(tr("Template name?"), "", (name) => { // #1868 — the prompt's title was not translated
       if (!name || !name.trim()) return;
@@ -1141,17 +1143,17 @@ export default function LayoutModule() {
       const t = templateElements(elements);
       addLayoutTemplate(name.trim(), t.elements, pageFormat);
       setPanelTab("templates");
-      setTemplateMsg(t.held ? tr("Saved the template \"{name}\", without this project's results ({n} left out).", { name: name.trim(), n: t.held }) /* #6089 */ : tr("Saved the template \"{name}\" in this project.", { name: name.trim() }));
+      setTemplateMsg([t.held ? tr("Saved the template \"{name}\", without this project's results ({n} left out).", { name: name.trim(), n: t.held }) /* #6089 */ : tr("Saved the template \"{name}\" in this project.", { name: name.trim() }), checkText(t.elements)].filter(Boolean).join(" "));
     });
   };
   // TASKS.csv #1487 — a project template kept on this computer, for every project
   const [computerTplKey, setComputerTplKey] = useState(0);
   // TASKS.csv #6089 — an older template, or someone else's, that still held results: said where it is kept, exported, read in or applied
-  const leftOutText = (n) => (n ? tr("Left out {n} result(s) of the project it was saved in.", { n }) : ""), withLeftOut = (n) => (text) => [text, leftOutText(n)].filter(Boolean).join(" ");
+  const leftOutText = (n) => (n ? tr("Left out {n} result(s) of the project it was saved in.", { n }) : ""), withLeftOut = (n, els) => (text) => [text, leftOutText(n), els && checkText(els)].filter(Boolean).join(" ");
   const keepOnComputer = async (tpl) => {
     const r = await keepTemplateOnComputer(tpl);
     if (!r.ok) { setTemplateMsg(r.error); return; }
-    setTemplateMsg(withLeftOut(r.held)(r.replaced ? tr("Replaced the template \"{name}\" on this computer: every project now offers this version.", { name: tpl.name }) : tr("Kept the template \"{name}\" on this computer: every project offers it now.", { name: tpl.name })));
+    setTemplateMsg(withLeftOut(r.held, templateElements(tpl.elements).elements)(r.replaced ? tr("Replaced the template \"{name}\" on this computer: every project now offers this version.", { name: tpl.name }) : tr("Kept the template \"{name}\" on this computer: every project offers it now.", { name: tpl.name })));
     setComputerTplKey((k) => k + 1);
   };
   const loadTemplate = async (tpl) => {
@@ -1167,7 +1169,7 @@ export default function LayoutModule() {
 
   // TASKS.csv #1868 — a template as a small file, so next year's report starts from it in another project
   const [templateMsg, setTemplateMsg] = useState(null);
-  const exportTemplate = async (tpl) => { const held = templateElements(tpl.elements).held, r = await saveFile({ suggestedName: `${String(tpl.name).replace(/[^\w.-]+/g, "_").slice(0, 60) || "template"}.geostrix-layout.json`, filters: [{ name: "GeoStrix layout template", extensions: ["json"] }], content: templateFile(tpl) }); if (held && r?.ok) setTemplateMsg(leftOutText(held)); }; // #6089
+  const exportTemplate = async (tpl) => { const own = templateElements(tpl.elements), r = await saveFile({ suggestedName: `${String(tpl.name).replace(/[^\w.-]+/g, "_").slice(0, 60) || "template"}.geostrix-layout.json`, filters: [{ name: "GeoStrix layout template", extensions: ["json"] }], content: templateFile(tpl) }); if (r?.ok) setTemplateMsg(withLeftOut(own.held, own.elements)("") || null); }; // #6089
   const onTemplateFile = (e) => {
     const f = e.target.files?.[0]; e.target.value = ""; if (!f) return;
     if (f.size > 25 * 1024 * 1024) { setTemplateMsg(tr("That file is too large for a layout template.")); return; }

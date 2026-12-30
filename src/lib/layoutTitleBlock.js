@@ -157,8 +157,9 @@ export function furnitureOfOnePictureReset(list, gone = null) {
 // - a picture: GeoStrix marks the ones it makes (made). One saved before has no mark, but always its size in pixels (naturalW) or an id of its own; a picture dropped on the page has neither, and its file's name as label
 const MADE_ID = /^(snap|striplog|sheetmap)_/, FILE_NAME = /\.(png|jpe?g|gif|webp|svg|bmp|avif|tiff?|ico)$/i;
 export const isMadePicture = (el) => el?.type === "image" && !!(el.made || isDataSnapshot(el) || el.naturalW || MADE_ID.test(String(el.id)) || (el.label && !FILE_NAME.test(el.label)));
-// - a table: the collar and the samples tables are filled from the open project; every other one is a copy of results
-const isResultTable = (el) => el?.type === "table" && el.source !== "collars" && el.source !== "samples";
+// - a table: the collar and the samples tables are filled from the open project; a copy of results has always said what it was made from (from), or carries what a sheet or the report keeps with it. A plain one stays
+const liveTable = (el) => el?.type === "table" && (el.source === "collars" || el.source === "samples");
+const isResultTable = (el) => el?.type === "table" && !liveTable(el) && ["from", "report", "allRows", "fitRows", "sheetRows", "look", "fitPt"].some((k) => el[k] != null);
 // - a legend: loaded from a view, a plan or a picture (its codes, classes and model names), not one whose rows were typed (typed, on one added empty since #6089; an older one beside a plan, or
 //   of a sheet's own stamp, is that plan's or sheet's key)
 const LOADED = ["loadedItems", "loadedCapturedAt", "loadedGroups", "autoReloaded", "wholeLayer", "codeOrder"], TYPED_ROW = new Set(["heading", "colBreak"]);
@@ -173,7 +174,7 @@ const isMadeText = (el) => !!el?.made && el.made === el.text; // edited since: t
 function madeText(el, list, names) {
   if (el?.type !== "text") return false;
   const id = String(el.id), text = String(el.text ?? "");
-  if (isMadeText(el)) return true;
+  if (el.made) return isMadeText(el); // marked and edited since: theirs, whatever its id says
   if (/^(sheetlog|lognote)_/.test(id) || (id === "hole_id" && !/\{hole_id\}/.test(text))) return true;
   if (/^sheetname_/.test(id)) return names.some((n) => text.includes(n));
   return /^text_\d+$/.test(id) && list.some((t) => t?.type === "table" && t.report && String(t.id).startsWith(`table_${id.slice(5)}_`));
@@ -195,13 +196,27 @@ export function templateElements(elements) {
     const e = { ...el };
     if (e.type === "viewport") { if (e.src) { cleared++; held++; } for (const k of VIEWPORT_CAPTURE) delete e[k]; }
     if (isMade(el)) { if (e.items?.length) held++; for (const k of LOADED) delete e[k]; delete e.made; e.items = []; if (planOf.has(e.id)) e.planId = planOf.get(e.id); else e.autoLoad = true; }
-    if (PLACED[e.type]?.some((k) => e[k] != null)) { held++; for (const k of PLACED[e.type]) delete e[k]; }
+    if (PLACED[e.type]?.some((k) => e[k] != null) && (e.type !== "table" || liveTable(e))) { held++; for (const k of PLACED[e.type]) delete e[k]; }
     if (e.type === "title" && isMadeText(el)) { e.text = "{project}"; delete e.made; held++; }
     else if (e.type === "title" && e.id === "title" && names.some((n) => e.text === `{project}: ${n}`)) { e.text = "{project}"; held++; } // saved before the mark: a section or log sheet's title: that picture's name
     for (const k of ["boundTo", "overviewOf", "boundViewportId"]) if (k in e) e[k] = unlink(e[k]);
     return e;
   });
   return { elements: out, dropped: list.filter((el) => gone.has(el.id)).length, cleared, held };
+}
+// TASKS.csv #6089 — typed text stays in a template; how many of its texts name a hole or a model of the open project, for the person to check. Whole names as they are written; not a name of under three characters
+// or a bare number ("1", "Au", "250"), which other text holds anyway
+export function textsNaming(elements, names) {
+  const list = [...new Set((names || []).map((n) => String(n ?? "").trim()))].filter((n) => n.length > 2 && !/^[\d.,\s]+$/.test(n));
+  const part = /[\p{L}\p{N}]/u, joint = /[-_/.]/, whole = (text, n) => {
+    for (let i = text.indexOf(n); i >= 0; i = text.indexOf(n, i + 1)) {
+      const a = text[i - 1] || "", b = text[i + n.length] || "";
+      if (!part.test(a) && !part.test(b) && !(joint.test(a) && part.test(text[i - 2] || "")) && !(joint.test(b) && part.test(text[i + n.length + 1] || ""))) return true;
+    }
+    return false;
+  };
+  const texts = (elements || []).flatMap((e) => [e?.text, e?.title, e?.note, ...(e?.type === "titleblock" ? e.rows || [] : []).flat(), ...(e?.type === "table" ? [...(e.columns || []), ...(e.rows || []).flat()] : []), ...(e?.type === "legend" ? (e.items || []).map((it) => it?.[0]) : [])]).filter((t) => typeof t === "string" && t);
+  return list.length ? texts.filter((t) => list.some((n) => whole(t, n))).length : 0;
 }
 // TASKS.csv #6089 — a template on a page: without the results an older one or someone else's still holds, its elements renamed with their links, a plan fitted to the open project's holes (fitPlan(plan) ->
 // { scale, centre } | null) and that plan's key filled from it (planRows(plan) -> rows). -> { elements, held }

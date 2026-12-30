@@ -9790,6 +9790,7 @@
   "Go to Maps › Terrain": "انتقل إلى الخرائط › التضاريس",
   "Saved the template \"{name}\", without this project's results ({n} left out).": "حُفظ القالب \"{name}\" بدون نتائج هذا المشروع (استُبعد {n}).",
   "See individual frames": "انظر كل إطار",
+  "Check {n} text(s): they name holes or models of this project.": "راجع {n} نصًا: تذكر ثقوبًا أو نماذج من هذا المشروع.",
   "Left out {n} result(s) of the project it was saved in.": "استُبعدت {n} نتيجة من المشروع الذي حُفظ فيه القالب.",
   "Saved the template \"{name}\" in this project.": "حُفظ القالب \"{name}\" في هذا المشروع.",
   "Replaced the template \"{name}\" on this computer: every project now offers this version.": "استُبدل القالب \"{name}\" على هذا الحاسوب: تعرض كل المشاريع الآن هذه النسخة.",

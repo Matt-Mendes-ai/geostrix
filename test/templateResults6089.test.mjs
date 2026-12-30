@@ -3,7 +3,8 @@
 // hole name, coordinate, reason, grade, model name, run date or data picture may be left in the file; a logo, a dropped picture, typed text and the page's furniture stay.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { templateElements, templateFile, parseTemplateFile, templateOnPage, isMadePicture, newTitleBlock } from "../src/lib/layoutTitleBlock.js";
+import { readFileSync } from "node:fs";
+import { templateElements, templateFile, parseTemplateFile, templateOnPage, textsNaming, isMadePicture, newTitleBlock } from "../src/lib/layoutTitleBlock.js";
 import { withComputerTemplate, computerTemplatesText, parseComputerTemplates } from "../src/lib/computerTemplates.js";
 import { planSheet, sectionSheet, logSheet, interceptsSheet } from "../src/lib/layoutSheets.js";
 import { reportPages } from "../src/lib/reportSheet.js";
@@ -58,6 +59,37 @@ test("a template saved before, in a project, on this computer or from someone el
     none(theirs.elements, `${name}, read in`); assert.ok(theirs.held > 0, `${name}, read in: said`); none(here.elements, `${name}, applied`); assert.ok(here.held > 0, `${name}, applied: said`);
     assert.ok(templateOnPage(parseComputerTemplates(JSON.stringify([{ geostrixLayoutTemplate: 1, id: "c", ...old }]))[0], { stamp: 1 }).held > 0, `${name}, kept on this computer before: said`);
   }
+});
+
+test("the report's line is left out also when its table was deleted; one the person edited stays", () => {
+  const line = report()[0].elements.find((e) => e.type === "text"), title = report()[0].elements[0];
+  none(templateElements([title, line]).elements, "the line alone"); assert.equal(templateElements([title, line]).held, 1);
+  assert.deepEqual(templateElements([title, { ...line, text: "For the board" }]).elements.map((e) => e.text), ["{project}", "For the board"]);
+  assert.deepEqual(templateElements(report()[0].elements.map((e) => (e.type === "text" && e.made ? { ...e, text: "For the board" } : e))).elements.filter((e) => e.type === "text").map((e) => e.text).filter((t) => /board/.test(t)), ["For the board"], "edited, its table beside it");
+  const { made: _m, ...before } = line; none(templateElements([before, ...report()[0].elements.filter((e) => e.type === "table")]).elements, "a page saved before the mark, its table beside it");
+});
+
+test("a plain table stays with its rows, in the file, read back and applied; the live tables lose their filter only", () => {
+  const plain = { id: "table_5", type: "table", source: "static", title: "Contacts", columns: ["Role", "Name"], rows: [["Geologist", "A. Person"]], x: 1, y: 2, w: 300 };
+  const { used } = roundTrip([plain, { id: "table_6", type: "table", source: "samples", symbol: "Au", holeFilter: HOLE, x: 1, y: 90, w: 300 }]);
+  assert.deepEqual(used.elements[0], { ...plain, id: used.elements[0].id }); assert.equal(used.elements[1].holeFilter, undefined); assert.equal(used.elements[1].symbol, "Au");
+});
+
+test("typed texts that name a hole or a model are counted: whole names, not short ones or bare numbers", () => {
+  const text = (t) => ({ id: "t", type: "text", text: t }), n = (t, names) => textsNaming([text(t)], names);
+  assert.equal(n("Collar of QXH-77, looking north", [HOLE]), 1); assert.equal(n("(QXH-77)", [HOLE]), 1); assert.equal(n("QXH-77.", [HOLE]), 1); assert.equal(n("The Zebra model of 2031", ["Zebra model"]), 1); assert.equal(n("ثقب QXH-77، شمالًا", [HOLE]), 1);
+  for (const t of ["QXH-770", "QXH-77A", "QXH-77-2", "OLD-QXH-77", "qxh"]) assert.equal(n(t, [HOLE]), 0, t);
+  assert.equal(n("QXH-770 and QXH-77", [HOLE]), 1, "a longer name first");
+  for (const name of ["1", "12", "250", "1.5", "Au", "", null, undefined]) assert.equal(n("Figure 1: Au over 12 m at 250 m, 1.5 g/t", [name]), 0, String(name));
+  const page = [text("{project}"), text("At QXH-77"), { ...newTitleBlock("tb", 1, 1), rows: [["Title", "Section of QXH-77"], ["Figure", "4"]] }, { id: "c", type: "callout", text: "Zebra model" }, { id: "k", type: "legend", typed: true, items: [["QXH-77", "#111"], ["Basalt", "#222"]] }];
+  assert.equal(textsNaming(page, [HOLE, "Zebra model", "Au"]), 4); assert.equal(textsNaming(page, []), 0); assert.deepEqual(templateElements(page).elements.length, page.length, "and they stay");
+});
+
+test("wired: a sheet in a project is only ever cleaned as a template", () => {
+  const L = readFileSync(new URL("../src/modules/LayoutModule.jsx", import.meta.url), "utf8"), uses = L.split("\n").filter((l) => /templateElements\(|templateOnPage\(/.test(l));
+  assert.equal(uses.length, 4, uses.join("\n")); // saved, kept on this computer, applied, exported
+  assert.match(L, /checkText\(t\.elements\)/); assert.equal((L.match(/withLeftOut\((?:r|own)\.held, /g) || []).length, 2);
+  for (const f of ["store.jsx", "projectFields.js"]) assert.doesNotMatch(readFileSync(new URL(`../src/lib/${f}`, import.meta.url), "utf8"), /templateElements|templateOnPage/);
 });
 
 test("a picture saved before it was marked is told from a logo and from a dropped picture", () => {

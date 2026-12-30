@@ -9790,6 +9790,7 @@
   "Go to Maps › Terrain": "Ir para Mapas › Terreno",
   "Saved the template \"{name}\", without this project's results ({n} left out).": "O modelo \"{name}\" foi salvo sem os resultados deste projeto ({n} deixado(s) de fora).",
   "See individual frames": "Ver cada moldura",
+  "Check {n} text(s): they name holes or models of this project.": "Confira {n} texto(s): citam furos ou modelos deste projeto.",
   "Left out {n} result(s) of the project it was saved in.": "{n} resultado(s) do projeto em que foi salvo ficaram de fora.",
   "Saved the template \"{name}\" in this project.": "O modelo \"{name}\" foi salvo neste projeto.",
   "Replaced the template \"{name}\" on this computer: every project now offers this version.": "O modelo \"{name}\" foi substituído neste computador: todos os projetos oferecem agora esta versão.",

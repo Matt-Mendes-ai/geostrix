@@ -18,7 +18,7 @@ export function reportPages({ tables, line, format, credit = "", from, stamp = 0
   const page = pagePx(format), w = page.w - 2 * PAGE_MARGIN, foot = (credit ? creditsElement(format, credit).y : page.h - PAGE_MARGIN) - 12, pages = [];
   let els, y;
   const start = () => {
-    els = pages.length ? [] : [{ id: "title", type: "title", x: PAGE_MARGIN, y: 30, text: "{project}", w }, { id: `text_${stamp}`, type: "text", x: PAGE_MARGIN, y: 30 + TITLE_H, w, fontSize: 12, text: own(line) /* in Arabic its full stop stood in front of it: the page is laid out from the left */ }];
+    els = pages.length ? [] : [{ id: "title", type: "title", x: PAGE_MARGIN, y: 30, text: "{project}", w }, { id: `text_${stamp}`, type: "text", x: PAGE_MARGIN, y: 30 + TITLE_H, w, fontSize: 12, text: own(line), made: own(line) /* in Arabic its full stop stood in front of it: the page is laid out from the left */ }];
     y = pages.length ? PAGE_MARGIN : 30 + TITLE_H + textLines(line, w, 12) * 16 + 12;
     pages.push({ elements: els });
   };
