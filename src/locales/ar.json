@@ -18885,7 +18885,7 @@
   "It goes into a .zip you attach to an email.": "يذهب إلى ملف .zip ترفقه برسالة بريد.",
   "Nothing is sent without you.": "لا يُرسل شيء من دونك.",
   "Paste your message here.": "الصق رسالتك هنا.",
-  "Too long for an email link: your message is copied. Paste it into the email.": "رسالتك أطول مما يتسع له رابط البريد. نُسخت: الصقها في البريد.",
+  "Too long for a link: your message is copied. Paste it where asked.": "رسالتك أطول مما يتسع له الرابط. نُسخت: الصقها حيث يُطلب منك.",
   "Your email app should have opened a message to {SUPPORT_EMAIL}.": "يُفترض أن تطبيق البريد لديك فتح رسالة إلى {SUPPORT_EMAIL}.",
   "No email app? Write to {SUPPORT_EMAIL} from your webmail.": "لا تطبيق بريد؟ اكتب إلى {SUPPORT_EMAIL} من بريدك على الويب.",
   "({v}) in your Downloads folder.": "({v}) في مجلد التنزيلات.",

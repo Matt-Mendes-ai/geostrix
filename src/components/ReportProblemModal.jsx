@@ -6,16 +6,19 @@
 // attach the zip (a mailto: link cannot attach files). Nothing is sent by GeoStrix itself.
 // TASKS.csv #6044 — also Feedback in the menu bar: Problem (all of the above, chosen first), Idea or Comment. Those two are one box and an email with that text: no .zip, nothing about the computer.
 // TASKS.csv #6062 — whatever the way in, a text too long for the email link is copied whole and the email asks for it; if it cannot be copied, no .zip is made and no email opens.
+// TASKS.csv #6065 — the same for the public GitHub page: copied first, then the page opens and asks for it.
 import React, { useEffect, useMemo, useState } from "react";
 import { Paperclip, FolderOpen, Mail } from "./icons.js";
 import StepDialog from "./StepDialog.jsx"; // TASKS.csv #4073 — the shared step shell
 import { useStore } from "../lib/store.jsx";
 import { problemReportInfo, saveProblemReport, emailSupport, showReportFile, copyText, SUPPORT_EMAIL } from "../lib/desktop.js";
+import { githubIssue } from "../lib/reportLinks.js";
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
 
 const EMAIL_LIMIT = 20 * 1e6; // most mail services refuse attachments above ~20-25 MB
 const MAX_ATTACH = 100 * 1e6;
 const stamp = () => { const d = new Date(), p = (n) => String(n).padStart(2, "0"); return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`; };
+const intoView = (node) => node?.scrollIntoView?.({ block: "nearest" }); // the step may scroll
 const fmtMB = (b) => `${(b / 1e6).toFixed(b < 1e7 ? 1 : 0)} MB`;
 
 export default function ReportProblemModal({ screenshot, crashed = false, onClose }) {
@@ -24,7 +27,7 @@ export default function ReportProblemModal({ screenshot, crashed = false, onClos
   const [what, setWhat] = useState(given);
   const [kind, setKind] = useState("problem"), problem = kind === "problem", message = !problem && what === given ? "" : what; // #6044: one text for the three, so a change of mind keeps it
   const [sent, setSent] = useState(null), [copied, setCopied] = useState(false); // #6044: { long }, an email was opened
-  const [steps, setSteps] = useState("");
+  const [steps, setSteps] = useState(""), [posted, setPosted] = useState(false); // posted: a long text was copied for the GitHub page
   const [includeShot, setIncludeShot] = useState(!!screenshot);
   const [includeLog, setIncludeLog] = useState(true);
   const [includeProject, setIncludeProject] = useState(false);
@@ -38,14 +41,14 @@ export default function ReportProblemModal({ screenshot, crashed = false, onClos
   useEffect(() => () => { if (shotUrl) URL.revokeObjectURL(shotUrl); }, [shotUrl]);
   const attachBytes = files.reduce((t, f) => t + f.size, 0);
   const errors = (typeof window !== "undefined" && window.__geostrixErrors) || [];
-  const version = info?.app || "?";
+  const version = info?.app || "?", paste = tr("Paste your message here.");
 
   const build = async () => {
     if (!what.trim()) { setError(sayFirst); return; }
     if (attachBytes > MAX_ATTACH) { setError(tr("The attachments are {v} — over 100 MB. Leave the largest video out and share it through a cloud link.", { v: fmtMB(attachBytes) })); return; }
     await run(async () => {
       const fileData = [];
-      for (const f of files) fileData.push({ name: f.name, data: new Uint8Array(await f.arrayBuffer()) });
+      for (const f of files) fileData.push({ name: f.name, data: new Uint8Array(await f.arrayBuffer().catch((err) => { throw new Error(tr("Could not read {name}: {message}", { name: f.name, message: err.message })); })) });
       const { buildProblemReport } = await import("../lib/problemReport.js");
       const { bytes } = buildProblemReport({ what, steps, crashed, info: { ...info, render: window.__geostrixRenderInfo?.() ?? null /* #3620 */ }, screenshot, includeShot, includeLog, includeProject, projectPayload: includeProject ? getProjectPayload() : null, files: fileData, errors, project, userAgent: navigator.userAgent });
       const name = `GeoStrix-report-${stamp()}.zip`, { long, text } = await report(name, bytes.length);
@@ -57,7 +60,7 @@ export default function ReportProblemModal({ screenshot, crashed = false, onClos
       setDone({ name: res.name, path: res.path, size: bytes.length });
     });
   };
-  const run = async (job) => { setBusy(true); setError(null); try { await job(); } catch (err) { setError(err.message || String(err)); } finally { setBusy(false); } };
+  const run = async (job) => { setBusy(true); setError(null); setPosted(false); try { await job(); } catch (err) { setError(err.message || String(err)); } finally { setBusy(false); } };
   const report = async (fileName, bytes) => (await import("../lib/problemReport.js")).problemReportEmail({ what, steps, version, fileName, bytes, emailLimit: EMAIL_LIMIT, paste });
   const mailTo = async ({ subject, body, long }, text) => {
     if (long && text !== null) await copy(text);
@@ -70,6 +73,13 @@ export default function ReportProblemModal({ screenshot, crashed = false, onClos
       const { feedbackEmail } = await import("../lib/problemReport.js");
       await mailTo(feedbackEmail({ kind, text: message, version, paste }), message.trim()); setAt(1);
   });
+  const issue = () => githubIssue({ what, steps, version, paste });
+  const post = (e) => { // a short text: the link itself is followed
+    const { long, text, url } = issue();
+    if (!long || e.button > 1) return;
+    e.preventDefault();
+    if (!busy) run(async () => { await copy(text); window.open(url, "_blank", "noreferrer"); setPosted(true); });
+  };
   const copy = async (text) => { const r = await copyText(text); if (!r?.ok) throw new Error(r?.error); };
 
   const lbl = { fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", display: "block", marginBottom: 4 };
@@ -77,7 +87,7 @@ export default function ReportProblemModal({ screenshot, crashed = false, onClos
   const chk = { display: "flex", alignItems: "flex-start", gap: 6, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", marginBottom: 6 };
   const btn = (primary) => ({ display: "inline-flex", alignItems: "center", gap: 6, padding: "7px 14px", borderRadius: 6, cursor: "pointer", fontSize: "var(--font-size-base)", border: primary ? "1px solid var(--color-success-border)" : "1px solid var(--color-border)", background: primary ? "var(--color-success-bg)" : "var(--color-bg)", color: primary ? "var(--color-success-text)" : "var(--color-text)" });
   // TASKS.csv #4073 (Matt: "similar for all pop up windows") — steps: 1 Describe, 2 Include -> Create report & open email, 3 Send (attach the file and send it)
-  const [at, setAt] = useState(0), paste = tr("Paste your message here.");
+  const [at, setAt] = useState(0);
   useEffect(() => { if (done) setAt(2); }, [done]);
   const heading = tr("Feedback"), sayFirst = tr("Say briefly what went wrong first."), nothingSent = tr("Nothing is sent without you."), mailLine = <>{tr("It opens in your email.")}{" "}{nothingSent}</>; // heading: the dialog's name, seen (not a tooltip)
   const help = (
@@ -89,7 +99,7 @@ export default function ReportProblemModal({ screenshot, crashed = false, onClos
   const picture = tr("A picture of the GeoStrix window{v}", { v: screenshot ? "" : tr(" (not available here)") }), addFiles = tr("Add screenshots or videos…"), close = { label: tr("Done"), onClick: onClose };
   const kinds = { problem: tr("Problem"), idea: tr("Idea"), comment: tr("Comment") };
   const opened = tr("Your email app should have opened a message to {SUPPORT_EMAIL}.", { SUPPORT_EMAIL }), noApp = <p style={{ color: "var(--color-text-muted)", fontSize: "var(--font-size-sm)" }}>{tr("No email app? Write to {SUPPORT_EMAIL} from your webmail.", { SUPPORT_EMAIL })}</p>;
-  const pasteIt = sent?.long && <p><strong>{tr("Too long for an email link: your message is copied. Paste it into the email.")}</strong></p>;
+  const pasteIt = <p><strong>{tr("Too long for a link: your message is copied. Paste it where asked.")}</strong></p>;
   const again = (onClick) => <button type="button" className="gs-btn" onClick={onClick}><Mail size={14} />{" "}{tr("Open the email again")}</button>;
   const describe = { key: "describe", label: tr("Message"), primary: problem ? { label: tr("Next: contents"), disabled: !what.trim() } : { label: tr("Open email"), onClick: send, disabled: busy || !message.trim() }, hint: !problem || what.trim() ? "" : sayFirst, render: () => (
       <div style={{ flex: 1, minWidth: 0 }}>
@@ -98,9 +108,9 @@ export default function ReportProblemModal({ screenshot, crashed = false, onClos
         </div>
         <p style={{ marginTop: 0, fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)", lineHeight: 1.5 }}>{problem && crashed ? `${tr("GeoStrix didn't close normally last time. ")}` : ""}{problem ? <>{tr("It goes into a .zip you attach to an email.")}{" "}{nothingSent}</> : mailLine}</p>
             <label style={lbl} htmlFor="rp-what">{problem ? tr("What went wrong? *") : kind === "idea" ? tr("What would help you?") : kinds.comment}</label>
-            <textarea id="rp-what" rows={problem ? 3 : 6} value={message} onChange={(e) => { setWhat(e.target.value); setCopied(false); }} style={area} placeholder={problem ? tr("e.g. The grade shell never finishes; the window can't be clicked after an import") : undefined} autoFocus />
+            <textarea id="rp-what" rows={problem ? 3 : 6} value={message} onChange={(e) => { setWhat(e.target.value); setCopied(false); setPosted(false); }} style={area} placeholder={problem ? tr("e.g. The grade shell never finishes; the window can't be clicked after an import") : undefined} autoFocus />
             {problem && <><label style={{ ...lbl, marginTop: 10 }} htmlFor="rp-steps">{tr("What were you doing just before? (steps help a lot)")}</label>
-            <textarea id="rp-steps" rows={3} value={steps} onChange={(e) => setSteps(e.target.value)} style={area} placeholder={tr("1. Imported collars.csv 2. Opened Grade shell 3. Clicked Generate…")} /></>}
+            <textarea id="rp-steps" rows={3} value={steps} onChange={(e) => { setSteps(e.target.value); setPosted(false); }} style={area} placeholder={tr("1. Imported collars.csv 2. Opened Grade shell 3. Clicked Generate…")} /></>}
       </div>
     ) };
   const flow = problem ? [describe,
@@ -116,7 +126,7 @@ export default function ReportProblemModal({ screenshot, crashed = false, onClos
                 <span><strong>{tr("The current project")}</strong>{" "}{tr("— off by default: it contains your data (holes, assays, locations). Only tick it if you're happy to share them.")}</span></label>
               <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginTop: 4 }}>
                 <label style={{ ...btn(false), position: "relative" }}>
-                  <Paperclip size={14} />{" "}{addFiles}<input type="file" multiple accept="image/*,video/*,.txt,.log,.csv" onChange={(e) => { setFiles((p) => [...p, ...Array.from(e.target.files || [])]); e.target.value = ""; }} style={{ position: "absolute", inset: 0, opacity: 0, cursor: "pointer" }} aria-label={addFiles} />
+                  <Paperclip size={14} />{" "}{addFiles}<input type="file" multiple accept="image/*,video/*,.txt,.log,.csv" onChange={(e) => { const chosen = Array.from(e.target.files || []); e.target.value = ""; setFiles((p) => [...p, ...chosen]); }} /* #6070: read before the box is cleared */ style={{ position: "absolute", inset: 0, opacity: 0, cursor: "pointer" }} aria-label={addFiles} />
                 </label>
                 <span style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{tr("Record the screen with Win + Alt + R or the Snipping Tool.")}</span>
               </div>
@@ -131,14 +141,15 @@ export default function ReportProblemModal({ screenshot, crashed = false, onClos
                 <div style={{ marginTop: 4, lineHeight: 1.5 }}>{tr("GeoStrix {version}{v}{v2}{v3}{v4}. {v5} No passwords, no account details.", { version, v: info?.os ? ` · ${info.os}` : "", v2: info?.memoryGB ? tr(" · {total} GB RAM", { total: info.memoryGB.total }) : "", v3: info?.cpu ? ` · ${info.cpu}` : "", v4: info?.display ? ` · display ${info.display}` : "", v5: errors.length ? tr("{errors} error(s) recorded this session.", { errors: errors.length }) : tr("No errors recorded this session.") })}</div>
               </details>
             </div>
-              <a href={`https://github.com/Matt-Mendes-ai/geostrix/issues/new?title=${encodeURIComponent(what.trim().slice(0, 80))}&body=${encodeURIComponent(`${what.trim()}\n\n**What I was doing**\n${steps.trim()}\n\nGeoStrix ${version}`)}`} target="_blank" rel="noreferrer" style={{ display: "inline-block", marginTop: 8, fontSize: "var(--font-size-sm)" }}>{tr("Or report it on GitHub (public)")}</a>
+              <a href={issue().url} onClick={post} onAuxClick={post} target="_blank" rel="noreferrer" style={{ display: "inline-block", marginTop: 8, fontSize: "var(--font-size-sm)" }}>{tr("Or report it on GitHub (public)")}</a>
+              {posted && <div role="status" ref={intoView}>{pasteIt}</div>}
       </div>
     ) },
     { key: "send", label: tr("Email"), primary: close, render: () => (
       <div style={{ flex: 1, minWidth: 0, fontSize: "var(--font-size-base)", lineHeight: 1.5 }}>
         {done && (<>
             <p style={{ marginTop: 0 }}><strong>{tr("Saved {name}", { name: done.name })}</strong>{" "}{tr("({v}) in your Downloads folder.", { v: fmtMB(done.size) })}{" "}{opened}</p>
-            {pasteIt}
+            {sent?.long && pasteIt}
             <p><strong>{tr("Attach the file to that email before you send it")}</strong>{" "}{tr("— GeoStrix can't attach it for you.{v}", { v: done.size > EMAIL_LIMIT ? tr(" It is too big for most email services: upload it to a cloud drive and paste the link into the email instead.") : "" })}</p>
             {noApp}
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
@@ -151,7 +162,7 @@ export default function ReportProblemModal({ screenshot, crashed = false, onClos
   ] : [describe, { key: "sent", label: tr("Email"), hint: "", primary: close, render: () => (
       <div style={{ flex: 1, minWidth: 0, fontSize: "var(--font-size-base)", lineHeight: 1.5 }}>
         <p style={{ marginTop: 0 }}>{opened}</p>
-        {pasteIt}
+        {sent?.long && pasteIt}
         {noApp}
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <button type="button" className="gs-btn" onClick={() => copy(message.trim()).then(() => setCopied(true), (err) => setError(err.message))}>{copied ? tr("Copied") : tr("Copy")}</button>
