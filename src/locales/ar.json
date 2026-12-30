@@ -15902,7 +15902,7 @@
   "{n} contact(s) with a younger unit under an older one (an overturned or repeated limb) were given to the older unit's top.": "نُسب {n} تماس لوحدة أحدث تحت وحدة أقدم (جناح مقلوب أو مكرر) إلى السطح العلوي للوحدة الأقدم.",
   "Incrop lines": "خطوط التكشف",
   "How far the surfaces pass from the logged contacts": "المسافة النموذجية بين الأسطح والتماسات المسجّلة",
-  "{n} outcrop bedding measurement(s) were used only to find folds and their axis, not in the surfaces.": "استُخدم {n} من قياسات التطبق في المكاشف لاكتشاف الطيات ومحورها فقط، لا في الأسطح.",
+  "{n} of {all} outcrop bedding measurement(s), those near the stack's holes, helped find folds and their axis; none are in the surfaces.": "{n} من {all} قياس(ات) تطبق في المكاشف، وهي القريبة من ثقوب التتابع، ساعدت في إيجاد الطيات ومحورها؛ ولا يدخل أي منها في الأسطح.",
   "Folded layers: bedding dips both ways about one fold axis. Conformable, one surface per unit, models them.": "طبقات مطوية: يميل التطبق في الاتجاهين حول محور طي واحد. نمط متوافق، سطح واحد لكل وحدة، يمثلها.",
   "Folded layers: units repeat down {r} of {h} holes and bedding dips both ways. Conformable, one surface per unit, models them.": "طبقات مطوية: تتكرر الوحدات في {r} من {h} ثقوب ويميل التطبق في الاتجاهين. نمط متوافق، سطح واحد لكل وحدة، يمثلها.",
   "Folded layers: units repeat down {r} of {h} holes and {n} bedding picks are overturned. Conformable, one surface per unit, models them.": "طبقات مطوية: تتكرر الوحدات في {r} من {h} ثقوب و{n} من قياسات التطبق مقلوبة. نمط متوافق، سطح واحد لكل وحدة، يمثلها.",

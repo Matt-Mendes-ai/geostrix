@@ -61,6 +61,24 @@ export function strongGirdle(planes, { minSteep = 20, maxGap = 0.4, bed = beddin
   return gaps.length > 2 && gaps[1] <= maxGap * (180 - gaps[0]);
 }
 
+// TASKS.csv #6107 (Codex's structural review) — the bedding that says something about ONE stack. It was all the project's: six picks in holes of another target turned a stack that
+// repeats down its holes into 'folded layers'. Now: the picks of the holes that log two or more of its units (the holes stackRepeats counts: each has a contact the stack is fitted to),
+// at any depth, for the layers under and over the stack fold with it; and the outcrop beds inside the model box of those holes in plan: their traces and the box's own margin (15 % of
+// its longer side, 500 m at most). In plan, for an outcrop lies above the contacts.
+// rows: the log; kOf: code -> stack unit; picks: [{ hole_id, dip, azimuth, overturned }]; outcrop: [{ x, y, dip, dipDir }]; planOf(hole_id) -> [{ x, y }] or null -> { planes, outcrop: how many of them }
+export function stackBedding({ rows, kOf, picks, outcrop, planOf }) {
+  const units = new Map();
+  for (const r of rows || []) { const k = kOf.get(r.value); if (k !== undefined && Number(r.to) > Number(r.from)) (units.get(r.hole_id) || units.set(r.hole_id, new Set()).get(r.hole_id)).add(k); }
+  const holes = new Set([...units].filter(([, u]) => u.size > 1).map(([id]) => id));
+  const planes = (picks || []).filter((p) => holes.has(p.hole_id)).map((p) => ({ dip: p.dip, dipDir: p.azimuth, overturned: p.overturned }));
+  if (!outcrop?.length) return { planes, outcrop: 0 };
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const id of holes) for (const p of planOf(id) || []) { if (p.x < x0) x0 = p.x; if (p.x > x1) x1 = p.x; if (p.y < y0) y0 = p.y; if (p.y > y1) y1 = p.y; }
+  const m = Math.min(500, 0.15 * Math.max(x1 - x0, y1 - y0));
+  const near = outcrop.filter((r) => r.x >= x0 - m && r.x <= x1 + m && r.y >= y0 - m && r.y <= y1 + m);
+  return { planes: [...planes, ...near.map((r) => ({ dip: r.dip, dipDir: r.dipDir }))], outcrop: near.length };
+}
+
 // repeats: stackRepeats' { holes, repeating } (holes logging 2+ stack units; holes where one comes back after another).
 // -> { folded, by: "dips" | "overturned" | "girdle" | null, ...beddingBothWays }
 export function foldedLayers(repeats, planes, opts) {

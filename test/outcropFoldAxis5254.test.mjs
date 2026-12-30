@@ -42,9 +42,9 @@ test("#5254 no fold and no axis on a gently dipping pile with stations", () => {
 
 test("#5254 wiring: the stations feed the fold check, the notice says so, the stereonet beside an offer shows both sets", () => {
   const runs = readFileSync(new URL("../src/modules/viewer/modellingRuns.js", import.meta.url), "utf8");
-  assert.match(runs, /\.\.\.outcropBeddingRows\(surfaceStructures\)\.map\(\(r\) => \(\{ dip: r\.dip, dipDir: r\.dipDir \}\)\),\r?\n\s*\];\r?\n\s*const reps = stackRepeats\([^\n]*foldedLayers\(reps, planes\)/);
+  assert.match(runs, /const outcrop = outcropBeddingRows\(surfaceStructures\)/); assert.match(runs, /planes = bed\.planes;\r?\n\s*outcropNear = bed\.outcrop;\r?\n\s*const reps = stackRepeats\(rows, kOf, targets\.length\), f = foldedLayers\(reps, planes\);/); // #6107
   assert.match(runs, /axis: foldAxis\(planes\)/);
-  const key = "{n} outcrop bedding measurement(s) were used only to find folds and their axis, not in the surfaces.";
+  const key = "{n} of {all} outcrop bedding measurement(s), those near the stack's holes, helped find folds and their axis; none are in the surfaces.";
   assert.ok(runs.includes(`notice("${key}"`));
   assert.ok(!runs.includes("were not used: the stack takes its orientations"), "the old wording is gone");
   for (const l of ["es", "pt", "fr", "ar"]) {

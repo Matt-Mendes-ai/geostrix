@@ -25,7 +25,7 @@ import { taskSlot, rampProgress } from "../../lib/taskSlot.js"; // TASKS.csv #23
 import { landed, isProjectGone, noJob } from "../../lib/projectJobs.js"; // TASKS.csv #3953 — a run delivers only into the project it started in
 import { metresBlock } from "../../lib/metresBlock.js"; // TASKS.csv #5340
 import { stackOrderFromHoles, stackRepeats } from "../../lib/stackOrderFromHoles.js"; // TASKS.csv #2382; repeats: #2532
-import { foldedLayers } from "../../lib/foldedLayers.js"; // TASKS.csv #5244
+import { foldedLayers, stackBedding } from "../../lib/foldedLayers.js"; // TASKS.csv #5244
 import { foldAxis } from "../../lib/foldTrend.js"; // TASKS.csv #5251
 import { setFoldOffer, nextFoldOffer } from "../../lib/viewer/foldOffer.js";
 import { runOwner, landAway, asShown, OWN_SURFACE_TYPES } from "../../lib/interpretations.js"; // TASKS.csv #5322
@@ -1881,16 +1881,20 @@ export function createModellingRuns(ctx, mcRef) {
     // TASKS.csv #5244 — units that repeat down the holes with bedding dipping both ways (or marked overturned) are folded layers, not a steep
     // body, interbeds or veins: said once, and the advice that reads the repeats otherwise is left out (lib/foldedLayers.js). Raw codes and
     // groups only (a modelling code already splits a repeated unit); not for the layer-cake, which has no fold to offer
+    let outcropNear = 0; // #6107
     const fold = (() => {
       if (cake || targets.some((t) => t && typeof t === "object" && t.kind === "mcode")) return null;
       const kOf = new Map();
       targets.forEach((t, k) => { if (t) (typeof t === "object" ? t.codes || [] : [t]).forEach((c) => { if (!kOf.has(c)) kOf.set(c, k); }); });
       const useTypes = new Set(orientTypes);
-      const planes = [
-        ...(layers.structure || []).filter((s) => useTypes.has(String(s.value))).map((s) => ({ dip: s.dip, dipDir: s.azimuth, overturned: s.overturned === true || isOverturnedValue(s.overturned) })),
-        ...outcropBeddingRows(surfaceStructures).map((r) => ({ dip: r.dip, dipDir: r.dipDir })),
-      ];
-      const reps = stackRepeats(layers.litho || [], kOf, targets.length), f = foldedLayers(reps, planes);
+      // #6107 — the bedding of the holes and the ground this stack models (lib/foldedLayers.js), inside the domain when one is set, as its contacts are
+      const domain = (domains || []).find((d) => d.id === modelDomainId), o = originRef.current;
+      const rows = filterRowsByDomain(layers.litho || [], traces, (r) => (Number(r.from) + Number(r.to)) / 2, pointInDomain);
+      const picks = filterRowsByDomain((layers.structure || []).filter((s) => useTypes.has(String(s.value))), traces, (s) => s.depth, pointInDomain);
+      const outcrop = outcropBeddingRows(surfaceStructures).map((r) => ({ ...r, x: Number(r.x), y: Number(r.y) })).filter((r) => !domain || r.z == null || r.z === "" || !Number.isFinite(Number(r.z)) || pointInDomain({ x: r.x - o.x, y: Number(r.z) - o.z, z: o.y - r.y }, domain, implicitMeshesRef.current));
+      const bed = stackBedding({ rows, kOf, picks: picks.map((s) => ({ ...s, overturned: s.overturned === true || isOverturnedValue(s.overturned) })), outcrop, planOf: (id) => traceOfHole(traces, id)?.pts.map((p) => { const q = sceneToApi(p); return { x: q.x + o.x, y: q.y + o.y }; }) }), planes = bed.planes;
+      outcropNear = bed.outcrop;
+      const reps = stackRepeats(rows, kOf, targets.length), f = foldedLayers(reps, planes);
       return f.folded ? { ...f, holes: reps.holes, repeating: reps.repeating, axis: foldAxis(planes) /* #5251 */ } : null;
     })();
     // TASKS.csv #5251 — with a bedding girdle, a fold trend is on offer in the Strat. stack pane (lib/foldTrend.js); never applied unasked.
@@ -2069,7 +2073,7 @@ export function createModellingRuns(ctx, mcRef) {
     if (faultWarnings.length) setNotices((p) => [...p, ...faultWarnings]);
     // TASKS.csv #5243 — outcrop bedding stations are not orientations of the stack (#5245, #5250: they worsen it); the run says so instead of
     // ignoring them silently. #5254: they do count toward the fold check (#5244) and its axis (#5251), which the notice says
-    if (!cake) { const outcropBed = outcropBeddingRows(surfaceStructures).length; if (outcropBed) setNotices((p) => [...p, notice("{n} outcrop bedding measurement(s) were used only to find folds and their axis, not in the surfaces.", { n: outcropBed })]); }
+    if (!cake) { const outcropBed = outcropBeddingRows(surfaceStructures).length; if (outcropBed) setNotices((p) => [...p, notice("{n} of {all} outcrop bedding measurement(s), those near the stack's holes, helped find folds and their axis; none are in the surfaces.", { n: outcropNear, all: outcropBed })]); }
   };
 
   // TASKS.csv #817 — a stratigraphic model from the surface geology ALONE (no drillholes needed). Matt: "I wanna have a
