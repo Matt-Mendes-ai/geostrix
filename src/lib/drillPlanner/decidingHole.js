@@ -86,6 +86,9 @@ function pointAt(trace, md, hint) {
 }
 const lengthOf = (hole) => Number(hole.length) > 0 ? Number(hole.length) : hole.trace?.[hole.trace.length - 1]?.md || 0;
 
+// TASKS.csv #6098, #6099 — a sample stands for the step below it, and at the toe only for what is left of the hole
+const metresAt = (md, step, length) => Math.max(0, Math.min(step, length - md));
+
 // every `step` m down the hole: { md, d, a, b } (a, b: the unit each interpretation has there, the likeliest one for an ensemble)
 export function profileHole(hole, A, B, { step = STEP_M } = {}) {
   const L = lengthOf(hole), hint = { i: 0 }, samples = [];
@@ -100,7 +103,11 @@ export function profileHole(hole, A, B, { step = STEP_M } = {}) {
 // runs of disagreeing samples at least minRun long -> [{ from, to }] (md; `to` is the end of the last sample's step)
 export function countedRuns(prof, minRun) {
   const runs = []; let from = null, last = null;
-  const close = () => { if (from != null && last - from + prof.step >= minRun - 1e-9) runs.push({ from, to: Math.min(prof.length, last + prof.step) }); from = null; };
+  const close = () => { // cut to the hole first, then held to the limit: 8 m at the toe passed as 10
+    const to = from == null ? 0 : last + metresAt(last, prof.step, prof.length);
+    if (from != null && to - from >= minRun - 1e-9) runs.push({ from, to });
+    from = null;
+  };
   for (const s of prof.samples) {
     if (s.d >= DISAGREE) { if (from == null) from = s.md; last = s.md; } else close();
   }
@@ -114,7 +121,7 @@ export function scoreHole(hole, A, B, { step = STEP_M, rates = null, type = "" }
   const runs = countedRuns(prof, minRun);
   const inRun = (md) => runs.some((r) => md >= r.from - 1e-9 && md < r.to - 1e-9);
   let metres = 0;
-  for (const s of prof.samples) if (inRun(s.md)) metres += s.d * step;
+  for (const s of prof.samples) if (inRun(s.md)) metres += s.d * metresAt(s.md, step, prof.length);
   const { cost, money } = holeCost({ length: prof.length }, rates, { type });
   return { id: hole.id, score: cost > 0 ? metres / cost : 0, metres, cost, money, runs, decidesBy: runs.length ? runs[0].to : null, length: prof.length, prof };
 }

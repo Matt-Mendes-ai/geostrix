@@ -33,3 +33,14 @@ test("#6097 the best holes carry both: the English text for the notes and the ru
   assert.deepEqual(r.columns.b, [{ name: "Host", from: 0, to: 30 }, { name: "Sheet", from: 30, to: 90 }, { name: null, from: 90, to: 150 }]);
   assert.deepEqual([r.metres, r.decidesBy, r.score], [60, 90, 0.4]);
 });
+
+test("#6098 a run at the toe is cut to the hole first, then held to the limit; the metres are the cut run's", () => {
+  for (const [m, counts] of [[8, false], [10, true], [12, true]]) for (const L of [100, 150]) {
+    const toe = score(host, sheetIn(L - m), L), mid = score(host, sheetIn(60, 60 + m), L);
+    assert.equal(toe.metres, counts ? m : 0, `${m} m at the toe of ${L} m`); assert.equal(mid.metres, toe.metres, "as much as the same run mid-hole"); assert.equal(toe.decidesBy, counts ? L : null);
+  }
+  for (const [L, from] of [[147, 138], [147, 136], [148, 140], [148, 138], [149, 140], [149, 138], [151, 142], [151, 140]]) { // 8 to 11 m, in lengths the 2 m step does not divide too
+    const m = L - from, r = score(host, sheetIn(from), L); assert.deepEqual([r.metres, r.runs], m >= 10 ? [m, [{ from, to: L }]] : [0, []], `${m} m at the toe of ${L} m`);
+  }
+  for (const L of [147, 148, 149, 150, 151]) { const r = score(host, () => 2, L); assert.equal(r.metres, L); assert.equal(r.score, 1, `all of ${L} m: 100 %, never more`); }
+});
