@@ -26,8 +26,8 @@ test("what an import changed: intervals updated, values changed, the holes", () 
   assert.deepEqual(assayChanges(before, before), { updated: 0, valuesChanged: 0, rowsChanged: 0, holes: [] });
 });
 test("wired: shells and estimates stamp the assays they read (not a log), the notice, the badges, four languages", () => {
-  assert.match(read("../src/modules/viewer/modellingRuns.js"), /\.\.\.\(numSrc \? \{\} : \{ assayStamp: assayStamp\(assays\) \}\)/);
-  assert.match(read("../src/components/GradeEstimationModal.jsx"), /\.\.\.\(sourceData \? \{\} : \{ assayStamp: assayStamp\(assaysProp\) \}\)/);
+  assert.match(read("../src/modules/viewer/modellingRuns.js"), /\.\.\.\(numSrc \? \{\} : \{ assayStamp: await stamped \}\)/);
+  assert.match(read("../src/components/GradeEstimationModal.jsx"), /\.\.\.\(sourceData \? \{\} : \{ assayStamp: await stamped \}\)/);
   assert.match(read("../src/modules/GeochemModule.jsx"), /const chg = assayChanges\(assays, mergeRes\.rows\);/); assert.match(read("../src/modules/GeochemModule.jsx"), /chg\.valuesChanged \? tr\(/);
   assert.match(read("../src/components/BlockModelOne.jsx"), /<AssayStaleBadge params=\{model\.params\} \/>/); assert.match(read("../src/components/GradeTonnageModal.jsx"), /extra=\{<AssayStaleBadge params=\{model\.params\} \/>\}/);
   for (const l of ["es", "pt", "fr", "ar"]) { const d = JSON.parse(read(`../src/locales/${l}.json`)); for (const k of ["assays changed", "Made from assays that have changed since (re-imported, corrected or edited): its values may differ from the assays now. Run it again to use the assays as they are."]) assert.ok(d[k], `${l}: ${k.slice(0, 30)}`); }

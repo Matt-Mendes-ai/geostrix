@@ -51,5 +51,7 @@ export function originStates(hole, origin, models = [], stamp = null) {
   if (predictionState(hole) === "moved") out.push("moved");
   return out;
 }
+// TASKS.csv #6087 — whether the assays' stamp decides anything for this hole: asked while it is not known yet
+export const stampMatters = (hole, origin, models) => originStates(hole, origin, models, "?").includes("assays");
 // "that shell" or "that model": a cut-off belongs to a grade shell, except where the cut-off is a program's own
 export const isShellOrigin = (o) => (o?.kind === "undrilled" || o?.kind === "shell") && o.cutoff != null;

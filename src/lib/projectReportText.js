@@ -79,7 +79,7 @@ export function reportCsvRows({ models, holes, earlier = 0 }) {
     const rows = [], kind = (m) => (m.kind === "imported" || (m.kind === "block" && fileLabel(m.source)) ? "Imported" : kindText(m));
     if (models.length) {
       rows.push([], ["[MODELS (not a resource estimate)]"], ["Model", "Kind", "Made from", "Limit", "Made on", "State"]);
-      for (const m of models) rows.push([m.name, kind(m), plain(madeFrom(m).join("; ")), plain(limitText(m)), m.date ? localDate(new Date(m.date)) : "", m.stale ? STATE.assays : "current"]);
+      for (const m of models) rows.push([m.name, kind(m), plain(madeFrom(m).join("; ")), plain(limitText(m)), m.date ? localDate(new Date(m.date)) : "", m.stale == null ? "" : m.stale ? STATE.assays : "current"]);
       if (earlier) rows.push([`Earlier runs not listed: ${earlier}`]);
       rows.push([], ["[MODEL CHECKS]"], ["Model", "Check", "Result", "Unit", "Of"]);
       for (const m of models) for (const c of checkLines(m)) rows.push([m.name, plain(c.check).replace("Hole-out check, typical", "Hole-out typical"), c.value === "" ? "" : Number(plain(c.value)), c.unit, plain(c.of)]);
