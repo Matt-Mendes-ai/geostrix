@@ -86,8 +86,9 @@ With these, five interpretations of a typical project add a few MB to the file a
 ## 5. Comparing two (#5302)
 
 **Common grid.** The two blocks are resampled to one grid: the ground both model boxes cover, at the finer of the two cell sizes, with cells
-above the terrain left out (as #1029 does for the ensemble). What only one box covers is no difference in the geology: its volume stands
-under the table, only when there is any (#6104). Units are matched **by name**, not by block id, so two strat orders over the same units
+above the terrain left out (as #1029 does for the ensemble). Which places differ is one rule for Compare and the Deciding hole
+(`lib/unitStates.js`). What only one model covers or names is no difference in the geology: its volume stands under the table, only when there is
+any (#6104). Units are matched **by name**, not by block id, so two strat orders over the same units
 compare correctly. A unit present in only one is its own row.
 
 **Difference measure.** Per cell: same unit or not. Summed:

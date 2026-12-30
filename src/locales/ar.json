@@ -16264,7 +16264,7 @@
   "Interpretation B": "التفسير ب",
   "Not solved yet": "لم يُحَلّ بعد",
   "{pct}% differs": "يختلف {pct}%",
-  "Only {name}: {v} Mm³": "فقط {name}: {v} مليون م³",
+  "Only {name}: {v}": "فقط {name}: {v}",
   "To the mine grid \"{name}\"": "إلى شبكة المنجم «{name}»",
   "To the mine grid": "إلى شبكة المنجم",
   "Write the copy in the mine grid's coordinates, through its tie.": "اكتب النسخة بإحداثيات شبكة المنجم عبر ربطها.",

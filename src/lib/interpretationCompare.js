@@ -6,7 +6,12 @@
 // difference in the geology: it is given beside the share (onlyA, onlyB), never in it.
 // A cell whose centre is above the terrain is left out (as the ensemble does, #1029). Units are matched by NAME, not by block code, so two strat
 // orders over the same units compare correctly; a unit only one has is its own row / column. "No unit" inside both boxes (above every top) is a row /
-// column of its own ("" in the lists). A cell where both have no unit is left out of every sum.
+// column of its own ("" in the lists).
+// Which places differ is the one rule of unitStates.js, the Deciding hole's too (#6105): both models say something there and both can not be true. A place
+// where they differ or name the same unit is in the share; one that only one model names (the other was cut there, or has no such unit and says only "not
+// mine") is not: its volume joins what that model alone covers. The rest is in no sum.
+
+import { namedUnits, ownUnits, stateOf, unitsDiffer } from "./unitStates.js";
 
 export const NONE = "";
 export const MAX_CELLS = 2_000_000; // 96³ is about 885,000: two at the slider's maximum still fit; a finer common grid is coarsened to this
@@ -28,7 +33,7 @@ export function commonGrid(a, b, maxCells = MAX_CELLS) {
 
 // the volume of u's units below the terrain that lies outside the other's box, m³: each of u's own cells less its part inside that box
 function onlyVolume(u, other, groundAt) {
-  const [nx, ny, nz] = u.dims, vol = u.cell[0] * u.cell[1] * u.cell[2];
+  const units = namedUnits(u), [nx, ny, nz] = u.dims, vol = u.cell[0] * u.cell[1] * u.cell[2];
   const inside = [0, 1, 2].map((k) => Array.from({ length: u.dims[k] }, (_, i) => { // the part of row i, 0 to 1, in the other's box
     const lo = u.origin[AXES[k]] + i * u.cell[k], f = (Math.min(lo + u.cell[k], top(other, k)) - Math.max(lo, other.origin[AXES[k]])) / u.cell[k];
     return f > 1 - 1e-6 ? 1 : f < 1e-6 ? 0 : f;
@@ -40,7 +45,7 @@ function onlyVolume(u, other, groundAt) {
     for (let iz = 0; iz < nz; iz++) {
       if (Number.isFinite(g) && u.origin.z + (iz + 0.5) * u.cell[2] > g) break;
       const c = u.codes[(ix * ny + iy) * nz + iz];
-      if (c && (u.units[c - 1] ?? NONE) !== NONE) cells += 1 - fxy * inside[2][iz];
+      if (c && (units[c - 1] ?? NONE) !== NONE) cells += 1 - fxy * inside[2][iz];
     }
   }
   return cells * vol;
@@ -48,22 +53,24 @@ function onlyVolume(u, other, groundAt) {
 
 // the unit label of block u at a world point, or NONE outside its box / where it has no unit
 export function labelAt(u, x, y, z) {
+  const c = codeAt(u, x, y, z);
+  return c ? (namedUnits(u)[c - 1] ?? NONE) : NONE; // the names the table has: a section's colours read this
+}
+function codeAt(u, x, y, z) {
   const ix = Math.floor((x - u.origin.x) / u.cell[0]), iy = Math.floor((y - u.origin.y) / u.cell[1]), iz = Math.floor((z - u.origin.z) / u.cell[2]);
-  if (ix < 0 || iy < 0 || iz < 0 || ix >= u.dims[0] || iy >= u.dims[1] || iz >= u.dims[2]) return NONE;
-  const c = u.codes[(ix * u.dims[1] + iy) * u.dims[2] + iz];
-  return c ? (u.units[c - 1] ?? NONE) : NONE;
+  if (ix < 0 || iy < 0 || iz < 0 || ix >= u.dims[0] || iy >= u.dims[1] || iz >= u.dims[2]) return 0;
+  return u.codes[(ix * u.dims[1] + iy) * u.dims[2] + iz];
 }
 
 // a, b: unitBlockOf results; groundAt(x, y): the terrain's elevation there (NaN / null where there is none), optional.
 // -> { grid, names: unit names in order (A's, then B's own; NONE last), a, b: Uint16Array per common cell (index into names + 1; 0 left out),
 //      m3: square volume table (rows A, columns B, in names' order), perUnit: [{ unit, a, b, diff }], totalM3, differM3, share, differ: Uint8Array,
-//      onlyA, onlyB: m³ of units only that one's box covers }. share: null where the boxes share no ground
+//      onlyA, onlyB: m³ of units only that one names, in its own box or in both }. share: null where there is no ground both speak of
 export function compareBlocks(a, b, { groundAt = null, maxCells = MAX_CELLS } = {}) {
   const grid = commonGrid(a, b, maxCells), [nx, ny, nz] = grid.dims, [dx, dy, dz] = grid.cell, vol = dx * dy * dz;
-  const names = [...a.units.filter((u) => u != null && u !== NONE)];
-  for (const u of b.units) if (u != null && u !== NONE && !names.includes(u)) names.push(u);
-  names.push(NONE);
-  const idx = new Map(names.map((n, i) => [n, i])), none = idx.get(NONE), k = names.length;
+  const la = namedUnits(a), lb = namedUnits(b), ownA = ownUnits(a), ownB = ownUnits(b), names = [...new Set([...ownA, ...ownB, NONE])];
+  const idx = new Map(names.map((n, i) => [n, i])), k = names.length;
+  let aloneA = 0, aloneB = 0; // cells in both boxes that one model alone names
   const n = nx * ny * nz, A = new Uint16Array(n), B = new Uint16Array(n), differ = new Uint8Array(n), counts = new Float64Array(k * k);
   for (let ix = 0; ix < nx; ix++) {
     const x = grid.origin.x + (ix + 0.5) * dx;
@@ -72,10 +79,11 @@ export function compareBlocks(a, b, { groundAt = null, maxCells = MAX_CELLS } = 
       for (let iz = 0; iz < nz; iz++) {
         const z = grid.origin.z + (iz + 0.5) * dz;
         if (z > ground) continue;
-        const ia = idx.get(labelAt(a, x, y, z)), ib = idx.get(labelAt(b, x, y, z));
-        if (ia === none && ib === none) continue;
+        const sa = stateOf(la, codeAt(a, x, y, z)), sb = stateOf(lb, codeAt(b, x, y, z)), other = unitsDiffer(sa, sb, ownA, ownB);
+        if (!other && (sa !== sb || !sa)) { if (sa) aloneA++; else if (sb) aloneB++; continue; }
+        const ia = idx.get(sa), ib = idx.get(sb);
         const c = (ix * ny + iy) * nz + iz;
-        A[c] = ia + 1; B[c] = ib + 1; differ[c] = ia === ib ? 0 : 1;
+        A[c] = ia + 1; B[c] = ib + 1; differ[c] = other ? 1 : 0;
         counts[ia * k + ib]++;
       }
     }
@@ -87,7 +95,7 @@ export function compareBlocks(a, b, { groundAt = null, maxCells = MAX_CELLS } = 
     const i = idx.get(unit), va = m3[i].reduce((t, v) => t + v, 0), vb = m3.reduce((t, row) => t + row[i], 0);
     return { unit, a: va, b: vb, diff: vb - va };
   });
-  return { grid, names, a: A, b: B, m3, perUnit, totalM3, differM3, share: totalM3 ? differM3 / totalM3 : n ? 0 : null, differ, onlyA: onlyVolume(a, b, groundAt), onlyB: onlyVolume(b, a, groundAt) };
+  return { grid, names, a: A, b: B, m3, perUnit, totalM3, differM3, share: totalM3 ? differM3 / totalM3 : null, differ, onlyA: aloneA * vol + onlyVolume(a, b, groundAt), onlyB: aloneB * vol + onlyVolume(b, a, groundAt) };
 }
 
 // the table's largest off-diagonal entries, for the pane: [{ a, b, m3 }] (NONE for no unit), largest first

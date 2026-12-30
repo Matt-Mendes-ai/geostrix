@@ -1,6 +1,6 @@
 // TASKS.csv #5302a — Compare's numbers, in the Strat. stack pane under the interpretation row (not over the view): the share of the box where the two
 // differ, and the volume table (rows: A's unit, columns: B's unit, Mm³; the diagonal agrees). Its totals are each unit's volume in A and in B.
-// TASKS.csv #6104 — all of it on the ground both boxes cover; under it, what only one of them covers, when there is any.
+// TASKS.csv #6104 — all of it on the ground both models speak of; under it, what only one of them names, when there is any.
 import { t as tr } from "../../lib/i18n.js";
 import { NONE } from "../../lib/interpretationCompare.js";
 import { fig } from "../../lib/metreUnits.js"; // TASKS.csv #5334
@@ -34,7 +34,7 @@ export default function CompareTable({ r, nameA, nameB }) {
           </tbody>
         </table>
       </div>}
-      {[[nameA, r.onlyA], [nameB, r.onlyB]].map(([name, v], k) => Number(mm3(v)) > 0 && <div key={k} style={{ marginTop: 4, overflowWrap: "anywhere" }}>{tr("Only {name}: {v} Mm³", { name, v: fig(mm3(v)) })}</div>)}
+      {[[nameA, r.onlyA], [nameB, r.onlyB]].map(([name, v], k) => Number(mm3(v)) > 0 && <div key={k} style={{ marginTop: 4, overflowWrap: "anywhere" }}>{tr("Only {name}: {v}", { name, v: `${fig(mm3(v))} Mm³` })}</div>)}
     </div>
   );
 }

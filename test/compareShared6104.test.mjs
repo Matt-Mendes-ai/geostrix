@@ -9,7 +9,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { build } from "esbuild";
 import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
-import { compareBlocks, commonGrid, differCells, NONE } from "../src/lib/interpretationCompare.js";
+import { compareBlocks, commonGrid, differCells, labelAt } from "../src/lib/interpretationCompare.js";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), ".."), cache = path.join(root, "node_modules/.cache"); mkdirSync(cache, { recursive: true });
 const dir = mkTemp(path.join(cache, "gs-compare6104-")), out = path.join(dir, "t.mjs"); test.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -45,9 +45,20 @@ test("#6104 other cell sizes, a shifted box: the same share both ways, and the v
   near(differCells(moved).a.length * moved.grid.cell.reduce((p, c) => p * c, 1), moved.differM3, "the red cells are the table's volume");
   assert.deepEqual(commonGrid(wide, coarse, 500), commonGrid(coarse, wide, 500), "and on a coarsened grid");
 });
-test("#6104 no unit INSIDE both boxes stays a difference; air and ground with no unit are in nobody's volume", () => {
-  const open = mk([20, 10, 40], [5, 5, 5], (x, y, z) => (z < 120 ? "Lower" : null)), r = swapped(small, open);
-  assert.equal(r.m3[0][r.names.indexOf(NONE)], 50 * 50 * 80); near(r.share, 0.4); near(r.onlyB, 50 * 50 * 120);
+// the shared rule (unitStates.js, the Deciding hole's too). A block with a null label: the cells of code 1 are "none of my units"
+const rest = (units, unit, more = {}) => { const labels = units.map((u) => u ?? "?"), b = mk([10, 10, 40], [5, 5, 5], unit, undefined, labels); return { ...b, units, ...more }; };
+test("#6104 inside both boxes, a model that says 'none of mine': a difference where it has the unit, the other's own volume where it has not", () => {
+  const above = rest([null, "Lower"], (x, y, z) => (z < 120 ? "Lower" : "?")), r = swapped(small, above); // Upper is not a unit of the second: above Lower may well be Upper
+  assert.equal(r.share, 0); near(r.totalM3, 50 * 50 * 120); near(r.onlyA, 50 * 50 * 80); assert.equal(r.onlyB, 0);
+  const has = rest([null, "Lower", "Upper"], (x, y, z) => (z < 120 ? "Lower" : x < 1025 ? "?" : "Upper")), q = swapped(small, has); // it has Upper, and says it is not in the west half
+  near(q.differM3, 25 * 50 * 80); near(q.share, 0.2); assert.deepEqual([q.onlyA, q.onlyB], [0, 0]);
+  const named = swapped(small, { ...above, upper: "Upper" }); assert.equal(named.share, 0); near(named.totalM3, 5e5, "the run named the cells above its top"); assert.equal(named.onlyA, 0); assert.deepEqual([labelAt(above, 1010, 2010, 150), labelAt({ ...above, upper: "Upper" }, 1010, 2010, 150)], ["", "Upper"], "a section names what the table names");
+  const none = swapped(above, rest([null, "Lower"], (x, y, z) => (z < 120 ? "Lower" : "?"))); near(none.totalM3, 50 * 50 * 120, "two 'none of mine' say nothing"); assert.deepEqual([none.onlyA, none.onlyB], [0, 0]);
+});
+test("#6104 a cell cut at the ground (code 0) is no statement: the other's rock there is its own volume; a coarse model against a fine one does not differ along the ground", () => {
+  const cut = mk([10, 10, 40], [5, 5, 5], (x, y, z) => (z < 120 ? "Lower" : null)), r = swapped(small, cut); assert.equal(r.share, 0); near(r.onlyA, 50 * 50 * 80);
+  const ground = (x) => 100 + (x - 1000), top = () => (x, y, z) => (z < ground(x) ? "Lower" : null), g = swapped(mk([10, 10, 40], [5, 5, 5], top()), mk([2, 2, 8], [25, 25, 25], top()), { groundAt: ground });
+  assert.equal(g.share, 0); assert.ok(g.onlyA > 0 && g.onlyA < 0.1 * g.totalM3, String(g.onlyA));
   near(swapped(small, wide, { groundAt: () => 150 }).onlyB, 50 * 50 * 150, "below the terrain");
 });
 test("#6104 boxes with no ground in common: no share, two volumes", () => {
