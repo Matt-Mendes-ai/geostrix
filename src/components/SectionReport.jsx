@@ -429,7 +429,24 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   const shapes = [...filled.areas.map((a) => ({ key: a.id, unit: a.unit, rings: a.rings.map((r) => r.map(([l, zz]) => [sx(l), sz(zz)])) })), ...outlines.map((c) => ({ key: c.id, unit: c.unit, rings: [c.points.map(P)] }))];
   const clipGround = elevationProfile?.length > 1 ? str([[frame.x, frame.y + frame.h], [frame.x, sz(ground(minL))], ...elevationProfile.filter((p) => p.d > minL && p.d < maxL).map((p) => [sx(p.d), sz(p.z)]), [frame.x + frame.w, sz(ground(maxL))], [frame.x + frame.w, frame.y + frame.h]]) : null;
 
-  const depthAt = (h) => { const e = h.pts[h.pts.length - 1], f = h.pts[h.pts.length - 2], d = Math.hypot(e[0] - f[0], e[1] - f[1]) || 1, u = [(e[0] - f[0]) / d, (e[1] - f[1]) / d]; return { u, e, x: e[0] + u[0] * fs(20), y: e[1] + u[1] * fs(20) + fs(4) }; };
+  // the depth at a hole's end, ahead of it. #6063: beside the frame's edge it was cut off there, so it stands at the nearest place that is whole in the
+  // frame: there, else under or over the end, clear of the holes and the elevations where one is
+  const placedDepths = new Map();
+  const depthAt = (h) => {
+    if (placedDepths.has(h.id)) return placedDepths.get(h.id);
+    const e = h.pts[h.pts.length - 1], f = h.pts[h.pts.length - 2], d = Math.hypot(e[0] - f[0], e[1] - f[1]) || 1, u = [(e[0] - f[0]) / d, (e[1] - f[1]) / d];
+    const text = `${num(h.eoh)} m`, half = Math.max(text.length * fs(7), face ? face(text, fs(13)) : 0) / 2, up = fs(11), right = frame.x + frame.w, foot = frame.y + frame.h - 3;
+    let at = { x: e[0] + u[0] * fs(20), y: e[1] + u[1] * fs(20) + fs(4) };
+    if (!sheet && inFrame(e) && (at.x - half < frame.x || at.x + half > right || at.y > foot)) {
+      const x = Math.max(frame.x + half + 1, Math.min(right - half - 1, at.x)), low = (y) => Math.min(foot, y), beside = e[0] > frame.x + frame.w / 2 ? e[0] - half - fs(9) : e[0] + half + fs(9);
+      const spots = [[x, low(at.y)], [x, low(e[1] + fs(18))], [x, e[1] - fs(9)], [beside, low(e[1] + fs(18))], [beside, low(e[1] + fs(5))], [beside, e[1] - fs(9)], ...[18, 28, 40, 54].map((n) => [x, e[1] - fs(n)])].map(([sX, y]) => ({ x: sX, y }));
+      const clear = ({ x: cx, y }) => { const box = { x: cx - half, y: y - up, w: 2 * half, h: up + 2 }; return y - up > frame.y && !elevations.some((o) => touch(box, o)) && !drawn.some((o) => densify(o.pts, 3).some(([px, py]) => px > box.x - 2 && px < box.x + box.w + 2 && py > box.y - 1 && py < box.y + box.h)) && Math.hypot(Math.max(box.x - e[0], 0, e[0] - box.x - box.w), Math.max(box.y - e[1], 0, e[1] - box.y - box.h)) > 4; };
+      at = spots.find(clear) || spots[0];
+    }
+    const placed = { u, e, ...at };
+    placedDepths.set(h.id, placed);
+    return placed;
+  };
   const snug = sheet ? 1 /* #5705: its names are already set apart */ : holes.length > 30 ? 2.2 : holes.length > 8 ? 1 : 0.7; // many holes: fewer names, none in a heap
   const traces = crowded ? drawn.map((h) => ({ id: h.id, pts: densify(h.pts, 5) })) : [];
   const alongNames = () => names.map((n) => {
