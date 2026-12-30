@@ -5,7 +5,7 @@
 //   1. sheets split by the rock in the holes are each asked whether they fold (two veins folding gently together were built flat, 36 to 49 % inside);
 //   2. a sheet most of whose holes still cut it twice is asked once more with its fold taken out; two veins found there are each a curved sheet;
 //   3. two cuts of one hole with only a waste band between them, by veinSheets' own limit, are one cut from the top of the first to the bottom of the
-//      last: the solid holds the vein and the waste, and the waste is measured.
+//      last: the solid holds the vein and the waste, and the waste is measured. A band thicker than the vein beside it is not joined.
 // A vein set is known by its cuts as logged, before any of this: joining first let sets through. Everything else is built as before, on the same attitude.
 // Pure; tested in test/veinTwice6054.test.mjs.
 import { foldTest, foldShape, normalOf, attitudeOf, planeFrame } from "./sheetedPlanes.js";
@@ -22,16 +22,19 @@ const rmsOf = (list, n) => { const d = offsets(list, n), at = mean(d); return Ma
 export const isVeinSet = (model, used) => (model.plane.rmsOffPlane != null && model.plane.rmsOffPlane > 10 * Math.max(model.thickness.trueMean || 0, 0.5)) || used.length / Math.max(1, holesOf(used)) > 2.5;
 
 // the cuts of each hole with only a waste band between them as one: under veinSheets' limit across the vein, and under twice it along the hole (a hole
-// running down the vein leaves it and comes back). -> [{ ...cut, parts: the cuts as logged }] in the order given
+// running down the vein leaves it and comes back). Never a band thicker than the two cuts beside it put together (Matt, 2026-12-29: the 1 m limit made cuts of
+// centimetres a vein of waste): each band against its own two neighbours as logged, in metres along the hole, so neither the end the hole is read from
+// nor the other bands of a run change it. -> [{ ...cut, parts: the cuts as logged }] in the order given
 export function joinBands(list, normal) {
   const { n } = planeFrame(normal), at = (p) => n[0] * p.x + n[1] * p.y + n[2] * p.z, least = 0.99 * Math.max(WASTE_M, WASTE_SHARE * mean(list.map((i) => Math.abs(at(i.hw) - at(i.fw)))));
   const out = [];
   for (const own of Map.groupBy(list.map((i, k) => ({ i, k })), (q) => q.i.holeId).values()) {
-    let last = null;
+    let last = null, above = null;
     for (const { i, k } of own.sort((a, b) => a.i.from - b.i.from)) {
-      if (last && Math.abs(at(i.hw) - at(last.cut.fw)) < least && Math.hypot(i.hw.x - last.cut.fw.x, i.hw.y - last.cut.fw.y, i.hw.z - last.cut.fw.z) < 2 * least) {
+      if (last && i.from - above.to <= above.to - above.from + i.to - i.from + 1e-6 && Math.abs(at(i.hw) - at(last.cut.fw)) < least && Math.hypot(i.hw.x - last.cut.fw.x, i.hw.y - last.cut.fw.y, i.hw.z - last.cut.fw.z) < 2 * least) {
         const parts = [...(last.cut.parts || [last.cut]), i]; last.cut = { ...last.cut, to: i.to, fw: i.fw, parts };
       } else out.push(last = { cut: i, k });
+      above = i;
     }
   }
   return out.sort((a, b) => a.k - b.k).map((o) => o.cut);

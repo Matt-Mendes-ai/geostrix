@@ -58,11 +58,30 @@ test("a vein set is known by its cuts as logged: joining them never lets one thr
 
 test("joined: rock under 1 m, or under half the vein; not wider, not two holes, not a second pass far down a hole that runs along the vein; the order is kept", () => {
   const n = (gap, t = 5) => joinBands(drill(() => [[500 + gap / 2 + t, 500 + gap / 2], [500 - gap / 2, 500 - gap / 2 - t]]), [0, 0, 1]).length;
-  assert.deepEqual([n(0.5, 0.4), n(0.95, 0.4), n(1.1, 0.4), n(2.4), n(2.6)], [25, 25, 50, 25, 50]);
+  assert.deepEqual([n(0.5, 0.5), n(0.95, 0.5), n(1.1, 0.6), n(2.4), n(2.6)], [25, 25, 50, 25, 50]);
   const p = (holeId, from, to, x, z) => ({ holeId, from, to, hw: { x, y: 0, z }, fw: { x: x + to - from, y: 0, z: z - 0.4 } });
   assert.equal(joinBands([p("A", 10, 20, 0, 500), p("A", 60, 70, 50, 499.6)], [0, 0, 1]).length, 2);
   const list = [p("B", 5, 8, 0, 500), p("A", 14, 18, 4.5, 500), p("A", 10, 13.5, 0, 500.2), p("A", 18.2, 20, 9, 500)], j = joinBands(list, [0, 0, 1]);
   assert.deepEqual(j.map((i) => [i.holeId, i.from, i.to, i.parts?.length]), [["B", 5, 8, undefined], ["A", 10, 20, 3]]); assert.equal(j[0], list[0]); assert.equal(list[2].to, 13.5, "the log's own cuts are not changed");
+});
+
+// Matt, 2026-12-29: "Yes" to: never a waste band thicker than the vein on both sides of it put together (WA Gold PO, 0.3 m³ of centimetre cuts, became 3.6 m³)
+test("not joined: a band thicker than the two cuts beside it put together, by the 1 m limit or by half the vein; as thick as them is joined", () => {
+  const n = (top, gap, low) => joinBands(drill(() => [[500 + top, 500], [500 - gap, 500 - gap - low]]), [0, 0, 1]).length;
+  assert.deepEqual([n(0.04, 0.7, 0.05), n(0.3, 0.7, 0.4), n(0.3, 0.71, 0.4), n(0.1, 0.4, 0.3), n(3, 0.9, 0.02)], [50, 25, 50, 25, 25]);
+  const thin = drill(() => [[500.04, 500], [499.3, 499.25]]), [p, ...more] = pieces(thin), was = pieces(thin, { build: buildVeinModel, isRock: () => true })[0]; assert.equal(more.length, 0);
+  assert.equal(p.bands, undefined); assert.equal(p.used, thin); assert.deepEqual(p.model.solid, was.model.solid); assert.ok(veinVolumeParts(p.model).total < 0.06 * 300 * 300, "a vein of centimetres stays one");
+  // thick holes all round make half the vein a wide limit: 7 m between cuts of 0.3 and 1.1 m is still no band
+  const wide = drill((x, y) => (x === 100 && y === 100 ? [[510, 509.7], [502.7, 501.6]] : [[520, 500]])); assert.equal(joinBands(wide, [0, 0, 1]).length, 26);
+});
+
+test("three cuts in a row: each band is asked of the two cuts beside it, the same from both ends of the hole and in any order of the rows", () => {
+  const run = (w) => { let z = 0; const l = []; w.forEach((d, k) => { if (k % 2 === 0) l.push({ holeId: "A", from: z, to: z + d, hw: { x: 0, y: 0, z: -z }, fw: { x: 0, y: 0, z: -z - d } }); z += d; }); return l; };
+  const got = (l) => joinBands(l, [0, 0, 1]).map((i) => i.parts?.length || 1), both = (...w) => { const a = got(run(w)); assert.deepEqual(got(run([...w].reverse())), [...a].reverse(), w.join(" ")); assert.deepEqual(got([...run(w)].reverse()).sort(), [...a].sort()); return a; };
+  assert.deepEqual(both(0.4, 0.7, 0.3, 0.6, 0.3), [3]); // 0.7 of 0.7, 0.6 of 0.6
+  assert.deepEqual(both(0.4, 0.5, 0.3, 0.8, 0.3), [2, 1]); // 0.8 of 0.6: not joined, though the two above make 0.7 with the last 1.0
+  assert.deepEqual(both(0.1, 0.5, 0.1, 0.5, 0.1, 0.5, 0.1, 0.5, 0.1), [1, 1, 1, 1, 1]); // 0.5 m of vein in all, 2 m of waste
+  assert.deepEqual(both(5, 0.9, 0.1, 0.9, 5), [3]);
 });
 
 test("the fold's own shape: a quadratic gives itself back; points on one line give none", () => {
