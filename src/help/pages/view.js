@@ -28,6 +28,7 @@ export default [
       { name: "VE", gist: "1x is true scale", what: "Vertical exaggeration; 1x is true scale.", more: "How to choose: 1x to read dips and true widths; say so on the figure if you exaggerate." },
       { name: "Numbers", what: "In Labels: logs beside holes.", more: "Two a side. Short of room: highest and lowest stay." },
       { name: "Offset from the section", what: "In Labels: results say how far off." }, // TASKS.csv #5844
+      { name: "Call-outs", what: "In the Report look: point at one, × removes it; double-click edits its text.", more: "The title block's text too. A removed one is still counted there. An edited one no longer follows the assays: when its result changes, a note on the screen says what it is now. Ctrl+Z undoes. Restore call-outs and Original text bring everything back." }, // TASKS.csv #6063
       { name: "Snapshot to Layout", gist: "the section as a figure", what: "Sends the section to Layout; PNG, SVG and PDF export it as drawn.", more: "How to choose: SVG or PDF to edit or print large; PNG for a quick image." },
       { name: "DXF", what: "Flat at 1:1, or 3D on the line.", more: "For CAD: a layer per kind, units and ends on NOTES." }, // TASKS.csv #5357
       { name: "Save contacts", what: "Draws a contact, fault, string or outline, snapping to the logged tops; Save contacts sends them to modelling (see Explicit surface).", more: "How to choose: Draw across strike, on the logged tops." },

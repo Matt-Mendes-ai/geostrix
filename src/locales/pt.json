@@ -18997,5 +18997,9 @@
   "Alt.": "Alter.",
   "Structure picks": "Medidas estruturais",
   "Each a tick at its alpha to the core axis (horizontal = 90°), a short mark at the edge without one": "Cada uma, um traço em seu ângulo alfa com o eixo do testemunho (horizontal = 90°); sem alfa, uma marca curta na borda",
-  "Likely mineral of each reading": "Mineral provável de cada leitura"
+  "Likely mineral of each reading": "Mineral provável de cada leitura",
+  "Now: {v}": "Agora: {v}",
+  "Restore call-outs": "Repor caixas",
+  "Original text": "Texto original",
+  "Double-click a text to edit it.": "Clique duas vezes num texto para o editar."
 }

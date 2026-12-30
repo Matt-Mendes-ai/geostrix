@@ -1743,3 +1743,15 @@ select:dir(rtl) { text-align: right; }
 .mg-hole tbody th { text-align: start; }
 .mg-hole tbody td:last-child { font-weight: 600; }
 .mg-note { margin-top: 10px; font-size: var(--font-size-sm); color: var(--color-text-secondary); line-height: 1.45; }
+
+/* TASKS.csv #6063 — a section's call-outs on the screen: the cross that takes one off shows when it is pointed at or has the focus; the box its text is typed in */
+.sr-box:focus { outline: none; }
+.sr-box:focus-visible > rect:first-of-type { stroke: var(--color-accent); stroke-width: 2.5; }
+.sr-x { opacity: 0; cursor: pointer; }
+.sr-box:hover > .sr-x, .sr-box:focus-visible > .sr-x { opacity: 1; }
+.sr-x circle { fill: #fff; stroke: #55606e; }
+.sr-x path { stroke: #55606e; stroke-width: 1.6; fill: none; }
+.sr-x:hover circle { fill: #8a1c12; stroke: #8a1c12; }
+.sr-x:hover path { stroke: #fff; }
+.sr-type { box-sizing: border-box; width: 100%; height: 100%; margin: 0; padding: 3px 6px; font-family: inherit; line-height: 1.25; color: #1c2430; background: #fff; border: 2px solid var(--color-accent); border-radius: 3px; resize: none; outline: none; user-select: text; }
+@media print { .sr-x, .sr-screen { display: none !important; } }

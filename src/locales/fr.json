@@ -18997,5 +18997,9 @@
   "Alt.": "Altér.",
   "Structure picks": "Mesures structurales",
   "Each a tick at its alpha to the core axis (horizontal = 90°), a short mark at the edge without one": "Chacune, un trait à son angle alpha avec l'axe de la carotte (horizontal = 90°) ; sans alpha, une marque courte au bord",
-  "Likely mineral of each reading": "Minéral probable de chaque lecture"
+  "Likely mineral of each reading": "Minéral probable de chaque lecture",
+  "Now: {v}": "Maintenant : {v}",
+  "Restore call-outs": "Rétablir les encadrés",
+  "Original text": "Texte d'origine",
+  "Double-click a text to edit it.": "Double-cliquez sur un texte pour le modifier."
 }

@@ -18997,5 +18997,9 @@
   "Alt.": "التحوّل",
   "Structure picks": "القياسات البنيوية",
   "Each a tick at its alpha to the core axis (horizontal = 90°), a short mark at the edge without one": "كل قياس شرطة بزاوية ألفا مع محور اللب (أفقي = 90°)، وعلامة قصيرة عند الحافة إن لم توجد",
-  "Likely mineral of each reading": "المعدن المرجّح لكل قراءة"
+  "Likely mineral of each reading": "المعدن المرجّح لكل قراءة",
+  "Now: {v}": "الآن: {v}",
+  "Restore call-outs": "استعادة المربعات",
+  "Original text": "النص الأصلي",
+  "Double-click a text to edit it.": "انقر نقرًا مزدوجًا على نص لتحريره."
 }
