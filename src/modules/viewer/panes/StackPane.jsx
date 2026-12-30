@@ -133,6 +133,7 @@ export default function StackPane({ removeImplicitSurface, unitField /* #5301 */
           const cfg = (stackFaultOffsets || {})[k] || {}, later = stackFaults.slice(fi + 1);
           const setCfg = (patch) => setStackFaultOffsets?.((p) => ({ ...p, [k]: { ...(p[k] || {}), ...patch } }));
           const starts = packageStarts(stackUnits, stackBreaks); // #4831
+          const offsetsFrom = (u) => tr("Offsets {unit} and the units below it", { unit: resolveLithoTarget(u)?.name || (isLithoGroupKey(u) ? "(deleted group)" : u) });
           const label = (x) => { const b = faultCandidates.find((c) => c.key === x && c.built); return b ? tr("{name} (from the Faults pane)", { name: b.label }) : x.startsWith("surf|") ? tr("Not in this project (left out)") : x.replace(/\|$/, " (all picks)").replace("|", " — "); }; // built: #4006 (a fault left over from another project, e.g. after #4030 per-tab faults, reads as not in this project)
           // TASKS.csv #5260 — the remove control is named by the fault as the card shows it (it read the key, 'surf|impl_…')
           const built = faultCandidates.find((c) => c.key === k && c.built), faultName = built ? built.label : label(k);
@@ -146,7 +147,8 @@ export default function StackPane({ removeImplicitSurface, unitField /* #5301 */
             {(stackRelation === "erode" || stackBreaks.some((b) => stackUnits.includes(b))) && stackUnits.length > 1 && (
               <select value={cfg.from || ""} onChange={(e) => setCfg({ from: e.target.value })} style={box} aria-label={tr("Units this fault offsets")} title={tr("Units younger than the chosen one were laid down after the fault and are not offset by it")}>
                 <option value="">{tr("Offsets every unit")}</option>
-                {stackUnits.slice(1).map((u) => <option key={u} value={u} disabled={!starts.has(u)}>{tr("Offsets {unit} and the units below it", { unit: resolveLithoTarget(u)?.name || u })}</option>)}
+                {stackUnits.slice(1).map((u) => <option key={u} value={u} disabled={!starts.has(u)}>{offsetsFrom(u)}</option>)}
+                {cfg.from && !stackUnits.includes(cfg.from) && <option value={cfg.from} disabled>{offsetsFrom(cfg.from)}</option> /* #6106: taken out of the stack since; it read "Offsets every unit", and the run stops on it */}
               </select>
             )}
             {later.map((g) => ( /* #5264: the layer-cake models it too (the fault it offsets as two planes); #4830 hid it there */

@@ -28,6 +28,6 @@ test("#4831 the selector offers package tops only", () => {
   const pane = readFileSync(new URL("../src/modules/viewer/panes/StackPane.jsx", import.meta.url), "utf8");
   assert.match(pane, /disabled=\{!starts\.has\(u\)\}/);
   const run = readFileSync(new URL("../src/modules/viewer/modellingRuns.js", import.meta.url), "utf8");
-  assert.match(run, /faultFromIndex\(specs, specKey\.get\(cfg\.from\), stackRelation\)/);
+  assert.match(run, /faultStart\(\{ units: unitNamesAll, of: specKey, specs, from: cfg\.from, relation: stackRelation \}\)/);
   assert.match(run, /if \(blockedFaults\.length\) \{/);
 });

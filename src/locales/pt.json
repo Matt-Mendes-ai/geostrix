@@ -19121,5 +19121,8 @@
   "Matrix {v} of {v2} allowed; peak memory ≈ {v3}, ≈ {v4} s to build, then a few seconds per iteration.": "Matriz {v} de {v2} permitidos; memória máxima ≈ {v3}, ≈ {v4} s para montá-la, depois alguns segundos por iteração.",
   "Sensors were inside its rock: run it again.": "Havia sensores dentro da sua rocha: execute-o novamente.",
   "Includes {v} {unit} from outer cells, not shown.": "Inclui {v} {unit} de células externas, não mostradas.",
-  "Includes outer cells, not shown.": "Inclui células externas, não mostradas."
+  "Includes outer cells, not shown.": "Inclui células externas, não mostradas.",
+  "{fault} offsets from {next} down: {unit} has no surface.": "{fault} desloca de {next} para baixo: {unit} não tem superfície.",
+  "{fault}: no surface from {unit} down. Choose another unit.": "{fault}: nenhuma superfície de {unit} para baixo. Escolha outra unidade.",
+  "{fault}: {unit} is not in this stack. Choose another unit.": "{fault}: {unit} não está nesta pilha. Escolha outra unidade."
 }

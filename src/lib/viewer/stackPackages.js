@@ -24,6 +24,17 @@ export function faultFromIndex(specs, fromSpec, relation) {
   if (!specs.some((s) => s.package != null)) return { from: relation === "erode" ? i : 0 }; // no packages: each its own group, or all one
   return i > 0 && specs[i].package === specs[i - 1].package ? { blocked: specs[i - 1].meshName } : { from: i };
 }
+// TASKS.csv #6106 — where a fault set to offset "from this unit down" starts when that unit has no surface in the run (no contacts, left out, its group deleted): the next OLDER unit of the
+// stack that has one, never a younger. The start fell back to the first surface, and the fault offset the cover too. units: the stack's keys, youngest first; of: key -> its spec.
+// -> { from, to: the unit it moved to } | { blocked, unit } (faultFromIndex) | { none: true }: nothing older has a surface | { missing: true }: not in the stack
+export function faultStart({ units, of, specs, from, relation }) {
+  if (!from || (relation !== "erode" && !specs.some((s) => s.package != null))) return { from: 0 }; // every unit; or one field, offset whole
+  const own = of.get(from), at = units.indexOf(from);
+  if (!own && at < 0) return { missing: true };
+  const spec = own || units.slice(at + 1).map((u) => of.get(u)).find(Boolean);
+  if (!spec) return { none: true };
+  return { ...faultFromIndex(specs, spec, relation), unit: spec.meshName, ...(own ? {} : { to: spec.meshName }) };
+}
 // the units a fault's "from" can name, youngest first (breaks: the units with an unconformity marked under them). The top right under
 // an unconformity still belongs to the package above it (surfacePackages)
 export function packageStarts(units, breaks) {

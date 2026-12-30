@@ -78,3 +78,10 @@ test("the interpretations: before the first Duplicate only the \"⋯\"; then the
   assert.deepEqual(has(two), ["Duplicate", "Rename", "Compare", "Delete"]); assert.match(two, /<select/);
   assert.match(two, /width:max-content/, "a side panel's menu is as wide as its choices");
 });
+
+test("#6106 a fault's saved start that was taken out of the stack is shown as it is, not as \"Offsets every unit\"", () => {
+  const start = (o) => { const h = stack({ stackFaults: ["fault|F1"], ...o }), at = h.indexOf('aria-label="Units this fault offsets"'); return h.slice(at, h.indexOf("</select>", at)).match(/<option[^>]* selected=""[^>]*>[^<]*/)?.[0].replace(/^.*>/, ""); };
+  const from = (x) => ({ stackFaultOffsets: { "fault|F1": { from: x } } });
+  assert.equal(start(from("B")), "Offsets B and the units below it"); assert.equal(start({}), "Offsets every unit");
+  assert.equal(start(from("GONE")), "Offsets GONE and the units below it"); assert.equal(start(from("group:9")), "Offsets (deleted group) and the units below it");
+});

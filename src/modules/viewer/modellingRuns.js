@@ -70,7 +70,7 @@ import { thinStructurePicks } from "../../lib/viewer/orientationThin.js"; // TAS
 import { autoReachM, orientationsNearContacts, contactFit, tooFewContacts, octreeCellM } from "../../lib/viewer/contactFit.js"; // TASKS.csv #1170, #1171; octreeCellM: #2624
 import { contactCoverage } from "../../lib/contactCoverage.js"; // TASKS.csv #3152 — the contacts the cut mesh still covers
 import { axisResolution, blockCellsM } from "../../lib/modelResolution.js"; // TASKS.csv #2624
-import { faultFromIndex, surfacePackages, unitPackage, contactSurface, contactPackage, movePointsToUnconformities } from "../../lib/viewer/stackPackages.js"; // TASKS.csv #1309
+import { faultStart, surfacePackages, unitPackage, contactSurface, contactPackage, movePointsToUnconformities } from "../../lib/viewer/stackPackages.js"; // TASKS.csv #1309
 import { makeEnsembleCounter, quantile, gridValuesToCells } from "../../lib/ensembleProbability.js"; // TASKS.csv #757
 import { surfaceRole } from "../../lib/surfaceRole.js"; // TASKS.csv #6103
 import { sequentialStops } from "../../lib/inversion.js"; // TASKS.csv #757
@@ -1991,13 +1991,17 @@ export function createModellingRuns(ctx, mcRef) {
     stackFaults.forEach((key, i) => {
       const cfg = (stackFaultOffsets || {})[key], spec = faultKey.get(key);
       if (!spec || !cfg || (!cfg.from && !(cfg.faults || []).length)) return;
-      const { from = 0, blocked } = cfg.from && specKey.has(cfg.from) ? faultFromIndex(specs, specKey.get(cfg.from), stackRelation) : {};
-      if (blocked) blockedFaults.push({ fault: spec.meshName, unit: specKey.get(cfg.from).meshName, above: blocked });
+      const { from = 0, blocked, unit, to, none, missing } = faultStart({ units: unitNamesAll, of: specKey, specs, from: cfg.from, relation: stackRelation }); // #6106
+      const t = cfg.from && resolveLithoTarget(cfg.from), said = { fault: spec.meshName, unit: t && typeof t === "object" ? t.name : t || "(deleted group)" };
+      if (blocked) blockedFaults.push(notice("{fault}: {unit} shares a package with {above}. Mark an unconformity between them, or choose another unit.", { fault: spec.meshName, unit, above: blocked }));
+      else if (none) blockedFaults.push(notice("{fault}: no surface from {unit} down. Choose another unit.", said));
+      else if (missing) blockedFaults.push(notice("{fault}: {unit} is not in this stack. Choose another unit.", said));
+      else if (to) setNotices((p) => [...p, notice("{fault} offsets from {next} down: {unit} has no surface.", { ...said, next: to })]);
       const later = stackFaults.slice(i + 1);
       spec.offsets = [...specs.slice(Math.max(0, from)).map((s) => s.meshName), ...(cfg.faults || []).filter((k) => later.includes(k) && faultKey.has(k)).map((k) => faultKey.get(k).meshName)];
     });
     if (blockedFaults.length) { // TASKS.csv #4831 — GemPy would offset the whole package, the younger unit with it: not run
-      setNotices((p) => [...p, ...blockedFaults.map((b) => notice("{fault}: {unit} shares a package with {above}. Mark an unconformity between them, or choose another unit.", b))]);
+      setNotices((p) => [...p, ...blockedFaults]);
       return;
     }
     // TASKS.csv #5261 (study #5256) — under Erode (a GemPy series per top) or packages (one per package), a fault offsets only the series with

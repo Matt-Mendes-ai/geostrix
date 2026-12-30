@@ -19121,5 +19121,8 @@
   "Matrix {v} of {v2} allowed; peak memory ≈ {v3}, ≈ {v4} s to build, then a few seconds per iteration.": "المصفوفة {v} من {v2} مسموح بها؛ ذروة الذاكرة ≈ {v3}، ≈ {v4} ث لبنائها، ثم ثوانٍ قليلة لكل تكرار.",
   "Sensors were inside its rock: run it again.": "كانت أجهزة استشعار داخل صخره: أعد تشغيله.",
   "Includes {v} {unit} from outer cells, not shown.": "يشمل {v} {unit} من خلايا خارجية غير معروضة.",
-  "Includes outer cells, not shown.": "يشمل خلايا خارجية غير معروضة."
+  "Includes outer cells, not shown.": "يشمل خلايا خارجية غير معروضة.",
+  "{fault} offsets from {next} down: {unit} has no surface.": "{fault} يزيح من {next} إلى الأسفل: ليس للوحدة {unit} سطح.",
+  "{fault}: no surface from {unit} down. Choose another unit.": "{fault}: لا سطح من {unit} إلى الأسفل. اختر وحدة أخرى.",
+  "{fault}: {unit} is not in this stack. Choose another unit.": "{fault}: {unit} ليست في هذا التتابع. اختر وحدة أخرى."
 }
