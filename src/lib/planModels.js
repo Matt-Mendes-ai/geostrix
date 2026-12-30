@@ -89,9 +89,6 @@ export function sliceColours(model, values) {
   return { rgba, lo, hi, stops };
 }
 
-// the unit in a property's name: 'Chargeability (mV/V)' -> 'mV/V'
-export const propertyUnit = (property) => { const m = /\(([^()]+)\)\s*$/.exec(String(property || "")); return m ? m[1] : ""; };
-
 // ---- surfaces: { vertices: [x, y, z, ...] (world), indices: [i, j, k, ...] }
 export function surfaceOutlineBoundary(surface) {
   const v = surface?.vertices || [], pts = [];

@@ -268,7 +268,7 @@ export default function RasterModule({ embedded = false } = {}) {
       const m = matchedFilter({ nx: g.nx, ny: g.ny, dx: g.dx * k, dy: g.dy * k, values: b64ToF32(g.values) }, fit);
       const h = Math.round(fit[which].h);
       const nr = await (await import("../lib/gridFilterClient.js")).rasterFromGridAsync({ name: `${r.name} — ${which === "deep" ? "deep" : "shallow"} component (≈ ${h} m, matched filter)`, values: m[which], nx: g.nx, ny: g.ny, x0: g.x0, yTop: g.yTop, dx: g.dx, dy: g.dy, averagedBy: g.averagedBy || 1, sourceSize: g.sourceSize, elevation: r.elevation,
-        extra: { filter: { lengthsIn: lengthsOf(r, project), kind: `matched-${which}`, label: "Matched filter (Spector & Grant 1970)", params: { deepDepthM: Math.round(fit.deep.h), shallowDepthM: Math.round(fit.shallow.h) }, sourceRaster: r.name, method: "w(k) = P_i / (P_deep + P_shallow) from the two fitted spectrum segments (gridFilters.js matchedFilter)", at: new Date().toISOString() } } });
+        extra: { units: rasterUnitOf(r) || undefined /* #6081 — a part of the field, in its unit */, filter: { lengthsIn: lengthsOf(r, project), kind: `matched-${which}`, label: "Matched filter (Spector & Grant 1970)", params: { deepDepthM: Math.round(fit.deep.h), shallowDepthM: Math.round(fit.shallow.h) }, sourceRaster: r.name, method: "w(k) = P_i / (P_deep + P_shallow) from the two fitted spectrum segments (gridFilters.js matchedFilter)", at: new Date().toISOString() } } });
       if (!(await landed(job))) return; // TASKS.csv #3953 — into the project it started in
       nr.name = freeRasterName(nr.name); // #5974
       addRaster({ ...nr, ...placeOf(r, `matched-${which}`) }); // #2560

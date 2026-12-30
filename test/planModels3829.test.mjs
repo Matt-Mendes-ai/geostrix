@@ -3,7 +3,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { modelExtent, modelFootprintBoundary, modelLevelSlice, sliceColours, propertyUnit, surfaceOutlineBoundary, surfaceCutBoundary } from "../src/lib/planModels.js";
+import { modelExtent, modelFootprintBoundary, modelLevelSlice, sliceColours, surfaceOutlineBoundary, surfaceCutBoundary } from "../src/lib/planModels.js";
+import { unitIn } from "../src/lib/unitText.js"; // #6081
 
 // 6 x 4 x 3 cells, 50 x 50 x 20 m, centres from (125, 75, 190): the value rises with easting and falls with depth; one column of the middle layer is a void (NaN skipped)
 const cells = [];
@@ -59,7 +60,7 @@ test("the slice is coloured by the model's own ramp: low blue, high red; log-spa
 });
 
 test("property unit from the property's name", () => {
-  assert.equal(propertyUnit("Chargeability (mV/V)"), "mV/V"); assert.equal(propertyUnit("Resistivity (ohm·m)"), "ohm·m"); assert.equal(propertyUnit("grade"), "");
+  assert.equal(unitIn("Chargeability (mV/V)"), "mV/V"); assert.equal(unitIn("Resistivity (ohm·m)"), "ohm·m"); assert.equal(unitIn("grade"), "");
 });
 
 // a plane dipping east, z = 100 - 0.5 (x - 1000), over x 1000-1200, y 0-100: two triangles' worth of grid (3 x 2 vertices)
