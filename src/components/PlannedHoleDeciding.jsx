@@ -13,6 +13,8 @@ import { unitBlockOf } from "../lib/interpretations.js";
 import { nextHoleId, namedHoles } from "../lib/holeSeries.js";
 import { padsFromCollars, candidateHoles, PROGRAM_DEFAULTS } from "../lib/drillPlanner/program.js";
 import { runPlanner } from "../lib/drillPlanner/drillPlannerClient.js";
+import { columnText } from "../lib/drillPlanner/decidingHole.js"; // TASKS.csv #6097
+import { own } from "../lib/bidiText.js";
 import AdvancedFold from "./AdvancedFold.jsx";
 import { PickBox } from "./tileParts.jsx"; // TASKS.csv #5946
 import { decidingOrigin } from "../lib/plannedOrigin.js"; // TASKS.csv #6001
@@ -90,7 +92,7 @@ export default function DecidingHolePane({ collars }) {
           <li key={r.id} className="tl-result" data-deciding-row="">
             <div className="tl-line"><b><bdi>{`${i + 1}. ${r.from}`}</bdi></b><b>{score(r)}</b></div>
             <div className="tl-line"><small dir="ltr">{`${Math.round(r.c.azimuth)}° / ${Math.round(r.c.dip)}° / ${Math.round(r.c.length)} m`}</small><small>{when(r)}</small></div>
-            {!result.basis.model && [[result.basis.a, r.a], [result.basis.b, r.b]].map(([m, units]) => <Note key={m.id}><bdi dir="ltr">{`${m.name}: ${units}`}</bdi></Note>)}
+            {!result.basis.model && [[result.basis.a, r.columns.a], [result.basis.b, r.columns.b]].map(([m, units]) => <Note key={m.id}><bdi dir="ltr">{`${m.name}: ${columnText(units, own(tr("not modelled")) /* the metres stay left to right after an Arabic word */)}`}</bdi></Note>)}
             <button type="button" className="gs-btn" onClick={() => send(r)}>{tr("Send to Planned holes")}</button>
           </li>))}
       </ol>}

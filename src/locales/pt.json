@@ -19073,5 +19073,6 @@
   "Also {layer}: {col} (already loaded)": "Também {layer}: {col} (já carregado)",
   "Loaded {fileName}: {list}.": "Carregado de {fileName}: {list}.",
   "{layer} from {col} ({n} rows)": "{layer} de {col} ({n} linhas)",
-  "No hole ID: {n}.": "{n} linha(s) não têm ID de furo."
+  "No hole ID: {n}.": "{n} linha(s) não têm ID de furo.",
+  "not modelled": "não modelado"
 }

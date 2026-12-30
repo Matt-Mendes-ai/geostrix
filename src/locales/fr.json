@@ -19073,5 +19073,6 @@
   "Also {layer}: {col} (already loaded)": "Aussi {layer} : {col} (déjà chargé)",
   "Loaded {fileName}: {list}.": "Chargé depuis {fileName} : {list}.",
   "{layer} from {col} ({n} rows)": "{layer} depuis {col} ({n} lignes)",
-  "No hole ID: {n}.": "{n} ligne(s) n'ont pas d'ID de sondage."
+  "No hole ID: {n}.": "{n} ligne(s) n'ont pas d'ID de sondage.",
+  "not modelled": "non modélisé"
 }

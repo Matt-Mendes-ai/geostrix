@@ -19073,5 +19073,6 @@
   "Also {layer}: {col} (already loaded)": "También {layer}: {col} (ya cargado)",
   "Loaded {fileName}: {list}.": "Se cargó desde {fileName}: {list}.",
   "{layer} from {col} ({n} rows)": "{layer} de {col} ({n} filas)",
-  "No hole ID: {n}.": "{n} fila(s) no tienen ID de sondaje."
+  "No hole ID: {n}.": "{n} fila(s) no tienen ID de sondaje.",
+  "not modelled": "no modelado"
 }

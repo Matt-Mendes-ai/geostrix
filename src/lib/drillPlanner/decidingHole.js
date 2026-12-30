@@ -23,8 +23,9 @@ export const DISAGREE = 0.5;
 // Each interpretation keeps its own grid: both are sampled at the trace's points, neither is resampled onto the other.
 export function blockSampler(b) {
   const [nx, ny, nz] = b.dims, [dx, dy, dz] = b.cell, o = b.origin;
+  const cellOf = (v, n) => (Math.abs(v - n) < 1e-9 ? n - 1 : Math.floor(v)); // TASKS.csv #6097 — the box's upper faces are in it: a collar right on its top is not "not modelled"
   const at = (x, y, z) => {
-    const i = Math.floor((x - o.x) / dx), j = Math.floor((y - o.y) / dy), k = Math.floor((z - o.z) / dz);
+    const i = cellOf((x - o.x) / dx, nx), j = cellOf((y - o.y) / dy, ny), k = cellOf((z - o.z) / dz, nz);
     if (i < 0 || j < 0 || k < 0 || i >= nx || j >= ny || k >= nz) return null;
     const id = b.codes[(i * ny + j) * nz + k];
     return id > 0 ? b.units?.[id - 1] ?? null : null;
@@ -118,22 +119,24 @@ export function scoreHole(hole, A, B, { step = STEP_M, rates = null, type = "" }
   return { id: hole.id, score: cost > 0 ? metres / cost : 0, metres, cost, money, runs, decidesBy: runs.length ? runs[0].to : null, length: prof.length, prof };
 }
 
-// the unit column of one side: [{ name, from, to }] from the profile's samples (a sample outside a box says nothing); key "a" or "b"
+// the unit column of one side: [{ name, from, to }] from the profile's samples; key "a" or "b". name null: the model has nothing there (outside its box, or a
+// cell with no unit). TASKS.csv #6097 — such a stretch was left out, so the unit above it was written down to the next one, or to the hole's end
 export function unitColumn(prof, key) {
   const out = [];
   for (const s of prof.samples) {
-    const name = s[key];
-    if (name == null) continue;
+    const name = s[key] ?? null;
+    if (s.md >= prof.length - 1e-9 && out.length) break; // the toe itself: no metre of the hole is below it
     const last = out[out.length - 1];
     if (last && last.name === name) continue;
     if (last) last.to = s.md;
-    out.push({ name, from: out.length ? s.md : 0, to: prof.length });
+    out.push({ name, from: s.md, to: prof.length });
   }
   return out;
 }
-export const columnText = (col) => col.map((r) => `${r.name} ${Math.round(r.from)}-${Math.round(r.to)}`).join(", ");
+export const NOT_MODELLED = "not modelled"; // the notes' English; the card says it in the page's language
+export const columnText = (col, none = NOT_MODELLED) => col.map((r) => `${r.name ?? none} ${Math.round(r.from)}-${Math.round(r.to)}`).join(", ");
 
-// the best holes: scored, only those that decide something, best first -> [{ id, score, metres, decidesBy, runs, length, money, a: text, b: text }]
+// the best holes: scored, only those that decide something, best first -> [{ id, score, metres, decidesBy, runs, length, money, a: text, b: text, columns: { a, b } }]
 export function rankHoles(candidates, A, B, { top = 5, step = STEP_M, rates = null, type = "" } = {}) {
   const rows = [];
   for (const c of candidates) {
@@ -141,7 +144,7 @@ export function rankHoles(candidates, A, B, { top = 5, step = STEP_M, rates = nu
     if (r.score > 0) rows.push(r);
   }
   rows.sort((p, q) => q.score - p.score || p.id.localeCompare(q.id));
-  return rows.slice(0, top).map((r) => { const { prof, ...rest } = r; return { ...rest, a: columnText(unitColumn(prof, "a")), b: columnText(unitColumn(prof, "b")) }; });
+  return rows.slice(0, top).map((r) => { const { prof, ...rest } = r, a = unitColumn(prof, "a"), b = unitColumn(prof, "b"); return { ...rest, a: columnText(a), b: columnText(b), columns: { a, b } }; });
 }
 
 // ---- #5303b: one interpretation. H: cellsSampler of the entropy block model. -> { id, score (bits x m per cost), metres (bits x m), peakMd (the most uncertain depth), cost, money, length }
