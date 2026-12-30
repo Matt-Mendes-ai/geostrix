@@ -20,6 +20,8 @@ import { ASSAY_READING_RULES } from "./provenance.js"; // TASKS.csv #5155
 import { LAYER_META } from "./layers.js";
 import { lengthOf } from "./rowTable.js";
 import { rowsRefOf } from "./tableFields.js";
+import { tieOf } from "./localGridTie.js"; // TASKS.csv #6090
+import { collarGridName } from "./gridName.js";
 
 // QAQC — a standard's series, the blanks, the duplicate pairs
 export function qaqcStandardRows(points, standardId, symbol) {
@@ -172,11 +174,18 @@ export function drillLogLayers(layers, customLayers) {
   return [...Object.keys(LAYER_META).filter((k) => k !== "geophys_pts").map((k) => ({ key: k, label: LAYER_META[k].label, count: lengthOf(layers?.[k]) || 0 })),
     ...(customLayers || []).map((l) => ({ key: l.id, label: l.name, count: lengthOf(rowsRefOf(l)) || 0 }))].filter((l) => l.count > 0);
 }
+// TASKS.csv #6090 — what the report's coordinates are in. project.epsg is only the placeholder (3156) until somebody chooses a system (crsSet), so it is written
+// only then; else the local grid by the name the Layout page prints (#2306), with the system it is tied to on a row of its own. Export text: English.
+function coordinateRows(project, collars) {
+  if (project.crsSet !== false) return [["EPSG", project.epsg ?? ""]];
+  const name = String(project.localGrid?.name || collarGridName(collars) || "").trim(), tie = tieOf(project);
+  return [["EPSG", ""], ["Coordinate system", name ? `local grid: ${name}` : project.localGrid ? "local grid" : "not set"], ...(tie ? [["Grid tied to", `EPSG:${tie.epsg}`]] : [])];
+}
 export function projectReportRows({ project, collars: collarsIn, survey, surfaceSampleCount, report, generated }) {
   const rows = [], collars = collarsWithFirstStation(collarsIn, survey); // #3623 — an azimuth / dip the collar lacks comes from its first survey station
   rows.push(["[PROJECT]"]);
   rows.push(["Name", project.name || "Untitled project"]);
-  rows.push(["EPSG", project.epsg ?? ""]);
+  rows.push(...coordinateRows(project, collars)); // #6090
   rows.push(["Generated", generated]);
   rows.push(["Drillholes", collars.length]);
   rows.push(["Total metres drilled", report.totalMetres.toFixed(1)]);
