@@ -17,6 +17,7 @@ import { legendScale, clippedEnds, distinctBoundFormat } from "./legendScale.js"
 import { t as tr } from "./i18n.js"; // TASKS.csv #3719 (g) — the unsampled group's two words follow the language
 import { alongInText } from "./alongText.js"; // TASKS.csv #5990
 import { displayUnitOf, toDisplay } from "./displayUnits.js"; // TASKS.csv #3236
+import { modelUnit, unitIn } from "./unitText.js"; // TASKS.csv #6081
 import { gradeUnitLabel } from "./geochemColumns.js"; // TASKS.csv #2218; #3159: geochemColumns, not geochem.js (the whole geochem library in startup)
 import { rasterUnitOf } from "./rasterMethod.js"; // TASKS.csv #2747
 import { idwColourFields } from "./idwColour.js"; // TASKS.csv #2845; #3159: not idw.js, which put the IDW gridding in startup
@@ -191,7 +192,7 @@ export function rasterLegendGroups(rasters, { pictureNote = null } = {}) {
     // TASKS.csv #4280 (Kendal review) — a value grid's bar was headed with its file name ('23141_Kendal_TMI_25m.grd') and no unit: the method stated on
     // its card names it ('Magnetics (TMI) (nT)'), else its name without the file's extension; a value grid with no unit says so
     const method = SURVEY_METHODS[r.surveyMethod] || null, base = method ? method.label : String(r.name ?? "").replace(/\.(grd|gxf|ers|tif|tiff|asc|xyz|txt|csv)$/i, "");
-    const u = rasterUnitOf(r) || method?.units || "", named = u && !String(base).includes(`(${u})`) ? `${base} (${u})` : r.grid && !u ? `${base} · ${tr("unit not stated")}` : base;
+    const u = rasterUnitOf(r) || method?.units || "", named = u && !String(base).includes(`(${u})`) ? `${base} (${u})` : r.grid && !u && !unitIn(base) /* #6081 */ ? `${base} · ${tr("unit not stated")}` : base;
     // TASKS.csv #2845 — an IDW grid saved before it was given colour fields: its stretch (drawn in viridis) is the ramp
     if (!r.colourStops && r.grid && r.stretch && !r.colourStyle) r = { ...r, ...idwColourFields(r.stretch) };
     // TASKS.csv #4846 — typed classes: one swatch per class, labelled with the typed values (the stops are two per class, one colour)
@@ -219,10 +220,10 @@ export function rasterLegendGroups(rasters, { pictureNote = null } = {}) {
 // TASKS.csv #3765 (Scottie Gold review: 'Model_Fine_Chg (chg) ≤ 0.442 … ≥ 63.6', no property, no unit, the ends the 2nd and 98th percentiles unsaid)
 // — the legend line says what the values are: the property when the name does not, the unit or 'unit not stated' (an imported model that gives
 // none; one GeoStrix made states its own), and its ramp's clipped ends say which percentile they are (P2, P98: the colours are stretched over the 2nd to 98th)
-const MADE_HERE = /^(estimate|support-index)-|^geoml$|^kriging-variance$|^calc$/;
+const MADE_HERE = /^(estimate|support-index)-|^geoml$|^kriging-variance$|^calc$|^gempy-ensemble$/; // gempy-ensemble: #6081 — a share, or bits
 export function voxelLegendLabel(m, base, u) {
   const named = u && !base.includes(`(${u})`) && !base.includes(` ${u} `) ? `${base} (${u})` : base;
-  const noUnit = !u && !m.params?.unit && !MADE_HERE.test(String(m.source || "")) ? ` · ${tr("unit not stated")}` : "";
+  const noUnit = !u && !modelUnit(m) /* #6081 */ && !MADE_HERE.test(String(m.source || "")) ? ` · ${tr("unit not stated")}` : "";
   return named + noUnit;
 }
 // #5877 — a striped model's row: its swatch, and the colours of its stripes for the pictures that draw their own
@@ -239,7 +240,7 @@ export function voxelLegendGroups(voxelModels, { ground = true } = {}) { // grou
     if (m.valueLabels && m.stops?.length) { groups.push({ key: `voxel_${m.id}`, label: m.name, items: m.stops.filter((st) => st.value >= lo && st.value <= hi).map((st) => [m.valueLabels[st.value] ?? String(st.value), st.color]) }); return; }
     const base = m.property && !m.name.includes(m.property) ? `${m.name} — ${m.property}` : m.name;
     // TASKS.csv #2218 — the unit too ('Au estimate (idw2, 10m, r50m) (g/t)'): the legend gave the range with none
-    const u = m.params?.unit ? (m.params?.element ? gradeUnitLabel(m.params.element, m.params.unit) : m.params.unit) : null;
+    const u = m.params?.unit ? (m.params?.element ? gradeUnitLabel(m.params.element, m.params.unit) : m.params.unit) : m.unit && modelUnit(m) === String(m.unit).trim() && !base.includes(modelUnit(m)) ? modelUnit(m) : null; // #6081 — a GOCAD file's unit, when the name lost it
     const from = Number.isFinite(m.shownFrom) && m.threshold === m.shownFrom ? ` ≥ ${fmtLegendValue(m.shownFrom)}` : Number.isFinite(m.shownTo) && m.rangeMax === m.shownTo ? ` ≤ ${fmtLegendValue(m.shownTo)}` : ""; // #5530 — opened without its lowest class; #5601
     const g = scaleLegendGroup(`voxel_${m.id}`, voxelLegendLabel(m, base, u) + (m.params?.searchAlong ? ` ${alongInText(m.params.searchAlong)}` : "") /* #5990 */ + from, m, lo, hi); // #711 — say what the values are
     if (g.ramp && all) { const eps = 1e-6 * Math.max(Math.abs(lo), Math.abs(hi)); g.ramp = openEnds(g.ramp, all[0] < g.ramp.min - eps, all[1] > g.ramp.max + eps); } // #5882

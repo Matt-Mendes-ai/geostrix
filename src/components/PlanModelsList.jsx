@@ -7,7 +7,8 @@ import { groundCounted, groundLeftOut } from "../lib/unmeasuredText.js"; // TASK
 import { blocksCounted, countedTag } from "../lib/viewer/geomath.js"; // TASKS.csv #5863
 import { f32ToB64 } from "../lib/inversion.js";
 import { ringArea } from "../lib/planSurveys.js";
-import { modelExtent, modelFootprintBoundary, modelLevelSlice, sliceColours, propertyUnit, surfaceOutlineBoundary, surfaceCutBoundary } from "../lib/planModels.js";
+import { modelExtent, modelFootprintBoundary, modelLevelSlice, sliceColours, surfaceOutlineBoundary, surfaceCutBoundary } from "../lib/planModels.js";
+import { modelUnit, unitIn } from "../lib/unitText.js"; // TASKS.csv #6081
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 — '0,05' and '0.05' both read
 
 const btn = { fontSize: "var(--font-size-xs)", background: "none", border: "none", color: "var(--color-accent-dark)", cursor: "pointer", padding: 0 };
@@ -39,7 +40,7 @@ export default function PlanModelsList() {
     c.width = s.nx; c.height = s.ny;
     const g = c.getContext("2d"), img = g.createImageData(s.nx, s.ny);
     img.data.set(col.rgba); g.putImageData(img, 0, 0);
-    const unit = propertyUnit(m.property || m.params?.property);
+    const unit = modelUnit(m) || unitIn(m.property); // #6081 — an estimate's too, and "(copy)" is none
     const name = freeRasterName(`${m.name} at RL ${rl} m${tag}`); // #5974
     addRaster({
       name, bbox: s.bbox, dataUrl: c.toDataURL("image/png"), elevation: rl, drapeMode: "flat", ...(unit ? { unit } : {}),
