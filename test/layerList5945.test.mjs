@@ -40,6 +40,13 @@ test("an empty project: each thing that can be added has its button, and the lay
   const list = p.host((q, n) => n.type === "select" && q["aria-label"] === "+ Add layer…")[0];
   list.props.onChange({ target: { value: "alt" } }); assert.deepEqual(p.calls.at(-1), ["file", "alt"]);
   list.props.onChange({ target: { value: "geophys_pts" } }); assert.deepEqual(p.calls.at(-1), ["goToModule", "geophysics"]);
+  // #6064 — a log with no built-in layer of its own: the list's last entry opens the CSV button's import, with Basic tools too (no CSV button there), and
+  // when every built-in layer has its data
+  for (const given of [{}, { basicTools: true }, { emptyLayerKeys: [] }]) {
+    const q0 = await panel(given), l = q0.host((q, n) => n.type === "select" && q["aria-label"] === "+ Add layer…")[0], opts = l.findAll((n) => n.type === "option").map((n) => [n.props.value, words(n)]);
+    assert.deepEqual(opts.at(-1), ["customCsv", "Custom layer (CSV)…"], JSON.stringify(given));
+    l.props.onChange({ target: { value: "customCsv" } }); assert.deepEqual(q0.calls.at(-1), ["file", "customCsv"]);
+  }
   const basic = await panel({ basicTools: true });
   assert.deepEqual(basic.host((q) => q["data-square"]).map((n) => n.props["data-square"]), ["collars", "survey", "layer", "group"]);
 });
