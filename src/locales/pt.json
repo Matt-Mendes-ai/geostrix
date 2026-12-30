@@ -4219,7 +4219,7 @@
   "The current project": "O projeto atual",
   "— off by default: it contains your data (holes, assays, locations). Only tick it if you're happy to share them.": "— desligado por padrão: contém seus dados (furos, análises, localizações). Só marque se estiver disposto a compartilhá-los.",
   "Add screenshots or videos…": "Adicionar capturas ou vídeos…",
-  "Record the screen with Win + Alt + R or the Snipping Tool.": "Grave a tela com Win + Alt + R ou a Ferramenta de Captura.",
+  "Or paste or drop them here. Video: Win + Alt + R.": "Ou cole ou solte aqui. Vídeo: Win + Alt + R.",
   "Remove {name}": "Remover {name}",
   "remove": "remover",
   "Always included: system details and recent errors": "Sempre incluído: detalhes do sistema e erros recentes",
