@@ -6,6 +6,7 @@ import fs from "node:fs";
 import { packBlock, unpackBlock, unitBlockOf, interpretationsFromFile } from "../src/lib/interpretations.js";
 import { REST, unitsDiffer, ownUnits, namedUnits, restOf } from "../src/lib/unitStates.js";
 import { decideJob, tvDistance, blockSampler, profileHole, unitColumn, columnText, withGround } from "../src/lib/drillPlanner/decidingHole.js";
+import { volumeUnits } from "../src/lib/unitVolumes.js";
 import { compareBlocks } from "../src/lib/interpretationCompare.js";
 
 const NX = 10, NZ = 40, EXTENT = [0, 50, 0, 50, 0, 200];
@@ -33,6 +34,13 @@ test("#6105 the upper unit's name is kept through save and reopen where the run 
   const mixed = job(a, old[1]).rows[0]; assert.deepEqual([mixed.metres, mixed.a, mixed.b], [40, "Cover 0-80, Lower 80-198", "above Lower 0-120, Lower 120-198"], "one run now, one before: Cover against 'above Lower' is no difference");
   const file = interpretationsFromFile({ active: "a", list: [{ id: "a", block: packBlock(lbOf(...top(120), cover)) }, { id: "b", block: null }] }); assert.equal(unitBlockOf(file.list[0]).upper, "Cover");
   assert.equal(unpackBlock(packBlock(lbOf(...top(120)))).rest, "above");
+});
+test("#6105 a model from the map names its youngest unit too, and no volume or solid comes of it", () => {
+  const map = { aboveUnit: "Andesite" }, a = model(...top(120), map), b = model(...top(80), map); assert.equal(a.upper, "Andesite"); assert.equal(job(a, b).rows[0].b, "Andesite 0-120, Lower 120-198");
+  assert.equal(model(...top(120, "Andesite"), map).upper, null, "a unit with a top of its own is not also the ground above it");
+  const lb = lbOf(...top(120)), units = (more) => volumeUnits({ ...lb, ...more }).map((u) => u.label); assert.deepEqual(units(map), units({})); assert.deepEqual(units(map), ["Lower"]);
+  assert.deepEqual(units({ youngest: { unit: "Andesite", ground: true } }), ["Andesite", "Lower"], "that field would have made one");
+  const run = fs.readFileSync(new URL("../src/modules/viewer/modellingRuns.js", import.meta.url), "utf8"); assert.match(run, /setLastLithBlock\(\{[^\n]*\.\.\.\(aboveUnit \? \{ aboveUnit \} : \{\}\)/); assert.match(run, /volLb = \{ block: volBlock, youngest, slabs: runSlabs \}/);
 });
 test("#6105 other topmost units: 'above X' against 'above Y' is no difference by itself; X where the other says 'above X' is", () => {
   const x = model(...top(120, "X")), y = model(...top(120, "Y")), r = job(x, y).rows[0];

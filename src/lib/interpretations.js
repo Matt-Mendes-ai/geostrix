@@ -221,10 +221,11 @@ export function packBlock(lb) {
   if (!b?.ids?.length || !Array.isArray(r) || r.length !== 3 || r[0] * r[1] * r[2] !== b.ids.length || !Array.isArray(b.extent)) return null;
   const ids = packIds(zFirst(b.ids, r, false));
   if (!ids) return null;
+  const upper = [lb.youngest?.unit, lb.aboveUnit].find((u) => u && !(b.labels || []).includes(u));
   return { extent: [...b.extent], resolution: [...r], labels: [...(b.labels || [])], origin: { x: lb.origin?.x ?? 0, y: lb.origin?.y ?? 0, z: lb.origin?.z ?? 0 },
     ids, title: lb.title || "", built: lb.lithoStamp ?? null,
-    // TASKS.csv #6105 — the cells with no label: the youngest unit's name where the run knew it (it has no top of its own, #5524), and on which side of the units they are (#5498)
-    ...(lb.youngest?.unit ? { upper: lb.youngest.unit } : {}), rest: lb.belowBase ? "below" : lb.someBases ? "either" : "above" };
+    // TASKS.csv #6105 — the cells with no label: the youngest unit's name where the run knew it (it has no top of its own: #5524, and the map's youngest, #817), and on which side of the units they are (#5498)
+    ...(upper ? { upper } : {}), rest: lb.belowBase ? "below" : lb.someBases ? "either" : "above" };
 }
 export function unpackBlock(stored) {
   const r = stored?.resolution;
