@@ -97,7 +97,7 @@ test("going between the three loses nothing typed", async () => {
 
 test("a very long comment is copied whole, and the window says so", async () => {
   const w = await open(), long = "ثقب الحفر ".repeat(400).trim(); await w.pick("Comment"); await w.write(0, long); await w.click("Open email"); await w.act(() => {});
-  assert.deepEqual(globalThis.__copies, [long]); assert.equal(globalThis.__mails[0][1], "Paste your message here."); assert.match(w.text(), /Your message was too long for an email link\. It was copied: paste it into the email\./);
+  assert.deepEqual(globalThis.__copies, [long]); assert.equal(globalThis.__mails[0][1], "Paste your message here."); assert.match(w.text(), /Too long for an email link: your message is copied\. Paste it into the email\./);
 });
 
 test("if it cannot be copied no email opens: the text stays in its box and the reason is shown", async () => {

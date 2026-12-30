@@ -26,7 +26,7 @@ export async function askCrsForRows({ file, headers, rows, x, y, what = "points"
   ].filter(Boolean).join(" ");
   return requestProjectCrs((named
     ? (byHeader ? tr("{file}: check EPSG:{code} on the map, then use it: the column names give it. No conversion is made.", { file, code: named })
-      : tr("{file}: the {col} column says {name} (EPSG:{code}), chosen below. Check it on the map, then use it. They are placed as they are, with no conversion.", { file, col: frame.cols.join(" / "), name: frame.groups[0].name, code: named }))
+      : tr("{file}: the {col} column says {name} (EPSG:{code}), chosen below. Check it on the map, then use it. No conversion is made.", { file, col: frame.cols.join(" / "), name: frame.groups[0].name, code: named }))
     : zones?.zone ? tr("{file}: {col} says {name}.", { file, col: (byCols || frame).cols.join(" / "), name: `${zones.grid} ${zones.zone}` }) // #5996
     : zones ? tr("{file}: pick the zone where these points land: the {cols} column names say {grid}, but not which zone. No conversion is made.", { file, cols: zones.cols.join(" / "), grid: zones.grid }) // #2495
     : tr("{file}: which coordinate system are these coordinates in? No conversion is made.", { file })) + (warn ? ` ${warn}` : ""), pts, named, { family: zones, what });

@@ -164,7 +164,7 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
     saveDcipLine({ name, readings: [], rho: [], ip: null, line: placement, opts: { cell: String(thick) }, savedAt: ranAt, section: { result: slimDcipResult(result), line: placement, opts: { cell: String(thick), imported: "UBC-GIF DCIP2D" }, ranAt } });
     setLast({ result, geom: geomU, name, thick, obs: { readings: [], rho: [], ip: null }, imported: true });
     setUbc(null);
-    setMsg({ ok: true, text: tr("{name}: {cells} section cells added (UBC-GIF DCIP2D import). Send it to the 3D view with the buttons under the section.", { name, cells: result.counts.cells.toLocaleString() }) + (name === asked ? "" : " " + keptAs(name)) });
+    setMsg({ ok: true, text: tr("{name}: {cells} section cells added (UBC-GIF DCIP2D import). The buttons under the section send it to the 3D view.", { name, cells: result.counts.cells.toLocaleString() }) + (name === asked ? "" : " " + keptAs(name)) });
   };
 
   useEffect(() => subscribeInversionJob((j) => setJob(j ? { ...j } : null)), []);

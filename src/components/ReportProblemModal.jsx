@@ -89,7 +89,7 @@ export default function ReportProblemModal({ screenshot, crashed = false, onClos
   const picture = tr("A picture of the GeoStrix window{v}", { v: screenshot ? "" : tr(" (not available here)") }), addFiles = tr("Add screenshots or videos…"), close = { label: tr("Done"), onClick: onClose };
   const kinds = { problem: tr("Problem"), idea: tr("Idea"), comment: tr("Comment") };
   const opened = tr("Your email app should have opened a message to {SUPPORT_EMAIL}.", { SUPPORT_EMAIL }), noApp = <p style={{ color: "var(--color-text-muted)", fontSize: "var(--font-size-sm)" }}>{tr("No email app? Write to {SUPPORT_EMAIL} from your webmail.", { SUPPORT_EMAIL })}</p>;
-  const pasteIt = sent?.long && <p><strong>{tr("Your message was too long for an email link. It was copied: paste it into the email.")}</strong></p>;
+  const pasteIt = sent?.long && <p><strong>{tr("Too long for an email link: your message is copied. Paste it into the email.")}</strong></p>;
   const again = (onClick) => <button type="button" className="gs-btn" onClick={onClick}><Mail size={14} />{" "}{tr("Open the email again")}</button>;
   const describe = { key: "describe", label: tr("Message"), primary: problem ? { label: tr("Next: contents"), disabled: !what.trim() } : { label: tr("Open email"), onClick: send, disabled: busy || !message.trim() }, hint: !problem || what.trim() ? "" : sayFirst, render: () => (
       <div style={{ flex: 1, minWidth: 0 }}>
@@ -125,7 +125,7 @@ export default function ReportProblemModal({ screenshot, crashed = false, onClos
                   {files.map((f, i) => <li key={`${f.name}-${i}`}>{f.name} ({fmtMB(f.size)}) <button data-btn-own="" type="button" onClick={() => setFiles((p) => p.filter((_, k) => k !== i))} aria-label={tr("Remove {name}", { name: f.name })} style={{ background: "none", border: "none", cursor: "pointer", color: "var(--color-danger-icon)" }}>{tr("remove")}</button></li>)}
                 </ul>
               )}
-              {attachBytes > EMAIL_LIMIT && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", marginTop: 6 }}>{tr("Attachments add up to {v}, over most email limits (≈ 20 MB): you may need to share the report by a cloud link.", { v: fmtMB(attachBytes) })}</div>}
+              {attachBytes > EMAIL_LIMIT && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", marginTop: 6 }}>{tr("Attachments add up to {v}, over most email limits (≈ 20 MB): a cloud link may be needed.", { v: fmtMB(attachBytes) })}</div>}
               <details style={{ marginTop: 8, fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)" }}>
                 <summary style={{ cursor: "pointer" }}>{tr("Always included: system details and recent errors")}</summary>
                 <div style={{ marginTop: 4, lineHeight: 1.5 }}>{tr("GeoStrix {version}{v}{v2}{v3}{v4}. {v5} No passwords, no account details.", { version, v: info?.os ? ` · ${info.os}` : "", v2: info?.memoryGB ? tr(" · {total} GB RAM", { total: info.memoryGB.total }) : "", v3: info?.cpu ? ` · ${info.cpu}` : "", v4: info?.display ? ` · display ${info.display}` : "", v5: errors.length ? tr("{errors} error(s) recorded this session.", { errors: errors.length }) : tr("No errors recorded this session.") })}</div>

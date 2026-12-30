@@ -170,7 +170,7 @@ Reworded from the collars' sentences: "points" or "coordinates" for "collars".
 | --- | --- | --- |
 | `— your points land {km} km from here` | — تقع نقاطك على بعد {km} كم من هنا | the CRS window |
 | `— the points do not fit this CRS` | — لا تتوافق النقاط مع نظام الإحداثيات هذا | the CRS window |
-| `The coordinates don't fit this CRS (they land off the globe), so it is the wrong one.` | لا تناسب الإحداثيات هذا النظام (تقع خارج الكرة الأرضية)، لذا هو الخاطئ. | the CRS window |
+| `In this CRS the coordinates land off the globe: it is the wrong one.` | لا تناسب الإحداثيات هذا النظام (تقع خارج الكرة الأرضية)، لذا هو الخاطئ. | the CRS window |
 | `{file}: which coordinate system are these coordinates in? No conversion is made.` | {file}: في أي نظام إحداثيات كُتبت هذه الإحداثيات؟ لا يجري أي تحويل. | the CRS window |
 | `The {col} column names a local grid ({name}), not a map projection: no CRS here places it on the map.` | يسمّي العمود {col} شبكة محلية ({name})، لا إسقاطًا خرائطيًا: لا يضعها أي نظام إحداثيات هنا على الخريطة. | the CRS window |
 | `{n} of {of} points have eastings {x0}–{x1} and northings {y0}–{y1}, which no UTM / MGA zone has: they look like a local mine grid.` | لدى {n} من أصل {of} نقطة شرقيات {x0}–{x1} وشماليات {y0}–{y1} لا توجد في أي منطقة UTM / MGA: تبدو شبكة منجم محلية. | the CRS window |
@@ -179,7 +179,7 @@ Reworded from the collars' sentences: "points" or "coordinates" for "collars".
 | `— the points do not fit this zone` | — لا تقع النقاط ضمن هذه المنطقة | the CRS window |
 | `{file}: check EPSG:{code} on the map, then use it: the column names give it. No conversion is made.` | {file}: تحقق من EPSG:{code} على الخريطة ثم استخدمه: أسماء الأعمدة تذكره. لا يجري أي تحويل. | the CRS window |
 | `{file}: pick the zone where these points land: the {cols} column names say {grid}, but not which zone. No conversion is made.` | {file}: اختر النطاق الذي تقع فيه هذه النقاط: تقول أسماء الأعمدة {cols} إنها {grid} دون ذكر النطاق. لا يجري أي تحويل. | the CRS window |
-| `{far} of the {total} points land over 50 km from the others (up to {km} km), so no single CRS places them all.` | {far} من {total} نقطة تقع على بعد يزيد على 50 كم من البقية (حتى {km} كم)، فلا نظام واحد يضعها كلها. | the CRS window |
+| `{far} of {total} points land over 50 km from the others (up to {km} km): no single CRS places them all.` | {far} من {total} نقطة تقع على بعد يزيد على 50 كم من البقية (حتى {km} كم)، فلا نظام واحد يضعها كلها. | the CRS window |
 
 ## A replaced survey in the short message (#6041)
 
@@ -237,7 +237,7 @@ These 53 texts said بئر / آبار (well); they now say ثقب / ثقوب as 
 | `{name} downhole logs: {list} — along the holes in StrixViewer, in Geophysics > Downhole logs and among the modelling tools' numeric sources.` | سجلات ثقب الحفر من {name}: {list}؛ على طول الثقوب في StrixViewer، وفي الجيوفيزياء > سجلات ثقب الحفر، وضمن المصادر الرقمية لأدوات النمذجة. |
 | `The {name} downhole logs didn't load.` | تعذّر تحميل سجلات ثقب الحفر من {name}. |
 | `Any three corners: assay elements in their own units, or a downhole log / custom-layer field averaged over each sample's interval, each times its factor; each sample is placed by its three values' shares of their sum.` | أي ثلاثة رؤوس: عناصر تحليل بوحداتها، أو سجل ثقب الحفر / حقل طبقة مخصصة بمتوسطه على فترة كل عينة، كل منها مضروب في معامله؛ تُوضع كل عينة بحسب حصة قيمها الثلاث من مجموعها. |
-| `Share of the metal in blocks wholly above or below every sample informing them: grade carried up or down the holes past their samples` | حصة المعدن في كتل تقع بالكامل فوق أو تحت كل عينة تغذيها: محتوى حُمل صعودًا أو نزولًا في الثقوب متجاوزًا عيناتها |
+| `Share of the metal in blocks wholly above or below every sample informing them` | حصة المعدن في كتل تقع بالكامل فوق أو تحت كل عينة تغذيها | 
 | `{p} % of the metal at the {c} cut-off is in blocks the estimate carried up or down the holes past every sample informing them. Unsampled chips count as not known unless the estimate filled them.` | {p} % من المعدن عند حد القطع {c} في كتل حملها التقدير صعودًا أو نزولًا في الثقوب متجاوزًا كل عينة تغذيها. يُعد فتات الحفر غير المأخوذ منه عينات غير معروف ما لم يملأه التقدير. |
 | `{p} % of the metal at the {c} cut-off is in blocks the estimate carried up or down the holes past every sample informing them. Unsampled core counts as not known unless the estimate filled it.` | {p} % من المعدن عند حد القطع {c} في كتل حملها التقدير صعودًا أو نزولًا في الثقوب متجاوزًا كل عينة تغذيها. يُعد اللباب غير المأخوذ منه عينات غير معروف ما لم يملأه التقدير. |
 | `Added "{name}" to the map on the ground interpolated between the collars (the project has no terrain).` | أُضيفت "{name}" إلى الخريطة على سطح الأرض المستكمَل بين الفوهات (المشروع بلا تضاريس). |
