@@ -50,6 +50,7 @@ function withoutAddress(message, baseUrl) {
 }
 // a server's page as text: no tags
 const pageText = (s) => String(s || "").replace(/<(script|style)\b[\s\S]*?<\/\1>|<!--[\s\S]*?-->|<[a-z!?\/][^>]*>/gi, " ").replace(/\s+/g, " ").trim();
+const shortened = (s) => (s.length > 300 ? `${s.slice(0, 300).replace(/\s+\S*$/, "")}…` : s); // #6072 — after the keys are out: half a key is not one that is found
 // a request and the reading of its answer; what fails says so without the address. `refused` ({ where, words }): the server read the request and would not do it (#6071)
 async function asking(baseUrl, params, read, opts) {
   try { return await read(await fetchWebLayerUrl(buildQuery(baseUrl, params), opts)); } catch (e) {
@@ -60,7 +61,7 @@ async function asking(baseUrl, params, read, opts) {
       err = Object.assign(new Error(`${e.message.replace(/\.$/, "")}${words ? `: ${words}` : "."}`), e.status === 400 ? { refused: { where: "", words } } : {});
       if (/ExceptionReport/.test(e.body)) try { parseXml(e.body); } catch (said) { if (said.refused) err = [401, 403, 429, 503].includes(e.status) ? new Error(said.message) : said; }
     }
-    throw Object.assign(new Error(withoutAddress(err?.message ?? err, baseUrl)), err?.refused ? { refused: err.refused } : {});
+    throw Object.assign(new Error(shortened(withoutAddress(err?.message ?? err, baseUrl))), err?.refused ? { refused: err.refused } : {});
   }
 }
 const fetchXml = (baseUrl, params) => asking(baseUrl, params, ({ arrayBuffer }) => parseXml(new TextDecoder("utf-8").decode(arrayBuffer)));
@@ -80,8 +81,8 @@ function parseXml(text) {
   const rootName = doc.documentElement?.tagName || doc.documentElement?.nodeName || "";
   if (/ServiceExceptionReport|ExceptionReport/i.test(rootName)) {
     const exc = doc.querySelector("ServiceException, Exception, ExceptionText");
-    const msg = exc?.textContent?.trim();
-    throw Object.assign(new Error(msg ? tr("Server rejected the request: {msg}", { msg }) : tr("Server rejected the request.")), { refused: { where: exc?.getAttribute?.("locator") || "", words: msg || "" } });
+    const msg = pageText(exc?.textContent);
+    throw Object.assign(new Error(msg ? tr("Server rejected the request: {msg}", { msg }) : tr("Server rejected the request.")), { refused: { where: exc?.getAttribute?.("locator") || "", words: msg } });
   }
   return doc;
 }
@@ -190,9 +191,10 @@ async function getMapTile(baseUrl, layerName, [lonMin, latMin, lonMax, latMax], 
       // A GetMap failure comes back as an XML exception with an image content-type NOT set — same
       // exception shape GetCapabilities uses, so the same parser/message extraction applies.
       const bodyText = new TextDecoder("utf-8").decode(arrayBuffer);
-      let message = tr("Server rejected the map request — check the layer name and area.");
-      try { message = parseXml(bodyText).querySelector("ServiceException, Exception")?.textContent?.trim() || message; } catch { /* fall through to the generic message */ }
-      throw new Error(message);
+      // TASKS.csv #6072 — with the server's own reason, which the catch here used to swallow
+      let msg = pageText(bodyText);
+      try { parseXml(bodyText); } catch (err) { if (err.refused) msg = err.refused.words; }
+      throw new Error(msg ? tr("Server rejected the request: {msg}", { msg }) : tr("Server rejected the map request — check the layer name and area."));
     }
     return createImageBitmap(new Blob([arrayBuffer], { type: contentType || format }));
   }, { signal });

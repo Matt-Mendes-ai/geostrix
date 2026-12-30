@@ -19,7 +19,7 @@ export async function webServer(handler) {
 }
 globalThis.window = { desktop: { netAbort() {}, fetchWebLayerUrl: async (url) => webLayerReply(await guardedFetch(String(url), { timeoutMs: 10000, ...(guard.on ? {} : { blocked: () => false }) })) } };
 
-const unesc = (s) => s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").replace(/<[^>]*>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+const unesc = (s) => s.split(/(<!\[CDATA\[[\s\S]*?\]\]>)/).map((p) => (p.startsWith("<![CDATA[") ? p.slice(9, -3) : p.replace(/<[^>]*>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&"))).join(""); // CDATA stays as written
 globalThis.DOMParser = class { parseFromString(s) {
   const ok = /^\s*</.test(s) && !/<html/i.test(s), root = /<([A-Za-z][\w:]*)/.exec(s)?.[1] || "", el = (m) => m && { textContent: unesc(m[2]), getAttribute: (n) => new RegExp(`\\b${n}="([^"]*)"`).exec(m[1])?.[1] ?? null };
   const names = [...s.matchAll(/<Name>([^<]*)/g)].map((m) => ({ querySelector: (t) => (/Name$/.test(t) ? { textContent: m[1] } : null), parentElement: null }));
