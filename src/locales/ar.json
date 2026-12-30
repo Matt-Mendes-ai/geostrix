@@ -18897,7 +18897,6 @@
   "{n} blocks left out: two {domain} codes tie.": "استُبعدت {n} كتلة: رمزان من {domain} على المسافة نفسها.",
   "{n} blocks left out: no {domain} code.": "استُبعدت {n} كتلة: بلا رمز {domain}.",
   "Their nearest composite has no code ({c} of {all} have none). Tick 'No code is a domain' to fill them.": "أقرب مركّب لها بلا رمز ({c} من {all} بلا رمز). حدّد 'بلا رمز = نطاق' لملئها.",
-  "{pct} % of the blocks lie beyond the holes, where MLS can overstate.": "{pct} % من الكتل خارج الثقوب، حيث قد يبالغ MLS.",
   "{n} block centre(s) hold samples that disagree: mean used.": "عدد مراكز الكتل ذات العينات المتعارضة: {n}. استُخدم متوسطها.",
   ", residual held in {n}": "، وقُيّد المتبقّي في {n}",
   "\"{label}\": most holes cut it more than once with other rock between: {n} sheets.": "\"{label}\": معظم الثقوب تقطعه أكثر من مرة وبينهما صخر آخر: {n} صفائح.",
@@ -18912,7 +18911,6 @@
   "About the share of the metal from the readings of the log that filled the unsampled metres": "نحو حصة المعدن الآتية من قراءات السجل التي ملأت الأمتار غير المعاينة",
   "A block counts only if it meets every limit typed; a block missing a limited element is left out.": "لا تُحتسب الكتلة إلا إذا استوفت كل حدّ مكتوب؛ وتُستبعد الكتلة التي لا قيمة فيها لعنصر عليه حدّ.",
   "Runs from an Estimation result.": "يعمل من نتيجة تقدير.",
-  "Choose a cap near the break in this table, and report the capped and uncapped models side by side.": "اختر سقفًا قرب نقطة الانكسار في هذا الجدول، واعرض النموذجين بسقف وبدونه جنبًا إلى جنب.",
   "Set a search radius (default 50 m): without one, all {totalBlocksPreview} blocks use every sample, slowly.": "حدّد نصف قطر بحث (50 م افتراضيًا): من دونه تستخدم الكتل الـ{totalBlocksPreview} كلها كل العينات، ببطء.",
   "Share of composites (by length) and of blocks at or above this cut-off. More blocks: the grade was spread.": "نسبة المركبات (بالطول) ونسبة الكتل التي تساوي حد القطع هذا أو تزيد. كتل أكثر: انتشر التركيز.",
   "Its samples give the most metal at this cut-off. Without it: estimated again, brown when {p} % lower or more. Only listed holes were tested.": "تعطي عيناته أكبر قدر من المعدن عند حد القطع هذا. بدونه: يُقدَّر من جديد، بالبني إذا انخفض {p} % أو أكثر. لم تُختبر إلا الثقوب المذكورة.",
@@ -18994,7 +18992,6 @@
   "In {crs}, {file} lies {km} km from your data.": "في {crs}، يقع {file} على بعد {km} كم من بياناتك.",
   "The holes' GT is on the Maps tab's plan, as circles sized by GT.": "يظهر GT الثقوب على مسقط تبويب الخرائط دوائرَ بحجم GT.",
   "Along the plane of the {n} samples at or above {cutoff} {unit} ({dip}° towards {dir}°, {holes} holes), the cut-off of the grade shell \"{shell}\", as the grade shell searches.": "على امتداد مستوى {n} عينة تساوي {cutoff} {unit} أو تزيد ({dip}° نحو {dir}°، {holes} ثقبًا)، وهو حد القطع لغلاف المحتوى \"{shell}\"، كما يبحث غلاف المحتوى.",
-  "Along the plane of the {n} samples at or above {cutoff} {unit} ({dip}° towards {dir}°, {holes} holes), their 90th percentile, as the grade shell searches.": "على امتداد مستوى {n} عينة تساوي {cutoff} {unit} أو تزيد ({dip}° نحو {dir}°، {holes} ثقبًا)، وهو المئين التسعون لها، كما يبحث غلاف المحتوى.",
   "The search follows the plane of the samples at or above {cutoff} {unit} (an ellipsoid; choose \"No direction: a sphere\" for a sphere), there is": "يتبع البحث مستوى العينات التي تساوي {cutoff} {unit} أو تزيد (مجسم ناقصي؛ اختر \"بلا اتجاه: كرة\" لكرة)، ولا يوجد",
   "{vertices} of {totalVertices} vertices under the brush ({triangles} triangles). Falloff is smooth to zero at the rim.": "{vertices} من {totalVertices} رأس تحت الفرشاة ({triangles} مثلث). التلاشي ناعم حتى الصفر عند الحافة.",
   "Only the intervals whose field is at or above this value become altered samples.": "فقط الفترات التي يبلغ حقلها هذه القيمة أو يزيد تصبح عينات متحوّلة.",
@@ -19059,5 +19056,8 @@
   "How far each hole's ore lies from what its neighbours say": "بُعد خام كل ثقب عمّا تقوله الثقوب المجاورة",
   "Maybe two lodes: {n} of {total} holes.": "ربما عرقان: {n} من {total} ثقبًا.",
   "The surface used every hole: the error reads low.": "استخدم السطح كل الثقوب: يبدو الخطأ أقل من حقيقته.",
-  "The surface used every hole.": "استخدم السطح كل الثقوب."
+  "The surface used every hole.": "استخدم السطح كل الثقوب.",
+  "Along the plane of the {n} samples ≥ {cutoff} {unit} ({dip}° towards {dir}°, {holes} holes), their 90th percentile, as the grade shell searches.": "على امتداد مستوى {n} عينة ≥ {cutoff} {unit} ({dip}° نحو {dir}°، {holes} ثقبًا)، وهو المئين التسعون لها، كما يبحث غلاف المحتوى.",
+  "Choose a cap near the break in this table; report capped and uncapped models side by side.": "اختر سقفًا قرب نقطة الانكسار في هذا الجدول؛ واعرض النموذجين بسقف وبدونه جنبًا إلى جنب.",
+  "{pct} % of blocks lie beyond holes, where MLS can overstate.": "{pct} % من الكتل خارج الثقوب، حيث قد يبالغ MLS."
 }

@@ -18897,7 +18897,6 @@
   "{n} blocks left out: two {domain} codes tie.": "{n} blocs écartés : deux codes de {domain} à égalité.",
   "{n} blocks left out: no {domain} code.": "{n} blocs écartés : pas de code {domain}.",
   "Their nearest composite has no code ({c} of {all} have none). Tick 'No code is a domain' to fill them.": "Leur composite le plus proche n'a pas de code ({c} sur {all} n'en ont pas). Cochez « Sans code = un domaine » pour les remplir.",
-  "{pct} % of the blocks lie beyond the holes, where MLS can overstate.": "{pct} % des blocs sont au-delà des sondages, où MLS peut surestimer.",
   "{n} block centre(s) hold samples that disagree: mean used.": "{n} centre(s) de bloc portent des échantillons qui diffèrent : moyenne utilisée.",
   ", residual held in {n}": ", résidu borné dans {n}",
   "\"{label}\": most holes cut it more than once with other rock between: {n} sheets.": "« {label} » : la plupart des sondages la recoupent plus d'une fois, avec une autre roche entre les deux : {n} feuillets.",
@@ -18912,7 +18911,6 @@
   "About the share of the metal from the readings of the log that filled the unsampled metres": "Environ la part du métal venant des lectures de la diagraphie qui ont rempli les mètres non échantillonnés",
   "A block counts only if it meets every limit typed; a block missing a limited element is left out.": "Un bloc ne compte que s'il respecte chaque limite saisie ; un bloc sans valeur d'un élément limité est laissé de côté.",
   "Runs from an Estimation result.": "Se lance depuis un résultat d'estimation.",
-  "Choose a cap near the break in this table, and report the capped and uncapped models side by side.": "Choisissez un plafond près de la rupture dans ce tableau et présentez côte à côte les modèles plafonné et non plafonné.",
   "Set a search radius (default 50 m): without one, all {totalBlocksPreview} blocks use every sample, slowly.": "Fixez un rayon de recherche (50 m par défaut) : sans lui, les {totalBlocksPreview} blocs utilisent tous les échantillons, lentement.",
   "Share of composites (by length) and of blocks at or above this cut-off. More blocks: the grade was spread.": "Part des composites (en longueur) et des blocs égaux ou supérieurs à cette teneur de coupure. Plus de blocs : la teneur s'est étalée.",
   "Its samples give the most metal at this cut-off. Without it: estimated again, brown when {p} % lower or more. Only listed holes were tested.": "Ses échantillons apportent le plus de métal à cette teneur de coupure. Sans lui : estimé de nouveau, en brun s'il baisse de {p} % ou plus. Seuls les sondages listés ont été testés.",
@@ -18994,7 +18992,6 @@
   "In {crs}, {file} lies {km} km from your data.": "En {crs}, {file} se trouve à {km} km de vos données.",
   "The holes' GT is on the Maps tab's plan, as circles sized by GT.": "Le GT des sondages est sur le plan de l'onglet Cartes, en cercles dimensionnés par le GT.",
   "Along the plane of the {n} samples at or above {cutoff} {unit} ({dip}° towards {dir}°, {holes} holes), the cut-off of the grade shell \"{shell}\", as the grade shell searches.": "Le long du plan des {n} échantillons égaux ou supérieurs à {cutoff} {unit} ({dip}° vers {dir}°, {holes} sondages), la teneur de coupure de l'enveloppe de teneur « {shell} », comme le fait l'enveloppe de teneur.",
-  "Along the plane of the {n} samples at or above {cutoff} {unit} ({dip}° towards {dir}°, {holes} holes), their 90th percentile, as the grade shell searches.": "Le long du plan des {n} échantillons égaux ou supérieurs à {cutoff} {unit} ({dip}° vers {dir}°, {holes} sondages), leur 90e centile, comme le fait l'enveloppe de teneur.",
   "The search follows the plane of the samples at or above {cutoff} {unit} (an ellipsoid; choose \"No direction: a sphere\" for a sphere), there is": "La recherche suit le plan des échantillons égaux ou supérieurs à {cutoff} {unit} (un ellipsoïde ; choisissez « Sans direction : une sphère » pour une sphère), il n'y a",
   "{vertices} of {totalVertices} vertices under the brush ({triangles} triangles). Falloff is smooth to zero at the rim.": "{vertices} sur {totalVertices} sommets sous le pinceau ({triangles} triangles). L'atténuation est douce jusqu'à zéro au bord.",
   "Only the intervals whose field is at or above this value become altered samples.": "Seuls les intervalles dont le champ atteint ou dépasse cette valeur deviennent des échantillons altérés.",
@@ -19059,5 +19056,8 @@
   "How far each hole's ore lies from what its neighbours say": "À quelle distance le minerai de chaque sondage est de ce que disent ses voisins",
   "Maybe two lodes: {n} of {total} holes.": "Peut-être deux filons : {n} sondages sur {total}.",
   "The surface used every hole: the error reads low.": "La surface a utilisé tous les sondages : l'erreur paraît faible.",
-  "The surface used every hole.": "La surface a utilisé tous les sondages."
+  "The surface used every hole.": "La surface a utilisé tous les sondages.",
+  "Along the plane of the {n} samples ≥ {cutoff} {unit} ({dip}° towards {dir}°, {holes} holes), their 90th percentile, as the grade shell searches.": "Le long du plan des {n} échantillons ≥ {cutoff} {unit} ({dip}° vers {dir}°, {holes} sondages), leur 90e centile, comme le fait l'enveloppe de teneur.",
+  "Choose a cap near the break in this table; report capped and uncapped models side by side.": "Choisissez un plafond près de la rupture dans ce tableau ; présentez côte à côte les modèles plafonné et non plafonné.",
+  "{pct} % of blocks lie beyond holes, where MLS can overstate.": "{pct} % des blocs sont au-delà des sondages, où MLS peut surestimer."
 }
