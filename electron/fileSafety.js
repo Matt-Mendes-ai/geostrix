@@ -39,6 +39,31 @@ function holdSessionEnd(event, unsaved, writeCopy) {
   writeCopy();
   event.preventDefault();
 }
+// TASKS.csv #6058 — a copy over a locked file that stopped half-way left the project cut short. `ready` answers where the file's last version was just copied to (null: there was no file), and the file is put
+// back from it and compared. -> true: as it was; false: it could not be; undefined: not a project, no copy was made
+async function sameBytes(a, b, fsp) {
+  try { return (await fsp.stat(a)).size === (await fsp.stat(b)).size && await hashFile(a) === await hashFile(b); } catch { return false; }
+}
+async function putBack(filePath, before, fsp) {
+  if (before === undefined) return undefined;
+  if (before === null) return fsp.unlink(filePath).then(() => true, (err) => err.code === "ENOENT");
+  for (let i = 0; i < 3; i++) {
+    if (await sameBytes(before, filePath, fsp)) return true;
+    if (i) await new Promise((r) => setTimeout(r, 300)); // held for a moment
+    await fsp.copyFile(before, filePath).catch(() => {});
+  }
+  return sameBytes(before, filePath, fsp);
+}
+// the complete copy a failed save left, under a name Open shows: "P (2).geostrix.json", the next free one. It keeps its own when it cannot be renamed -> its path
+async function nameCopy(filePath, tmp, fsp) {
+  const { dir, base } = path.parse(filePath), name = base.replace(/((\.(geostrix|geox))?\.json|\.geostrix)$/i, "");
+  for (let i = 2; i < 1000; i++) {
+    const to = path.join(dir, `${name} (${i}).geostrix.json`);
+    try { await (await fsp.open(to, "wx")).close(); } catch (err) { if (err.code === "EEXIST") continue; return tmp; }
+    return fsp.rename(tmp, to).then(() => to, async () => { await fsp.unlink(to).catch(() => {}); return tmp; });
+  }
+  return tmp;
+}
 // `beside` (the autosave, #5545): a target that stays locked is not copied over — a copy that stops half-way cuts the good file short. The complete new copy stays beside it and recovery reads it. -> that
 // copy's path, or nothing when the file itself was replaced
 // `ready` (a project's save, #6003): awaited once the new copy is whole on the disk, right before it replaces the file, and again before the copy over a locked one: the check and the backup.
@@ -47,16 +72,18 @@ async function writeFileAtomic(filePath, data, encoding, fsp = fs.promises, { be
   const tmp = `${filePath}.${process.pid}.${Date.now()}.${++tmpCount}.tmp`;
   try { await fsp.writeFile(tmp, data, { encoding: encoding || "utf8", flag: "wx" }); await flushToDisk(tmp, fsp); }
   catch (err) { if (err.code !== "EEXIST") await fsp.unlink(tmp).catch(() => {}); throw err; }
-  const last = async () => { try { await ready?.(); } catch (err) { await fsp.unlink(tmp).catch(() => {}); throw err; } };
+  const last = async () => { try { return await ready?.(); } catch (err) { await fsp.unlink(tmp).catch(() => {}); throw err; } };
   await last();
   try { await fsp.rename(tmp, filePath); return; } catch (_) { /* target locked (viewer, sync client): copy instead */ }
   if (beside) return tmp;
-  await last();
+  const before = await last();
   try { await fsp.copyFile(tmp, filePath); }
   catch (err) {
-    const kept = await fsp.access(tmp).then(() => true, () => false);
-    const e = new Error(kept ? `${err.message} — the complete copy was kept at ${tmp}` : err.message);
-    e.code = err.code; if (kept) e.keptAt = tmp;
+    const back = await putBack(filePath, before, fsp); // #6058
+    const kept = await fsp.access(tmp).then(() => true, () => false), at = kept && before !== undefined ? await nameCopy(filePath, tmp, fsp) : tmp;
+    const e = new Error(kept ? `${err.message} — the complete copy was kept at ${at}` : err.message);
+    e.code = err.code; e.reason = err.message; if (kept) e.keptAt = at;
+    if (back === false) e.cut = before || filePath;
     throw e;
   }
   await fsp.unlink(tmp).catch(() => {});
@@ -112,9 +139,18 @@ async function hashBytes(buf) {
   return h.digest("hex");
 }
 const hashFile = (filePath) => new Promise((resolve, reject) => { const h = createHash("sha1"); fs.createReadStream(filePath, { highWaterMark: HASH_PIECE }).on("data", (d) => h.update(d)).on("error", reject).on("end", () => resolve(h.digest("hex"))); });
-function createSeenFiles(fsp = fs.promises) {
+function createSeenFiles(fsp = fs.promises, { leftOutFile } = {}) {
   const seen = new Map(), held = new Map(); // held (#6002): what was read and no tab has taken yet, by its number
   let lastHeld = 0;
+  // TASKS.csv #6056 — the project files opened with a part left out, by the hash of their bytes (a name can be reused, copied or restored). leftOutFile(): where the list is kept over a restart
+  let leftOut = null;
+  const leftOuts = () => (leftOut ||= (async () => { try { const l = JSON.parse(await fsp.readFile(leftOutFile(), "utf8")); return new Set(Array.isArray(l) ? l : []); } catch { return new Set(); } })());
+  const markLeftOut = async (hash) => {
+    const all = await leftOuts();
+    if (all.has(hash)) return;
+    all.add(hash); if (all.size > 500) all.delete(all.values().next().value);
+    if (leftOutFile) await writeFileAtomic(leftOutFile(), JSON.stringify([...all]), "utf8", fsp).catch(() => {}); // not kept over a restart then
+  };
   const entry = (filePath, bytes, st) => { const hash = hashBytes(bytes); hash.catch(() => {}); return { filePath, mtimeMs: st.mtimeMs, size: st.size, hash }; };
   return {
     known: (key) => seen.has(key),
@@ -132,11 +168,14 @@ function createSeenFiles(fsp = fs.promises) {
       if (held.size > 50) held.delete(held.keys().next().value);
       return lastHeld;
     },
-    take(version, owner) {
+    // leftOut (#6056): the tab holds it without the parts that could not be read
+    async take(version, owner, leftOut = false) {
       const h = held.get(version);
       if (!h?.key.startsWith(owner)) return;
       held.delete(version); seen.set(h.key, h.was);
+      if (leftOut) await markLeftOut(await h.was.hash);
     },
+    async wasLeftOut(filePath) { const all = await leftOuts(); return all.size > 0 && all.has(await hashFile(filePath).catch(() => null)); },
     // #5730 — what is known of a file, to note beside the recovery copy, and to take back after a restart (never over what was seen since)
     async peek(key) {
       const was = seen.get(key);
@@ -179,19 +218,33 @@ async function setAsideIfCut(filePath, fsp) {
   if (!await fsp.stat(`${filePath}.bak`).then(() => true, (err) => { if (err.code === "ENOENT") return false; throw err; })) return false; // nothing to protect: it becomes the .bak
   const aside = `${filePath}.unreadable-${fileStamp()}-${++tmpCount}`;
   await fsp.copyFile(filePath, aside).catch(async (err) => { await fsp.unlink(aside).catch(() => {}); throw err; }); // no half copy left
-  return true;
+  return aside;
+}
+// TASKS.csv #6056 — before a project with parts left out replaces a file, or any project a file that was opened so: the file and its .bak each get a copy under a name of its own, which no save
+// writes to again (the .bak is replaced at every save), and which Open can show. A copy that cannot be made stops the save. -> [the .bak's copy, when there was one, the file's copy]
+async function keepBoth(filePath, fsp) {
+  const end = `${fileStamp()}-${++tmpCount}.json`, made = [];
+  const copy = async (from, to) => { await fsp.copyFile(from, to, fs.constants.COPYFILE_EXCL); made.push(to); };
+  try {
+    await copy(`${filePath}.bak`, `${filePath}.bak-${end}`).catch((err) => { if (err.code !== "ENOENT") throw err; });
+    await copy(filePath, `${filePath}.kept-${end}`);
+  } catch (err) { for (const p of made) await fsp.unlink(p).catch(() => {}); throw err; }
+  return made;
 }
 // TASKS.csv #6003 — `still`: asked once the copy is made; when the file changed under it the .bak stays as it was -> undefined
-async function backupBeforeOverwrite(filePath, { project = false, whole = false, still } = {}, fsp = fs.promises) {
+async function backupBeforeOverwrite(filePath, { project = false, whole = false, still, keep = false, copied = () => {} } = {}, fsp = fs.promises) {
   if (!project && !PROJECT_FILE.test(filePath)) return null;
   try { await fsp.stat(filePath); }
   catch (err) { if (err.code === "ENOENT") return null; throw err; }
   const bak = `${filePath}.bak`, tmp = `${bak}.${process.pid}.${Date.now()}.${++tmpCount}.tmp`;
-  if (!whole && await setAsideIfCut(filePath, fsp)) return bak;
+  const both = keep && await keepBoth(filePath, fsp), aside = both ? both.at(-1) : !whole && await setAsideIfCut(filePath, fsp);
+  if (aside && still && !await still()) return undefined;
+  if (aside) { copied(aside, both && both.length > 1 ? both[0] : null); return keep ? aside : bak; }
   try {
     await fsp.copyFile(filePath, tmp);
     if (still && !await still()) return undefined;
     await fsp.rename(tmp, bak).catch(() => fsp.copyFile(tmp, bak)); // a sync client can hold the old .bak against a rename
+    copied(bak); // #6058 — where the file as it is now was copied to
   } finally { await fsp.unlink(tmp).catch(() => {}); } // gone already after a rename
   return bak;
 }

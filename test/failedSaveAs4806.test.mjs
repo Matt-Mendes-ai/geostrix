@@ -19,7 +19,7 @@ function handler(chosen, copyError) {
     ipcMain: { handle: (name, fn) => { handlers[name] = fn; } }, BrowserWindow: { fromWebContents: () => null }, mainWindow: null, L: (s) => s,
     pickSavePath: async () => ({ canceled: false, filePath: chosen }), userChosenPaths: new Set(), pathKey: (p) => path.normalize(p).toLowerCase(),
     writeFileAtomic: (p, d, e, _f, o) => writeFileAtomic(p, d, e, failing, o), backupBeforeOverwrite, withFileTurn, fs, path,
-    seenFiles: { changed: async () => false, note: async () => {} }, seenKey: () => "", // #5319
+    seenFiles: { changed: async () => false, note: async () => {}, wasLeftOut: async () => false /* #6056 */ }, seenKey: () => "", // #5319
   };
   new Function(...Object.keys(stubs), code)(...Object.values(stubs));
   return (payload) => handlers["save-file"]({ sender: null }, payload);
@@ -35,7 +35,7 @@ for (const name of ["a.geostrix.json", "b.geox.json", "c.json", "d.geostrix"]) {
       const left = fs.readdirSync(dir);
       assert.equal(left.length, 1, "one file: the temp copy");
       assert.equal(fs.readFileSync(path.join(dir, left[0]), "utf8"), "{\"all\":1}");
-      assert.ok(r.error.includes(path.join(dir, left[0])), r.error);
+      assert.equal(r.keptAt, path.join(dir, left[0])); // #6058: beside the error, for the window to say
     });
   }
 }

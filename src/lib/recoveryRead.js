@@ -47,15 +47,17 @@ export function recoveryDamage(data) {
   const misshapen = (d) => FIELDS.filter((f) => !fieldShapeOk(d[f.key], f.empty())).map((f) => f.key);
   const open = recordsOnly(data);
   data = open.data;
-  const damaged = [...misshapen(data), ...open.left], tabs = [];
+  const at = (file, parts) => parts.map((p, i) => (file && !i ? `${file}: ${p}` : p)); // #6057 — where its original is
+  const bad = [...misshapen(data), ...open.left], damaged = at(data.activeFilePath, bad), tabs = [];
+  if (bad.length) data = { ...data, activeReduced: true };
   if (data.backgroundTabs != null && !Array.isArray(data.backgroundTabs)) damaged.push("backgroundTabs");
   for (const t of Array.isArray(data.backgroundTabs) ? data.backgroundTabs : []) {
     const name = String(t?.name || "?");
     const chk = checkProjectFile(t?.payload);
     if (!chk.ok) { damaged.push(name); continue; }
-    const own = recordsOnly(t.payload);
-    tabs.push(own.data === t.payload && !chk.newer ? t : { ...t, payload: own.data, ...(chk.newer ? { newerFormat: Math.max(chk.newer, Number(t.newerFormat) || 0) } : {}) });
-    damaged.push(...[...misshapen(own.data), ...own.left].map((k) => `${name}: ${k}`));
+    const own = recordsOnly(t.payload), bad = [...misshapen(own.data), ...own.left];
+    tabs.push(!bad.length && !chk.newer ? t : { ...t, payload: own.data, ...(bad.length ? { reduced: true } : {}), ...(chk.newer ? { newerFormat: Math.max(chk.newer, Number(t.newerFormat) || 0) } : {}) });
+    damaged.push(...at(t.filePath, bad.map((k) => `${name}: ${k}`)));
   }
   return { data: data.backgroundTabs != null ? { ...data, backgroundTabs: tabs } : data, damaged };
 }

@@ -44,7 +44,7 @@ test("a save cut half-way, then saved again: the .bak keeps the good version and
   const f = project(t), a = app(f);
   await a.open();
   a.state.failing = true;
-  await assert.rejects(a.save(B), /complete copy was kept at/);
+  const r = await a.save(B); assert.deepEqual([r.ok, r.cut, read(r.keptAt)], [false, `${f}.bak`, B]); // #6058: it could not be put back either, and says so
   assert.equal(read(f), B.slice(0, 5), "the case: the project is cut short");
   assert.equal(read(`${f}.bak`), A);
   a.state.failing = false;
@@ -58,7 +58,7 @@ test("failing again and again never touches the .bak; after a restart, Save As o
   const f = project(t), a = app(f);
   await a.open();
   a.state.failing = true;
-  for (let i = 0; i < 3; i++) await assert.rejects(a.save(B, { overwrite: true }));
+  for (let i = 0; i < 3; i++) assert.equal((await a.save(B, { overwrite: true })).ok, false);
   assert.equal(read(`${f}.bak`), A);
   const next = app(f); // nothing remembered of the file
   assert.equal((await next.saveAs(C)).ok, true);

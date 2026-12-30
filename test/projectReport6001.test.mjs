@@ -99,8 +99,8 @@ test("which models: the last run of one run again, one card for a stack and for 
   assert.equal(matched[2], g[2], "another run's surface is the same object"); assert.deepEqual(matched[4].params.logsMatch, { unit: "A", logged: 100, matched: 80, called: 90, loggedAs: 80 }); assert.equal(withLogsMatch(g, "r2", []), g);
   const { models, earlier } = M.reportModels({ generatedSurfaces: matched, voxelModels: [{ id: "k", name: "KV", source: "kriging-variance" }, { id: "f", name: "Blocks", source: "csv", params: { file: "blocks.csv" } }, { id: "z", name: "Inversion", source: "simpeg", params: {} }] });
   assert.deepEqual([models.map((m) => [m.name, m.names?.length ?? 1]), earlier], [[["Again", 1], ["Top A", 2], ["QV vein_solid", 1], ["Pit survey", 1], ["Blocks", 1]], 2]);
-  assert.deepEqual(T.checkLines(models[1]).map((c) => [c.check, c.result, c.of]), [["Logged as A, B", "73 %", "150 m"], ["Modelled as A, B", "73 %", "150 m"], ["Typical miss (m)", "1.5 m", ""]]);
-  assert.deepEqual(T.checkLines(models[2]).map((c) => [c.check, c.result]), [["Typical miss (m)", "0.4 m"], ["Typical miss at a point left out (m)", "2.1 m"]]);
+  assert.deepEqual(T.checkLines(models[1]).map((c) => [c.check, c.result, c.of]), [["Logged as A, B", "73 %", "150 m"], ["Modelled as A, B", "73 %", "150 m"], ["Typical miss", "1.5 m", ""]]);
+  assert.deepEqual(T.checkLines(models[2]).map((c) => [c.check, c.result]), [["Typical miss", "0.4 m"], ["Typical miss at a point left out", "2.1 m"]]);
   assert.deepEqual([T.checkLines(models[3]), T.madeFrom(models[3]), T.madeFrom(models[4])], [[], ["pit.dxf"], ["blocks.csv"]], "a file: its name only, and not 'Not checked'");
 });
 
@@ -173,4 +173,10 @@ test("the match's metres are whole in the table and the CSV, thousands too, in f
   assert.deepEqual(checks(big).map((c) => c.of), ["1,450 m", "12,300 m"]);
   assert.deepEqual(checks([{ unit: "A", logged: 0, matched: 0, called: 50, loggedAs: 0 }]).map((c) => [c.check, c.result, c.of]), [["Logged as A", "", "0 m"]]);
   const row = T.reportCsvRows({ models: [{ name: "Top A", kind: "stack", made: {}, checks: [{ id: "match", match: big }], limit: null }], holes: [] }).find((r) => r[1] === "Logged as A"); assert.deepEqual(row, ["Top A", "Logged as A", 46, "%", "1450 m"]);
+});
+
+test("#6001 a miss has its unit once: with the value on the page, in the Unit column of the CSV, in five languages", () => {
+  const m = { name: "Top A", kind: "stack", made: {}, checks: [{ id: "fit", m: 1.5 }, { id: "out", m: 2.1 }], limit: null };
+  for (const code of ["en", "es", "pt", "fr", "ar"]) try { useDictionary(code, code === "en" ? null : JSON.parse(readFileSync(path.join(root, `src/locales/${code}.json`), "utf8"))); for (const c of T.checkLines(m)) { assert.ok(c.check && !/[()]/.test(c.check), `${code}: ${c.check}`); assert.match(c.result, / m$/); } } finally { useDictionary("en", null); }
+  assert.deepEqual(T.reportCsvRows({ models: [m], holes: [] }).slice(-2), [["Top A", "Typical miss", 1.5, "m", ""], ["Top A", "Typical miss at a point left out", 2.1, "m", ""]]);
 });

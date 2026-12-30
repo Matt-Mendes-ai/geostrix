@@ -10,7 +10,7 @@ export async function saveFailed(res, saveAs) {
   if (res.inUse) return askAlert(tr("{file} is open in another tab: not saved.", { file }));
   if (res.tooLarge) return askAlert(res.error); // #4812 — the message says why and what to do
   if (res.backupFailed && saveAs) { if (await askConfirm(tr("No backup of {file}, so not saved. Save As?\n\n{error}", { file, error: res.error }))) return saveAs(); return; }
-  return askAlert(tr("Save to another folder: the project was not saved.\n\n{error}\n\nYour work is still open. A full disk, synced folder or antivirus can block saving.", { error: res.error }));
+  return askAlert(tr("Save to another folder: the project was not saved.\n\n{error}\n\nYour work is still open. A full disk, synced folder or antivirus can block saving.", { error: [res.error, res.keptAt && tr("Complete copy: {path}", { path: res.keptAt }), res.cut && tr("{file} is cut short. Its last version: {path}", { file, path: res.cut })].filter(Boolean).join("\n") })); // #6058
 }
 
 // TASKS.csv #4645 — added to the recovery banner: what would come back empty, and where the copy as it was went

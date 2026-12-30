@@ -863,11 +863,12 @@ ipcMain.handle("export-pdf-data", async (ev, { preferCSSPageSize } = {}) => {
 // overwrite; after a restart the set is empty and the renderer falls back to the dialog.
 const userChosenPaths = new Set();
 const pathKey = (p) => path.normalize(String(p || "")).toLowerCase();
-const seenFiles = createSeenFiles(); // #5319 — per window: each compares a save with what it opened or wrote itself
+const seenFiles = createSeenFiles(undefined, { leftOutFile: () => path.join(app.getPath("userData"), "left-out-files.json") /* #6056 */ }); // #5319 — per window: each compares a save with what it opened or wrote itself
+const keptCopies = new Set(); // #6056 — made in this run: the window reads them to say which is the good one
 const seenKey = (ev, filePath) => `${ev.sender.id}|${pathKey(filePath)}`;
 // TASKS.csv #5730 — the chosen project files, noted beside the recovery copy and taken back when it is read: "Save over it" after a restart
 const recoveryIndex = createRecoveryIndex({ file: () => path.join(app.getPath("userData"), "recovery-paths.json"), chosen: userChosenPaths, seen: seenFiles, pathKey, write: (f, text) => writeReplacing(f, text) });
-async function writeChosenFile(filePath, content, encoding, project, seenAs, check) {
+async function writeChosenFile(filePath, content, encoding, project, seenAs, check, reduced = false) { // reduced (#6056): the project was read with parts left out
   // TASKS.csv #4812 — a project neither Open would read back is not written over the one on disk (bytes, not characters)
   const bytes = project && typeof content === "string" ? Buffer.byteLength(content, "utf8") : 0;
   if (bytes > MAX_OPEN_BYTES) throw Object.assign(new Error(`This project is ${Math.ceil(bytes / 1048576)} MB, more than GeoStrix opens (512 MB), so it was not saved. The file on disk is unchanged. Remove large grids, block models or surfaces, or split the project.`), { tooLarge: true });
@@ -876,23 +877,26 @@ async function writeChosenFile(filePath, content, encoding, project, seenAs, che
     // TASKS.csv #6003 — writeFileAtomic asks for `ready` when the new copy is whole on the disk: the check and the backup used to come before it was written, and what another program wrote
     // meanwhile was in neither file. Here the file is compared with what this window knows, copied to the .bak, and must then still have the same times and size, else once more. A save that
     // does not ask (Overwrite, Save As) takes the newer version as its .bak. What is left is the moment between the last look and the rename: Windows has no call that does both
-    let backup, seen;
+    let backup, seen, kept, keptBackup, before = null; // before (#6058): the file's last version, as just copied; null: no file
     const look = () => fs.promises.stat(filePath).then((s) => [s.mtimeMs, s.ctimeMs, s.size, s.ino].join(), () => null);
     const ready = async () => {
       for (let i = 0; ; i++) {
         const now = await look(), enough = i > 4; // a file touched again and again
-        if (now === seen) return;
+        if (now === seen) return before;
         // #5319 — inside the file's turn, so our own writes are never taken for someone else's
         if (check && await seenFiles.changed(seenAs, filePath)) throw Object.assign(new Error("This file was changed elsewhere."), { changed: true });
         let copied; // #4644 — no backup of a project, no write
         const whole = !!check && seenFiles.known(seenAs), still = async () => enough || await look() === now; // whole: #5631 — just found to be what was read or written
-        try { copied = await backupBeforeOverwrite(filePath, { project, whole, still }); } catch (err) { throw Object.assign(err, { backupFailed: true }); }
+        const keep = !!project && (reduced || await seenFiles.wasLeftOut(filePath)); // #6056
+        before = null;
+        try { copied = await backupBeforeOverwrite(filePath, { project, whole, still, keep, copied: (p, b) => { before = p; keptBackup = b; } }); } catch (err) { throw Object.assign(err, { backupFailed: true }); }
+        if (keep && copied) kept = copied;
         if (copied === undefined) continue;
         backup = copied; seen = now;
-        if (enough) return;
+        if (enough) return before;
       }
     };
-    const write = (data, enc) => writeFileAtomic(filePath, data, enc, undefined, { ready });
+    const write = (data, enc) => writeFileAtomic(filePath, data, enc, undefined, { ready: async () => { const p = await ready(); return project ? p : undefined; } }); // #6058
     if (project && typeof content === "string") content = Buffer.from(content, "utf8"); // #5319 — the bytes written are the bytes remembered
     // TASKS.csv #1040 — binary exports arrive as bytes (a Uint8Array / ArrayBuffer, structured-cloned over IPC), not base64
     if (ArrayBuffer.isView(content)) await write(Buffer.from(content.buffer, content.byteOffset, content.byteLength));
@@ -900,25 +904,27 @@ async function writeChosenFile(filePath, content, encoding, project, seenAs, che
     else if (encoding === "base64") await write(Buffer.from(content, "base64"));
     else await write(content, "utf8");
     if (project && ArrayBuffer.isView(content)) await seenFiles.note(seenAs, filePath, content);
-    return backup;
+    if (!kept) return { backup };
+    for (const p of [kept, keptBackup]) if (p) keptCopies.add(p);
+    return { backup, kept, ...(keptBackup ? { keptBackup } : {}) };
   });
 }
 const MAX_OPEN_BYTES = 512 * 1024 * 1024;
 ipcMain.handle("save-file-to", async (ev, { filePath, content, encoding, project, overwrite }) => {
   if (!filePath || !userChosenPaths.has(pathKey(filePath))) return { ok: false, notAllowed: true, error: "Choose where to save first." };
   try {
-    const backup = await writeChosenFile(filePath, content, encoding, project, seenKey(ev, filePath), project && !overwrite);
-    return { ok: true, filePath, backup };
+    return { ok: true, filePath, ...await writeChosenFile(filePath, content, encoding, project, seenKey(ev, filePath), project && !overwrite) };
   } catch (err) {
     if (err?.changed) return { ok: false, changed: true, filePath };
     if (err?.backupFailed) return { ok: false, backupFailed: true, filePath, error: err.message };
     if (err?.tooLarge) return { ok: false, tooLarge: true, filePath, error: err.message };
+    if (err?.keptAt) return { ok: false, filePath, error: err.reason, keptAt: err.keptAt, ...(err.cut ? { cut: err.cut } : {}) }; // #6058
     throw err;
   }
 });
 // TASKS.csv #4643 — a project Save As never lands on a file another tab holds (`avoid`), nor on one this process is writing for another save
 const newProjectWrites = new Set();
-ipcMain.handle("save-file", async (ev, { suggestedName, filters, content, encoding, project, avoid, beside }) => { // beside: { end, content }, #6028
+ipcMain.handle("save-file", async (ev, { suggestedName, filters, content, encoding, project, avoid, beside, reduced }) => { // beside: { end, content }, #6028; reduced: #6056
   const win = BrowserWindow.fromWebContents(ev.sender) || mainWindow; // #474 — the calling window, not whichever has focus
   const { canceled, filePath } = await pickSavePath(win, {
     title: L("Save"), // #1119
@@ -934,15 +940,15 @@ ipcMain.handle("save-file", async (ev, { suggestedName, filters, content, encodi
   // the temp copy is removed (a project keeps it, #469, and the message says where).
   if (project) newProjectWrites.add(pathKey(filePath));
   try {
-    const backup = await writeChosenFile(filePath, content, encoding, project, seenKey(ev, filePath));
-    return { ok: true, filePath, backup, ...(beside ? await writeBeside(filePath, beside) : {}) };
+    const done = await writeChosenFile(filePath, content, encoding, project, seenKey(ev, filePath), false, reduced);
+    return { ok: true, filePath, ...done, ...(beside ? await writeBeside(filePath, beside) : {}) };
   } catch (err) {
     if (err?.backupFailed) return { ok: false, backupFailed: true, filePath, error: err.message };
     if (err?.tooLarge) return { ok: false, tooLarge: true, filePath, error: err.message };
     const isProject = !!project || /\.geostrix(\.json)?$/i.test(filePath); // #4644: older names too
     if (err?.keptAt && !isProject) await fs.promises.unlink(err.keptAt).catch(() => {});
     const locked = ["EBUSY", "EPERM", "EACCES"].includes(err?.code);
-    return { ok: false, filePath, code: err?.code, error: locked ? `${path.basename(filePath)} is open or locked in another program (Excel, a viewer, OneDrive). Close it, or save under another name.${isProject && err?.keptAt ? ` The complete copy is at ${err.keptAt}.` : ""}` : (err?.message || String(err)) };
+    return { ok: false, filePath, code: err?.code, error: locked ? `${path.basename(filePath)} is open or locked in another program (Excel, a viewer, OneDrive). Close it, or save under another name.` : (err?.reason || err?.message || String(err)), ...(isProject && err?.keptAt ? { keptAt: err.keptAt, ...(err.cut ? { cut: err.cut } : {}) } : {}) }; // #6058
   }
   finally { newProjectWrites.delete(pathKey(filePath)); }
 });
@@ -967,7 +973,7 @@ ipcMain.handle("open-file", async (ev, { filters, defaultPath }) => { // default
   return { ok: true, filePath: filePaths[0], content, name: path.basename(filePaths[0]), version };
 });
 // TASKS.csv #6002 — a tab now holds what was read: from here on its saves compare with that version
-ipcMain.handle("project-taken", (ev, version) => seenFiles.take(version, `${ev.sender.id}|`));
+ipcMain.handle("project-taken", (ev, version, leftOut) => seenFiles.take(version, `${ev.sender.id}|`, !!leftOut)); // leftOut: #6056
 
 // ---------- survey folder watch (TASKS.csv #5232 phase 5) ----------
 // One folder at a time, read-only (electron/folderWatch.js). The folder is either picked here in a native dialog, or a folder the project remembers that the person confirms in a native
@@ -1959,10 +1965,10 @@ app.on("second-instance", (_e, argv) => {
 // TASKS.csv #5763 — the .bak beside a project this window opened, for the one check an open makes (src/lib/openFindings.js). Read only; a very
 // large one is left alone
 const MAX_BACKUP_BYTES = 128 * 1024 * 1024;
-ipcMain.handle("read-project-backup", async (ev, { filePath }) => {
+ipcMain.handle("read-project-backup", async (ev, { filePath, kept }) => { // kept: filePath is a copy a save just kept (#6056)
   try {
-    if (!seenFiles.known(seenKey(ev, filePath))) return { ok: false };
-    const bak = `${filePath}.bak`;
+    if (kept ? !keptCopies.has(filePath) : !seenFiles.known(seenKey(ev, filePath))) return { ok: false };
+    const bak = kept ? filePath : `${filePath}.bak`;
     if ((await fs.promises.stat(bak)).size > MAX_BACKUP_BYTES) return { ok: false };
     return { ok: true, content: await fs.promises.readFile(bak, "utf8") };
   } catch (_) { return { ok: false }; }

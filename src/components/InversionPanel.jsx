@@ -73,7 +73,7 @@ const NO_UNC = { floor: "", percent: "" }, NO_BOUNDS = { lower: "", upper: "" },
 const short = (v) => (v >= 10 ? String(Math.round(v)) : v >= 1 ? v.toFixed(1) : String(Number(v.toPrecision(2)))); // 0.019 mGal, not 0.0
 const rmsOf = (a) => Math.sqrt(a.reduce((s, v) => s + v * v, 0) / (a.length || 1));
 
-const NO_ROWS = []; // #5600
+const NO_ROWS = [], NO_FIELD = { strength: "", inclination: "", declination: "", date: "", source: "" }, NO_AREA = { mode: "all", pad: "500", xmin: "", ymin: "", xmax: "", ymax: "" }; // #5600
 export default function InversionPanel({ numInput, inPane = false, resultSlot = null }) { // inPane: TASKS.csv #458
   const { layers, customLayers /* #2950 */, terrain: projectTerrain /* #2638 — the run may use its own ground, below */, project, setForwardValues, surfaceStructures, getProjectToken, startProjectJob /* #3953 */, addVoxelModelToTab, collars, survey: drillSurvey, desurveyMethod, geophysSurveys, voxelModels, updateVoxelModel /* #5877 */, addTerrain, goToModule } = useStore(); // goToModule: #1429 // addTerrain: #1589
   const keptScope = scopeOf(getProjectToken()); // TASKS.csv #1284 — survives a tab switch
@@ -88,11 +88,13 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
   // TASKS.csv #2638 — a ground from the stations' own elevations is this run's ground (passed to the engine, named in the run's record), not
   // the project's terrain: a fetched DEM over a whole airborne survey no longer has to be given up to invert a small ground survey.
   // 'terrain' below is that ground when set (for this survey), else the project's.
-  const [runGround, setRunGround] = useState(null); // { survey, t: terrain-shaped, stats }
-  const terrain = runGround && runGround.survey === activeSurvey ? runGround.t : projectTerrain;
   const surveyRowsAll = useMemo(() => (surveys.length === 1 || survey ? allRows.filter((r) => (r._src || "(unnamed import)") === (surveys.length === 1 ? surveys[0] : survey)) : []), [allRows, surveys, survey]);
+  // TASKS.csv #6040 — station heights, the Earth's field and a result belong to one survey: named by its readings, so a new name or an undo keeps them and another file under the same name starts again
+  const dataKey = useMemo(() => surveyChecksKey("", surveyRowsAll), [surveyRowsAll]);
+  const [grounds, setGrounds] = useState({}), runGround = grounds[dataKey] || null, setRunGround = (g) => setGrounds((a) => ({ ...a, [dataKey]: g })); // { survey, t: terrain-shaped, stats }
+  const terrain = runGround && runGround.survey === activeSurvey ? runGround.t : projectTerrain;
   // TASKS.csv #4250 (Kendal review) — the area to invert: the whole survey, the drillholes plus a margin, or typed corners. It limits the stations, so the mesh, the size estimate and the run all follow it.
-  const [area, setArea] = useKeptState(keptScope, "inversion.area", { mode: "all", pad: "500", xmin: "", ymin: "", xmax: "", ymax: "" });
+  const [area, setArea] = useKeptBy(keptScope, "inversion.area", dataKey, NO_AREA); // #6047: the survey's own
   const areaBox = useMemo(() => inversionAreaBox(area, collars), [area, collars]);
   const surveyRows = useMemo(() => rowsInBox(surveyRowsAll, areaBox), [surveyRowsAll, areaBox]);
   // TASKS.csv #1710 (review #1645, Copley) — a planned station grid instead of a survey: a drilled prospect with no survey can
@@ -109,13 +111,14 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
   const [open, setOpen] = useState(inPane);
   const [engine, setEngine] = useState(null); // null = checking, {ok, available, simpeg} otherwise
   const [method, setMethod] = useKeptState(keptScope, "inversion.method", "");
-  const far = useFarOffStations(keptScope, activeSurvey, planned.on ? NO_ROWS : surveyRows, method); // TASKS.csv #5600
+  const far = useFarOffStations(keptScope, dataKey, planned.on ? NO_ROWS : surveyRows, method); // TASKS.csv #5600
   const rows = planned.on ? plannedGrid.rows : far.rows;
+  const surveyKey = planned.on ? "(planned grid)" : dataKey; // #6040
   const [confirmed, setConfirmed] = useKeptState(keptScope, "inversion.confirmed", false);
-  const [zMode, setZMode] = useKeptState(keptScope, "inversion.zMode", ""); // "sensor" | "drape"
-  const [sensorHeight, setSensorHeight] = useKeptState(keptScope, "inversion.sensorHeight", "");
-  const [zDatum, setZDatum] = useKeptState(keptScope, "inversion.zDatum", "same"); // TASKS.csv #369 — "same" (as the terrain) | "ellipsoidal" | "unknown"
-  const [baseChoice, setBaseLevel] = useKeptState(keptScope, "inversion.baseLevel", ""); // TASKS.csv #368 — "none" | "mean" | "plane"; "" = the default
+  const [zMode, setZMode] = useKeptBy(keptScope, "inversion.zMode", surveyKey, ""); // "sensor" | "drape"
+  const [sensorHeight, setSensorHeight] = useKeptBy(keptScope, "inversion.sensorHeight", surveyKey, "");
+  const [zDatum, setZDatum] = useKeptBy(keptScope, "inversion.zDatum", surveyKey, "same"); // TASKS.csv #369 — "same" (as the terrain) | "ellipsoidal" | "unknown"
+  const [baseChoice, setBaseLevel] = useKeptBy(keptScope, "inversion.baseLevel", method, ""); // TASKS.csv #368 — "none" | "mean" | "plane" | "igrf" (magnetics alone); "" = the default. #6039: the method's own
   // TASKS.csv #5607 — a raw total field starts on the best-fit plane, which the Fit step advises; an anomaly or gravity on the mean
   const rawTotal = useMemo(() => method === "mag" && rows.length > 0 && Math.abs(rows.reduce((a, r) => a + r.value, 0) / rows.length) > 10000, [method, rows]);
   const usualBase = rawTotal ? "plane" : "mean", baseLevel = baseChoice || usualBase;
@@ -124,7 +127,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
   // TASKS.csv #5599 — typed for one survey, in its unit and at its spacing: never carried to another survey or method (1.7 nT became 1.7 mGal)
   const runKey = `${planned.on ? "(planned grid)" : activeSurvey}|${method}`;
   const [thin, setThin] = useKeptBy(keptScope, "inversion.thin", runKey, "");
-  const [field, setField] = useKeptState(keptScope, "inversion.field", { strength: "", inclination: "", declination: "", date: "", source: "" });
+  const [field, setField] = useKeptBy(keptScope, "inversion.field", surveyKey, NO_FIELD); // #6040
   const [unc, setUnc] = useKeptBy(keptScope, "inversion.unc", runKey, NO_UNC);
   const [mesh, setMesh] = useKeptBy(keptScope, "inversion.mesh", runKey, NO_MESH); // type, octree: TASKS.csv #324 (inversions)
   const octreeSettings = { fine: Math.round(Number(mesh.octree.fine)), fine2: Math.round(Number(mesh.octree.fine2)), maxFactor: Number(mesh.octree.maxFactor) }; // #324 follow-up
@@ -146,9 +149,9 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
   const noteSeen = useRef(`${activeSurvey}|${method}`);
   useEffect(() => { const k = `${activeSurvey}|${method}`; if (noteSeen.current !== k) { noteSeen.current = k; setMsg(null); setIgrfMsg(null); } }, [activeSurvey, method]);
   // TASKS.csv #323 — drillhole logs as constraints: mag susceptibility (units stated) or SG (background stated)
-  const [dh, setDh] = useKeptState(keptScope, "inversion.dh", { on: false, units: "", background: "", tolerance: "" });
+  const [typedDh, setDh] = useKeptState(keptScope, "inversion.dh", { on: false, units: "", background: "", tolerance: {} }), dh = { ...typedDh, tolerance: typedDh.tolerance[method] ?? "" }; // #6039: SI, or g/cc
   const [adv, setAdv] = useKeptState(keptScope, "inversion.adv", { open: false, maxIter: 15, lx: 1, ly: 1, lz: 1 }); // seen: { mag, grav }: { side, contrast } stated before a run (#5877)
-  const [plate, setPlate] = useKeptState(keptScope, "inversion.plate", { cx: "", cy: "", cz: "", dipDirection: "", dip: "", strikeLength: "", dipExtent: "", thickness: "", contrast: "", sweep: false });
+  const [typedPlate, setPlate] = useKeptState(keptScope, "inversion.plate", { cx: "", cy: "", cz: "", dipDirection: "", dip: "", strikeLength: "", dipExtent: "", thickness: "", contrast: {}, sweep: false }), plate = { ...typedPlate, contrast: typedPlate.contrast[method] ?? "" }; // #5779: the contrast is the method's own, 0.3 g/cc became 0.3 SI
   // TASKS.csv #760 — test a geology model against the survey: which block model; its column and values are the project's (#5516)
   const [geo, setGeo] = useKeptState(keptScope, "inversion.geo", { modelId: "" });
   // TASKS.csv #5779 — the pane's two tabs, and which forward model is on screen: grid | body | geology | contacts (#2640: which contacts the survey can see)
@@ -163,7 +166,8 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
   const meshAsked = useMemo(() => !(num(mesh.coreCell) > 0 && num(mesh.depth) > 0), [forward, sub]); // a forward model asks for the core cell and the depth in its card when they are empty on arrival; set already, they are under Fine-tune
   const [planOpen, setPlanOpen] = useState(null); // the chip whose sentence is open
   useEffect(() => { if (forward && sub === "grid" && !planned.open) setPlanned((p) => ({ ...p, open: true, ...fitPlannedSpacing(plannedExtent, p) })); }, [forward, sub, planned.open, plannedExtent]); // #2969 — opened on the default spacing, a spacing its cap accepts
-  const [plan, setPlan] = useState(null);
+  const resultKey = `inversion.lastResult|${surveyKey}|${method}`; // #6040: the survey a run was started for, also when it ends under another
+  const [estimate, setEstimate] = useState(null), plan = estimate?.of === resultKey ? estimate : null, setPlan = (p) => setEstimate(p && { ...p, of: resultKey });
   const [planBusy, setPlanBusy] = useState(false);
   const [msg, setMsg] = useState(null);
   const [forwardRun, setForwardRun] = useState(false); // whose words `msg` and the job are: an inversion's go above Fine-tune…, a forward model's above its fold
@@ -171,8 +175,8 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
   const [job, setJob] = useState(null);
   // { result, prepared, verdict } — TASKS.csv #1431: kept per project, so leaving the pane (or the tab) and coming back shows the
   // fit again. The run's own scope is written even when this pane closed before the run finished; a pane open again picks it up below.
-  const lastResult = useKeptResult(keptScope, "inversion.lastResult"); // #5476 — hears the write, whenever and from wherever it comes
-  const setLastResult = (v, scope = keptScope) => setKept(scope, "inversion.lastResult", v);
+  const lastResult = useKeptResult(keptScope, resultKey); // #5476 — hears the write, whenever and from wherever it comes
+  const setLastResult = ({ result: { cells, ...result }, prepared: { stations, observed, meta }, ...v }) => setKept(keptScope, resultKey, { ...v, result, prepared: { stations, observed, meta } }); // #6040: one per survey, so without the model's cells (the block model has them)
 
   useEffect(() => subscribeInversionJob((j) => setJob(j ? { ...j } : null)), []);
   useEffect(() => {
@@ -726,7 +730,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
   // ---- Forward model: a planned grid, a body, a geology model, which contacts the survey can see ----
   const plateField = (k, label, name = label) => (
     // TASKS.csv #4136 — a <label>: its visible text names the input (they had no accessible name, and were typed into by position)
-    <label key={k} className="tl-field" data-plate-field={k} title={name}><span>{splitUnit(label)[0]}</span><div className="tl-box" dir="ltr"><NumberInput allowEmpty value={plate[k]} onChange={(v) => setPlate((p) => ({ ...p, [k]: text(v) }))} />{splitUnit(label)[1] && <i>{splitUnit(label)[1]}</i>}</div></label>);
+    <label key={k} className="tl-field" data-plate-field={k} title={name}><span>{splitUnit(label)[0]}</span><div className="tl-box" dir="ltr"><NumberInput allowEmpty value={plate[k]} onChange={(v) => setPlate((p) => ({ ...p, [k]: k === "contrast" ? { ...p.contrast, [method]: text(v) } : text(v) }))} />{splitUnit(label)[1] && <i>{splitUnit(label)[1]}</i>}</div></label>);
   const gridForm = (<>{/* TASKS.csv #1710 — the planned grid the forward models can run on instead of a survey */}
     <label className="cp-tick"><input type="checkbox" checked={!!planned.on} onChange={(e) => { const on = e.target.checked; setPlanned((p) => ({ ...p, on })); setPlan(null); setSub("grid"); /* #5913 — its stations open the other three, and Body took over while the extent was typed */ }} /><span>{tr("Use a planned station grid instead of a survey")}</span></label>
     <div className="cp-note">{tr("Stations {h} m above the ground{v}. Blank extent: the collars' box, padded.", { h: planned.height, v: terrain ? tr(" (the terrain)") : tr(" (the collars' mean elevation; load a terrain for real ground)") })}</div>
@@ -840,7 +844,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
                   {method === "grav" && (
                     <div style={row} title={tr("Logged SG minus this = the density contrast modelled.")}><span style={lbl}>{tr("Background density")}</span><NumberInput allowEmpty step={0.01} value={dh.background} onChange={(v) => setDh((p) => ({ ...p, background: (v == null ? "" : String(v)) }))} style={inp} aria-label={tr("Background density")} />{" "}{tr("g/cc")}</div>
                   )}
-                  <div style={row} title={tr("Allowed departure from the log in a drilled cell: 0 = none; larger when the log samples only part of the cell.")}><span style={lbl}>{tr("Allowed departure ±")}</span><NumberInput allowEmpty min={0} step={method === "grav" ? 0.01 : 0.001} value={dh.tolerance} onChange={(v) => setDh((p) => ({ ...p, tolerance: (v == null ? "" : String(v)) }))} style={inp} aria-label={tr("Allowed departure from the logs")} /> {method === "grav" ? "g/cc" : "SI"}</div>
+                  <div style={row} title={tr("Allowed departure from the log in a drilled cell: 0 = none; larger when the log samples only part of the cell.")}><span style={lbl}>{tr("Allowed departure ±")}</span><NumberInput allowEmpty min={0} step={method === "grav" ? 0.01 : 0.001} value={dh.tolerance} onChange={(v) => setDh((p) => ({ ...p, tolerance: { ...p.tolerance, [method]: text(v) } }))} style={inp} aria-label={tr("Allowed departure from the logs")} /> {method === "grav" ? "g/cc" : "SI"}</div>
                 </>}
                 <div role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => setAdv((p) => ({ ...p, open: !p.open }))} aria-expanded={adv.open} style={{ ...row, cursor: "pointer" }}>
                   {adv.open ? <ChevronDown size={12} /> : <ChevronRight size={12} />}{" "}{tr("Advanced")}</div>
@@ -868,7 +872,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
   const contactsPane = contacts && stepsShown && <React.Suspense fallback={<div style={small}>{tr("Loading…")}</div>}>
     <StructFitPanel method={method} unit={M?.unit || ""} keptScope={keptScope} prepareForward={() => prepare("structfit")} unc={unc} setUnc={setUnc} what={squares} fineTune={fineTune} resultSlot={resultSlot} />
   </React.Suspense>;
-  const fits = lastResult && !running && !contacts && (lastResult.result.kind === "forward") === forward, fitOf = fits && !forward ? fitVerdict(lastResult.result) : null;
+  const fits = lastResult?.result.method === method /* #5779: never as the other method's */ && !running && !contacts && (lastResult.result.kind === "forward") === forward, fitOf = fits && !forward ? fitVerdict(lastResult.result) : null;
   return (
     <>
       {!inPane && (<>
@@ -919,7 +923,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
               {planShown && (forward || cautions.length > 0) && <div className="cp-chips">{forward && chip("plan", tr("{n} cells", { n: plan.nActiveEst.toLocaleString() }), sizeName)}{cautions}</div>}
               {said && <div className="cp-note" role="status">{said}</div>}
             </>) } : null} />}
-          {fits && <InResultArea slot={resultSlot} wide><FitView last={lastResult} method={method} mapSize={resultSlot ? 330 : 78} /></InResultArea>}
+          {fits && <InResultArea slot={resultSlot} wide><FitView key={resultKey} last={lastResult} method={method} mapSize={resultSlot ? 330 : 78} /></InResultArea>}
         </div>
       )}
     </>

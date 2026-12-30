@@ -148,7 +148,7 @@ test("a running TEM inversion still shows as running after a tab switch, and how
 
 test("the other engine panes keep their run's outcome and progress per project", () => {
   const src = (f) => fs.readFileSync(new URL(`../src/components/${f}.jsx`, import.meta.url), "utf8");
-  assert.match(src("InversionPanel"), /useKeptResult\(keptScope, "inversion\.lastResult"\)/);
+  assert.match(src("InversionPanel"), /useKeptResult\(keptScope, resultKey\)/);
   assert.match(src("Dcip3dPanel"), /useKeptOutcome\(scope, "dcip3d\.done"\)/);
   for (const k of ["file", "options", "made"]) assert.match(src("Dcip3dArrayPanel"), new RegExp(`useKeptPane\\(scope, "dcip3dArray\\.${k}"`));
   assert.match(src("Dcip3dArrayPanel"), /useKeptOutcome\(scope, "dcip3dArray\.done"\)/);

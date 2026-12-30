@@ -2,14 +2,8 @@
 // decoding made blank assays, NaN cells, a bad triangle or a terrain out of step, and said nothing. Checked on the stored form, before
 // anything is decoded; what fails is left out and named (#1262 / #4645) while the file itself is as it was. Loaded on use (#476).
 import { b64ToBytes } from "./base64.js";
+import { b64Size as size, pictureHolds, pagePictures } from "./storedPictures.js";
 
-const NOT_B64 = /[^A-Za-z0-9+/]/;
-// the bytes a base64 text holds; -1 when it is none (#6004: atob throws on one, and the whole project did not open)
-const size = (b64) => {
-  if (typeof b64 !== "string") return -1;
-  const pad = b64.endsWith("==") ? 2 : b64.endsWith("=") ? 1 : 0;
-  return NOT_B64.test(pad ? b64.slice(0, -pad) : b64) ? -1 : (b64.length / 4) * 3 - pad;
-};
 const finite = Number.isFinite, whole = (v) => Number.isInteger(v) && v >= 0;
 
 // TASKS.csv #6004 — the contents too, in the same single pass: a column of n comma-joined numbers. parseNumberList (compactTable.js) reads "1e" as 1 and "-" as 0, and what Number() cannot
@@ -116,8 +110,28 @@ function unitsHold(u) { // lib/rockUnits.js: a column with no ids holds no units
   return u.columns.every((c) => c && (c.ids == null || (Array.isArray(c.units) && size(c.ids) === u.n && b64ToBytes(c.ids).every((v) => v <= c.units.length))))
     && (u.at == null ? !others : ["x", "y", "z", "dx", "dy", "dz"].every((k) => at(u.at[k]))) && (u.coverage == null || floats(u.coverage, u.n));
 }
-const PARTS = [["readings3d", "readings", readingsHold], ["stationData", "stations", stationsHold], ["rockUnits", "rock units", unitsHold]];
-const partsOff = (m) => PARTS.filter(([key, , holds]) => m[key] != null && !(typeof m[key] === "object" && holds(m[key])));
+const isObject = (v) => !!v && typeof v === "object";
+const without = (o, keys) => Object.fromEntries(Object.entries(o).filter(([k]) => !keys.includes(k)));
+// [the part, its name in what is said, does it hold, the item without it (default: the part gone)]
+const MODEL_PARTS = [["readings3d", "readings", readingsHold], ["stationData", "stations", stationsHold], ["rockUnits", "rock units", unitsHold]];
+// TASKS.csv #6004 — the values a raster keeps beside its picture (lib/raster.js), the solved block of an interpretation (lib/interpretations.js) and the pictures
+const column = (v, n) => (typeof v === "string" ? floats(v, n) : Array.isArray(v) ? v.length === n : isObject(v)); // a list or {"0":…}: an old file's
+const gridHolds = (g) => whole(g.nx) && whole(g.ny) && g.nx * g.ny > 0 && [g.x0, g.yTop, g.dx, g.dy].every(finite) && column(g.values, g.nx * g.ny);
+const extremesHold = (g) => !gridHolds(g) || [g.maxValues, g.minValues].every((v) => v == null || column(v, g.nx * g.ny));
+const RASTER_PARTS = [["grid", "values", gridHolds], ["grid", "highest and lowest values", extremesHold, (r) => ({ ...r, grid: without(r.grid, ["maxValues", "minValues"]) })], ["dataUrl", "picture", pictureHolds], ["legendImage", "colour bar", (l) => l.dataUrl == null || pictureHolds(l.dataUrl)]];
+// dataUrl0: the picture before a fit at each point (#3929); its corners go with it, or Reset would put the fitted picture there
+const IMAGE_PARTS = [["dataUrl", "picture", pictureHolds], ["dataUrl0", "first picture", pictureHolds, (im) => without(im, ["dataUrl0", "corners0", "width0", "height0"])]];
+// the runs of ids (packIds): they fill the block, no more and no less
+function blockHolds(b) {
+  const r = b.resolution, o = b.origin;
+  if (!Array.isArray(r) || r.length !== 3 || !r.every(whole) || !places(b.extent, 6) || (o != null && ![o.x, o.y, o.z].every(finite)) || size(b.ids) < 0 || !whole(size(b.ids))) return false;
+  const s = b64ToBytes(b.ids);
+  let n = 0;
+  for (let i = 0; i < s.length;) { let mul = 1; for (i++; ; i++, mul *= 128) { if (i >= s.length) return false; n += (s[i] & 127) * mul; if (s[i] < 128) { i++; break; } } }
+  return n > 0 && n === r[0] * r[1] * r[2];
+}
+const RUN_PARTS = [["block", "block", blockHolds, (r) => ({ ...r, block: null, rerun: true }) /* "Run the model again", as when one can't be moved (#5311) */]];
+const partsOff = (m, parts) => parts.filter(([key, , holds]) => m[key] != null && !(isObject(m[key]) || holds === pictureHolds ? holds(m[key]) : false));
 // the varints of a mesh stream (lib/compactSurfaces.js): exactly `count` of them, and for the indices every running value a vertex
 function stream(b64, count, limit) {
   if (size(b64) < 0) return false;
@@ -153,17 +167,18 @@ const each = (check) => (v, field, left) => {
   const kept = v.filter((x, i) => { const bad = check(x); return !bad || !left.push(words(field, [itemName(x, i), ...some(bad)])); });
   return kept.length === v.length ? v : kept;
 };
-// ... and of the kept ones, the parts that do not hold: the model without them, "voxelModels (Resistivity, readings)"
-const models = (v, field, left) => {
+// ... and of the kept ones, the parts that do not hold: the item without them, "voxelModels (Resistivity, readings)"
+const inParts = (check, parts) => (v, field, left) => {
   if (!Array.isArray(v)) return v;
   const kept = v.map((m, i) => {
-    const bad = item(cells)(m), off = bad ? [] : partsOff(m);
+    const bad = item(check)(m), off = bad ? [] : partsOff(m, parts);
     if (bad || off.length) left.push(words(field, [itemName(m, i), ...(bad ? some(bad) : off.map(([, word]) => word))]));
-    return bad ? null : off.length ? Object.fromEntries(Object.entries(m).filter(([k]) => !off.some(([key]) => key === k))) : m;
+    return bad ? null : off.reduce((out, [key, , , rest]) => (rest ? rest(out) : without(out, [key])), m);
   }).filter(Boolean);
   return kept.length === v.length && kept.every((m, i) => m === v[i]) ? v : kept;
 };
 const item = (check) => (x) => (x && typeof x === "object" ? check(x) : []); // an entry that is no model stopped the open
+const pages = (v, field, left) => { const off = pagePictures(v); if (!off) return v; left.push(words(field, [...some(off.names), "picture"])); return off.kept; };
 const CHECKS = {
   assays: all(table, []), survey: all(table, []), surfaceSamples: all(table, []),
   layers: (v, field, left) => {
@@ -171,9 +186,12 @@ const CHECKS = {
     return kept.length === Object.keys(v).length ? v : Object.fromEntries(kept);
   },
   customLayers: each((l) => table(l?.rows)),
-  voxelModels: models,
+  voxelModels: inParts(cells, MODEL_PARTS),
   generatedSurfaces: each(item(mesh)),
   terrain: all((t) => (terrain(t) ? null : []), null),
+  rasters: inParts(() => null, RASTER_PARTS), sectionImages: inParts(() => null, IMAGE_PARTS),
+  interpretations: (v, field, left) => { const list = inParts(() => null, RUN_PARTS)(v.list, field, left); return list === v.list ? v : { ...v, list }; },
+  layoutPages: pages, layoutTemplates: pages,
 };
 // TASKS.csv #5634 — project.spectra (lib/spectra/sets.js): a set whose id, lists and values do not hold together is left out and named, so nothing
 // that reads or edits the spectra meets one. The names go to recordsOnly (lib/projectFields.js) under a symbol key, which no save writes.

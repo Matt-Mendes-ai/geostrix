@@ -14,7 +14,7 @@ const fake = { name: "fake-engine", setup(b) {
     export const startInversionJob = async (request, meta, o) => { globalThis.__start(request, o); return { ok: true, id: "j1" }; };
     export const cancelInversionJob = async () => {}; export const currentInversionJob = () => null;` }));
 } };
-const B = await buildStore([`export { default as Inversion } from "./src/components/InversionPanel.jsx";`, `export { keptIn, scopeOf } from "./src/lib/keptState.js";`].join("\n"), { plugins: [fake] });
+const B = await buildStore([`export { default as Inversion } from "./src/components/InversionPanel.jsx";`, `export { keptIn, scopeOf } from "./src/lib/keptState.js"; export { surveyChecksKey } from "./src/lib/surveyChecksClient.js";`].join("\n"), { plugins: [fake] });
 
 // a 9 x 9 grid over a body: mag 90 nT, gravity 0.95 mGal at the top
 const survey = (src, top, z) => Array.from({ length: 81 }, (_, i) => {
@@ -40,6 +40,8 @@ export async function pane(z = 800) {
   const choose = async (s) => { kept.set("inversion.survey", s); picker().props.onChange({ target: { value: s } }); await until(() => picker()?.props.value === s, `the pane on ${s}`); await wait(250); };
   const button = (key, re) => all(body(key)).find((e) => e.type === "button" && re.test(words(e.props.children)));
   const said = () => v.root.findAll((n) => typeof n.type === "string" && /^(status|alert)$/.test(n.props.role || "")).map(words).join(" ");
-  return { v, step, field, choose, all, body, button, said, kept };
+  // a finished run's record, put where the pane keeps it: with its survey's readings and method (TASKS.csv #6040)
+  const keepResult = (survey, r) => kept.set(`inversion.lastResult|${B.surveyChecksKey("", v.s.layers.geophys_pts.filter((x) => x._src === survey))}|${r.result.method}`, r);
+  return { v, step, field, keepResult, choose, all, body, button, said, kept };
 }
 
