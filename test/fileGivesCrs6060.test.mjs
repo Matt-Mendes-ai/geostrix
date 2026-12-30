@@ -7,6 +7,7 @@ import { buildShapefileZip } from "../src/lib/shapefile.js";
 import { geophysicsSource } from "./helpers/geophysicsSource.mjs";
 import { takeFileCrs, FAR_DATA_M } from "../src/lib/geophysFileCrs.js";
 import { reprojectXY } from "../src/lib/reproject.js";
+import { tieFromOrigin, fileToLocal } from "../src/lib/localGridTie.js";
 
 const B = await panes("Geophysics", "Dcip"), pane = (p) => (s, C, h) => h(C.Geophysics, { embedded: true, forcePane: p }), dcip = (s, C, h) => h(C.Dcip, {});
 const shp = async (ring, epsg) => { const b = await buildShapefileZip({ name: "lines", geomType: "polygon", features: [{ geometry: ring, attributes: { name: "a" } }], epsg }); return new Uint8Array(b.buffer ? b : await b.arrayBuffer()); };
@@ -47,9 +48,17 @@ test("#6061 a UBC section's station file in another zone goes into the project's
   assert.ok(xs(w).some((x) => Math.abs(x - q.x) < 1), "converted"); assert.ok(!xs(w).includes(X)); assert.match(w.text(), /Placed from 4 stations .*reprojected EPSG:32610 → EPSG:32609/); assert.doesNotMatch(w.text(), /taken as the project's CRS/);
   assert.equal(w.v.s.project.epsg, 32609);
   w = await open(t, B, dcip, { setup: (s) => s.setEpsg(32610) }); await w.pick(/\.con/, [...UBC(), file("stations.txt", gps())], 700);
-  assert.ok(xs(w).includes(X)); assert.match(w.text(), /Placed from 4 stations .*\(UTM zone 10, WGS 84\)/);
+  assert.ok(xs(w).includes(X)); assert.match(w.text(), /Placed from 4 stations .*taken as the project's CRS/);
   w = await open(t, B, dcip, { setup: (s) => s.setEpsg(32609) }); await w.pick(/\.con/, [...UBC(), file("l.csv", `line,station,x,y\nL1,0,${X},${Y}\nL1,150,${X + 150},${Y}\n`)], 700);
   assert.ok(xs(w).includes(X)); assert.match(w.text(), /taken as the project's CRS/);
+});
+test("#6061 on a mine grid: a UBC section's stations go through its tie; with no tie they are kept, and either is said", async (t) => {
+  const tie = tieFromOrigin({ lx: 10000, ly: 20000, wx: X - 500, wy: Y - 500, rotationDeg: 15, scale: 1, epsg: 32610 }), at = fileToLocal(tie, X, Y, 32610), xs = (w) => w.v.root.findAll((n) => n.type === "input").map((n) => Number(n.props.value));
+  let w = await open(t, B, dcip, { setup: (s) => s.setLocalGridTie(tie) }); await w.pick(/\.con/, [...UBC(), file("stations.txt", gps())], 700);
+  assert.ok(xs(w).some((x) => Math.abs(x - at.x) < 1) && xs(w).some((x) => Math.abs(x - at.y) < 1), "on the grid"); assert.match(w.text(), /Placed from 4 stations .*EPSG:32610/); assert.doesNotMatch(w.text(), /taken as the project's CRS/);
+  assert.deepEqual([w.asked.length, w.v.s.project.crsSet], [0, false]);
+  w = await open(t, B, dcip, { setup: (s) => s.setLocalGrid("Mine") }); await w.pick(/\.con/, [...UBC(), file("stations.txt", gps())], 700);
+  assert.ok(xs(w).includes(X)); assert.doesNotMatch(w.text(), /taken as the project's CRS/);
 });
 test("near data, a project with a CRS and a local grid: never asked; a CRS already set stays", async (t) => {
   const run = async (setup, epsg) => { const w = await open(t, B, pane("boundaries"), { setup }); await w.pick(/dxf/, [await zip("a.zip")], 700); assert.equal(w.asked.length, 0); if (epsg) assert.equal(w.v.s.project.epsg, epsg); return w; };
