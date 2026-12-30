@@ -545,7 +545,7 @@ export async function fetchWebLayerUrl(url, { signal } = {}) { // signal: TASKS.
   if (d && d.fetchWebLayerUrl) {
     const res = await abortableNet(signal, (reqId) => d.fetchWebLayerUrl(url, reqId));
     if (res.cancelled) throw cancelledError();
-    if (!res.ok) throw new Error(res.message || tr("Request failed for {url}", { url }));
+    if (!res.ok) throw Object.assign(new Error(res.message || tr("Request failed for {url}", { url })), { status: res.status, body: res.body }); // body: #6071
     return { contentType: res.contentType || "", arrayBuffer: b64ToBytes(res.base64).buffer };
   }
   let res;

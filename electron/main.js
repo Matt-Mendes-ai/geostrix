@@ -28,7 +28,7 @@ const path = require("path");
 const fs = require("fs");
 const dns = require("dns");
 const { spawn } = require("child_process");
-const { guardedFetch, validTileIndex } = require("./netGuard.js"); // TASKS.csv #350
+const { guardedFetch, webLayerReply, validTileIndex } = require("./netGuard.js"); // TASKS.csv #350
 const { goneRecord, cleanContext } = require("./crashRecord.js"); // TASKS.csv #5277 — the log line for a dead renderer
 const sampleSources = require("./sampleSources.js"); // TASKS.csv #3100 — the BC samples, downloaded on request
 const FEATURES = require("./features.json"); // TASKS.csv #3897 — built features that are switched off (Mine Design); the app reads the same file
@@ -1210,18 +1210,7 @@ ipcMain.handle("fetch-srtm-tile", async (_e, { z, x, y, reqId } = {}) => {
 // plausibly hit (e.g. a cloud metadata endpoint or another local service).
 // TASKS.csv #350 — the hostname-pattern check (isBlockedWebLayerHost) is replaced by electron/netGuard.js:
 // every hop resolved and range-checked, redirects followed manually, timeout, byte cap.
-ipcMain.handle("fetch-web-layer", async (_e, { url, reqId } = {}) => {
-  const res = await netFetch(reqId, String(url || ""), { timeoutMs: 60000, maxBytes: 64 * 1024 * 1024 });
-  if (res.message) return notOk(res);
-  if (!res.ok) {
-    // Servers often return a 200 with an XML ServiceExceptionReport instead of a real HTTP error —
-    // that's handled renderer-side by inspecting the body — but a genuine non-2xx still deserves
-    // its own message rather than being decoded as if it were valid content.
-    const bodyText = /xml|text/.test(res.contentType) ? res.buffer.toString("utf8") : "";
-    return { ok: false, status: res.status, message: `Request failed (HTTP ${res.status})${bodyText ? `: ${bodyText.slice(0, 300)}` : "."}` };
-  }
-  return { ok: true, status: res.status, contentType: res.contentType, base64: res.buffer.toString("base64") };
-});
+ipcMain.handle("fetch-web-layer", async (_e, { url, reqId } = {}) => webLayerReply(await netFetch(reqId, String(url || ""), { timeoutMs: 60000, maxBytes: 64 * 1024 * 1024 })));
 
 // TASKS.csv #784 — satellite imagery for spectral indices, read in pieces: a STAC catalogue search (JSON POST) or one
 // byte range of a cloud-optimised GeoTIFF. Only these HTTPS hosts (no general proxy), the #350 address checks on every

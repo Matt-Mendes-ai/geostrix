@@ -1776,7 +1776,7 @@
   "Server rejected the request.": "O servidor recusou a requisição.",
   "Server rejected the map request — check the layer name and area.": "O servidor recusou a requisição do mapa — verifique o nome da camada e a área.",
   "Can't reproject WGS84 into the project's EPSG:{projectEpsg} — unrecognized target CRS.": "Não é possível reprojetar WGS84 para o EPSG:{projectEpsg} do projeto — SRC de destino não reconhecido.",
-  "Server rejected the feature request — check the layer name.": "O servidor recusou a requisição de feições — verifique o nome da camada.",
+  "This layer is in EPSG:{code}, which GeoStrix doesn't read. Try another layer.": "Esta camada está em EPSG:{code}, que o GeoStrix não lê. Tente outra camada.",
   "Server didn't return valid GeoJSON — it may not support OUTPUTFORMAT=application/json (try a different layer, or this server may need GML support this app doesn't have).": "O servidor não devolveu GeoJSON válido — pode não suportar OUTPUTFORMAT=application/json (tente outra camada, ou este servidor pode precisar de suporte a GML que este app não tem).",
   "No features of this layer fall inside the project area.": "Nenhuma feição desta camada fica dentro da área do projeto.",
   "No features returned for this layer.": "Nenhuma feição devolvida para esta camada.",
