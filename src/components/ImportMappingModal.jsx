@@ -9,7 +9,7 @@ import { mineSourceOf, isMineSource } from "../lib/mineGrid.js"; // TASKS.csv #2
 import { X } from "./icons.js";
 import { LAYER_META } from "../lib/layers.js";
 import { TARGET_SCHEMAS, guessMapping } from "../lib/layersImport.js"; // TASKS.csv #3590
-import { companionLayers, companionPreset, placedRows } from "../lib/viewer/autoExtras.js"; // TASKS.csv #5278, #5998
+import { companionLayers, companionPreset, companionsThere, placedRows } from "../lib/viewer/autoExtras.js"; // TASKS.csv #5278, #5998
 import { alterationStyleFromName, blankShare, isSurfaceSampleTable } from "../lib/viewer/importHelpers.js"; // TASKS.csv #1511; blankShare: #2182; isSurfaceSampleTable: #4261
 import { qcColumns } from "../lib/assayQcColumns.js"; // TASKS.csv #4261 — a sample id column
 import { AZIMUTH_REFS, AZIMUTH_REF_SHORT, azimuthToGridOffset, importHasAzimuths } from "../lib/azimuthRef.js"; // TASKS.csv #396; azimuthToGridOffset: #3302
@@ -82,6 +82,7 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
   const { project: storeProject, layers: storeLayers, goToModule, collars: storeCollars } = useStore(); // #2492; layers: #2893; goToModule: #2848; collars: #2659
   // TASKS.csv #2659 — every id an existing collar at its own position: a per-hole table, whose columns join onto those holes
   const companions = useMemo(() => (modal.logTable ? [] : companionLayers(modal.target, modal.headers || [], modal.allRows || modal.sampleRows || [], modal.mapping)), [modal.target, modal.headers, modal.allRows, modal.sampleRows, modal.mapping, modal.logTable]); // TASKS.csv #5278, #5998 — the file's other columns (Formation beside Lithology, MagSus beside LITH CODE) as those layers too
+  const there = useMemo(() => companionsThere(companions, { layers: storeLayers, rows: modal.allRows || [] }), [companions, storeLayers, modal.allRows]); // TASKS.csv #6080
   const perHole = useMemo(() => (modal.target === "collars" ? perHoleJoinOf(modal.allRows || modal.sampleRows || [], modal.mapping, storeCollars) : null), [modal.target, modal.allRows, modal.sampleRows, modal.mapping, storeCollars]);
   const crsUnset = storeProject?.crsSet === false; // TASKS.csv #615
   // TASKS.csv #3302 (from #3209) — true-north azimuths (a gyro survey, or the file says so): the grid convergence at the project's collars, said
@@ -220,7 +221,7 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
   const allRows = modal.allRows || modal.sampleRows || [];
   // TASKS.csv #5821 — these two read every row: once per table, not at every redraw
   const preset = useMemo(() => defaultRowFilter(modal.headers, allRows, { qc: modal.target !== "assays" }), [modal.headers, modal.allRows, modal.sampleRows, modal.target]);
-  const valueBlanks = useMemo(() => blankShare(modal.allRows, modal.mapping?.value), [modal.allRows, modal.mapping?.value]);
+  const valueBlanks = useMemo(() => blankShare(modal.allRows, modal.mapping?.value, modal.mapping), [modal.allRows, modal.mapping]); // mapping: #6080
   const rowsUp = modal.rowFilter !== undefined || !!preset || !!zeroRows;
   const dipShown = !!schema.dipConvention && (modal.target !== "collars" || !!modal.mapping?.dip); /* TASKS.csv #3542 — a collar file with no dip column has no sign to choose */
   const dipWhy = dipShown && modal.dipGuess && modal.dipConvention === "pos_down"; // TASKS.csv #2886 — the file decided it: say why
@@ -364,7 +365,7 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
                   <label style={{ display: "inline-flex", gap: 4, alignItems: "center", marginInlineStart: 8 }}><input type="checkbox" checked={!!modal.keepBlankCodes} onChange={(e) => onChange({ ...modal, keepBlankCodes: e.target.checked })} />{tr("Keep them as (no code)")}</label>
                 </div>); })()}
               {f.key === "value" && companions.map((c) => ( /* TASKS.csv #5278, #5998 */
-                <label key={c.target} style={{ flexBasis: "100%", display: "flex", gap: 4, alignItems: "center", fontSize: "var(--font-size-sm)" }}><input type="checkbox" checked={!(modal.companionsOff || []).includes(c.target)} onChange={(e) => { const off = (modal.companionsOff || []).filter((k) => k !== c.target); onChange({ ...modal, companionsOff: e.target.checked ? off : [...off, c.target] }); }} />{tr("Also {layer}: {col}", { layer: tr(LAYER_META[c.target]?.label || c.target), col: c.column })}</label>
+                <label key={c.target} style={{ flexBasis: "100%", display: "flex", gap: 4, alignItems: "center", fontSize: "var(--font-size-sm)" }}><input type="checkbox" checked={!(modal.companionsOff || []).includes(c.target)} onChange={(e) => { const off = (modal.companionsOff || []).filter((k) => k !== c.target); onChange({ ...modal, companionsOff: e.target.checked ? off : [...off, c.target] }); }} />{there.includes(c.target) ? tr("Also {layer}: {col} (already loaded)", { layer: tr(LAYER_META[c.target]?.label || c.target), col: c.column }) : tr("Also {layer}: {col}", { layer: tr(LAYER_META[c.target]?.label || c.target), col: c.column })}</label>
               ))}
               {fieldNeedsNumber(f) && modal.mapping[f.key] && columnHasNoNumbers(modal.sampleRows, modal.mapping[f.key]) && <div role="alert" style={{ flexBasis: "100%", fontSize: "var(--font-size-sm)", color: "var(--color-danger-icon)" }}>{tr("\"{col}\" has no numbers in the preview rows: {field} needs a number.", { col: modal.mapping[f.key], field: tr(f.label) })}</div>}
             </div>

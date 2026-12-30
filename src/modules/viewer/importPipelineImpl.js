@@ -14,7 +14,7 @@ import { pullAllRows } from "../../lib/useTablePull.js"; // TASKS.csv #1963
 import { lonLatForCollars } from "../../lib/projectCrs.js"; // TASKS.csv #1235
 import { degreesState } from "../../lib/degreeCoords.js"; // TASKS.csv #5593
 import { featureCountText } from "../../lib/featureCount.js"; // TASKS.csv #1116
-import { notice, noticeLevel, appendNotice, asFailure, errorNotice } from "../../lib/notices.js";
+import { notice, noticeText, noticeLevel, appendNotice, asFailure, errorNotice } from "../../lib/notices.js";
 import { tableZipFiles, expandTableZips } from "../../lib/tableZip.js"; // TASKS.csv #5755
 import { describeError } from "../../lib/describeError.js"; // TASKS.csv #5214 / #5285 — lazy flows only // TASKS.csv #739 — caught errors show as errors whatever their wording
 import { reprojectXY, pointTransform, turnGridBearing, bearingTurn, crsName, nadCsrsNote } from "../../lib/reproject.js"; // nadCsrsNote: #4159
@@ -68,7 +68,7 @@ import { rowFilterAlsoText } from "../../lib/viewer/importHelpers.js"; // TASKS.
 import { categoryColor /* #3043 */, LAYER_META, minMax } from "../../lib/layers.js";
 import { isNullSentinel, TARGET_SCHEMAS, guessColumn, guessColumnExact, guessMapping, guessTargetFor, pointDensityFile, schemaSatisfied, num, replaceRowsByHole, keepDerivedPicks, isDerivedPick, replaceNote, replacedRows, EPSG_COL_ALIASES, diffCollarImport, mergeCollar, pickRankedCollarRows } from "../../lib/layersImport.js"; // TASKS.csv #3590
 import { alterationStyleFromName, styledAltValue, isBlankCode, NO_CODE, blankCodeText, skipBlankValue, mineralListValue } from "../../lib/viewer/importHelpers.js"; // TASKS.csv #1511; isBlankCode: #2182; skipBlankValue: #2021
-import { fillDownHoleIds, numberedSiblings, allCodesOf, normInterval, applyCustomFields, applyCollarCustomFields, normNumericInterval, normStructure, skippedRowsText, strikeStats, loadRaster, looksLikeAssay, isSurfaceSampleTable, looksLikeSurfaceSamples /* #2268 */, parseVectorFile, groupShapefileParts, orderImportFiles } from "../../lib/viewer/importHelpers.js"; // groupShapefileParts / orderImportFiles: #600
+import { fillDownHoleIds, numberedSiblings, allCodesOf, normInterval, applyCustomFields, applyCollarCustomFields, normNumericInterval, normStructure, skippedRowsText, noHoleCount, noHoleText, strikeStats, loadRaster, looksLikeAssay, isSurfaceSampleTable, looksLikeSurfaceSamples /* #2268 */, parseVectorFile, groupShapefileParts, orderImportFiles } from "../../lib/viewer/importHelpers.js"; // groupShapefileParts / orderImportFiles: #600
 import { looksLikeMineralLog } from "../../lib/mineralLog/table.js"; // TASKS.csv #5677
 import { unreadableFormatAdvice } from "../../lib/unreadableFormats.js"; // TASKS.csv #603
 import { looksLikeTextTable } from "../../lib/textTableSniff.js"; // TASKS.csv #3737
@@ -120,6 +120,13 @@ let perMineralLib = null;
 const LOG_TABLE_MIN = 20000;
 let tableBuild = null;
 // TASKS.csv #6041 / #6048 — a load that replaced earlier rows says so in the short message over the view too (gone: that sentence, "" with none), not only under Details
+// TASKS.csv #6080 — one file into several layers: each layer with its column and rows, the rows with no hole ID once (the most any layer met), then each layer's own words behind More
+const layersLoaded = (results, fileName) => {
+  const list = results.map((r) => tr("{layer} from {col} ({n} rows)", { layer: tr(LAYER_META[r.target]?.label || r.target), col: r.col, n: r.n.toLocaleString() })).join("; ");
+  const brief = tr("Loaded {fileName}: {list}.", { fileName, list }) + [...new Set(results.map((r) => r.gone).filter(Boolean))].join("") + noHoleText(results.reduce((most, r) => Math.max(most, r.noHole), 0));
+  const text = `${brief}\n${results.map((r) => r.text).join("\n")}`;
+  return { text, level: noticeLevel(text), brief };
+};
 const loadedNotice = (first, gone, text) => (gone ? { text, level: noticeLevel(text), brief: first + gone } : text);
 const loadPerMineral = async (target) => { if (!perMineralLib && (target === "mnlgy" || target === "custom" || target === "litho" /* a composition: #3052 */)) { try { perMineralLib = await import("../../lib/perMineralColumns.js"); } catch { /* offline chunk: the import goes on without the per-mineral layers */ } } };
 
@@ -490,18 +497,19 @@ export function makeImportPipeline(ctx, h) {
       setNotices((p) => [...p, tr("{fileName}: {n} components summing to 100: each interval is coded by its dominant one, MIXED where none reaches {t} % ({mixed}); every component is kept as a field.", { fileName, n: plan.cols.length, median: comp.median, t: plan.mixedBelow, mixed: mixed.toLocaleString() })
         + (comp.off ? " " + tr("{n} interval(s) sum to more than 5 away from 100 ({holes}): check them in the file.", { n: comp.off.toLocaleString(), holes: comp.offHoles.join(", ") + (comp.offHoles.length >= 8 ? ", …" : "") }) : "")
         + (out.none ? " " + tr("{n} interval(s) with no component logged are not in the layer.", { n: out.none.toLocaleString() }) : "")
-        + (plan.blank.length ? " " + blankText(plan.blank) : "")]);
+        + (plan.blank.length ? " " + blankText(plan.blank) : "") + noHoleText(out.noHole) /* #6080 */]);
       const own = (data.customFields || []).filter((f) => !out.customFields.some((g) => g.column === f.column) && !plan.cols.some((c) => c.col === f.column));
       return commitImportDataRaw({ ...data, allRows: out.rows, mapping: out.mapping, customFields: [...own, ...out.customFields], recordAs: data });
     }
     if (!out.rows.length) { setNotices((p) => [...p, describeError({ what: tr("{fileName}: nothing was added: no interval has an amount in the ticked mineral columns.", { fileName }), next: tr("Tick the mineral columns that hold amounts, then import it again.") })]); return false; }
     const codes = plan.cols.map((c) => perMineralLib.mineralCode(c.col));
-    setNotices((p) => [...p, tr("{fileName}: mineralization from {n} mineral column(s) ({list}), coloured by {by}; its value is Total min, their sum, and each mineral is kept as a field.", { fileName, n: plan.cols.length, list: plan.cols.map((c, k) => `${c.col} = ${codes[k]}`).join(", "), by: plan.colourBy === "dominant" ? tr("its dominant mineral") : perMineralLib.mineralCode(plan.colourBy) })
+    const lead = (tr("{fileName}: mineralization from {n} mineral column(s) ({list}), coloured by {by}; its value is Total min, their sum, and each mineral is kept as a field.", { fileName, n: plan.cols.length, list: plan.cols.map((c, k) => `${c.col} = ${codes[k]}`).join(", "), by: plan.colourBy === "dominant" ? tr("its dominant mineral") : perMineralLib.mineralCode(plan.colourBy) })
       + (out.none ? " " + tr("{n} interval(s) with none of them logged are not in the layer.", { n: out.none.toLocaleString() }) : "")
       + (out.outside ? " " + tr("{n} negative value(s) were left out.", { n: out.outside.toLocaleString() }) : "")
-      + (plan.blank.length ? " " + blankText(plan.blank) : "")]);
+      + (plan.blank.length ? " " + blankText(plan.blank) : ""));
+    if (!data.results) setNotices((p) => [...p, lead + noHoleText(out.noHole)]); // #6080
     const own = (data.customFields || []).filter((f) => !out.customFields.some((g) => g.column === f.column));
-    return commitImportDataRaw({ ...data, allRows: out.rows, mapping: out.mapping, customFields: [...own, ...out.customFields], recordAs: data });
+    return commitImportDataRaw({ ...data, allRows: out.rows, mapping: out.mapping, customFields: [...own, ...out.customFields], recordAs: data, resultLead: lead, resultNoHole: out.noHole, resultFrom: plan.cols.map((c) => c.col).join(", ") });
   };
   const commitImportDataRaw = async (data) => {
     const { target, mapping, allRows: allRowsIn, dipConvention, fileName: shownName, sourceEpsg, perRowEpsgCol, customFields, azimuthDate, betaRefLine, unseen = false, dbSource = null, reload = null } = data; // dbSource, reload: #1963 (reload: an object the collar diff is written to; no overwrite question)
@@ -1160,7 +1168,7 @@ export function makeImportPipeline(ctx, h) {
         if (target === "mnlgy" && !numeric) { const l = mineralListValue(r.value); if (l !== r.value) { r.as_logged = r.value; r.value = l; } } // #2022 — 'Py; Cpy' and 'Cpy; Py' are one class
         // #2182 — a blank code: the next numbered code if the row has one (Min_Code2), else the row is skipped and counted, not 'Unknown'
         // #2493 — or, when the dialog's "keep blank codes as (no code)" is ticked, kept as that explicit class (the log stays continuous)
-        if (!numeric && isBlankCode(raw[mapping.value])) { blankRows++; const next = Array.isArray(r.codes) ? r.codes.find((c) => !isBlankCode(c)) : null; if (next) { r.value = String(next).trim(); blankTookNext++; if (extra) { codesKept--; if (extra === 1) codesRows--; } /* #2874 — that code is drawn now, not 'not drawn' */ } else if (data.keepBlankCodes) { r.value = NO_CODE; blankKept++; } else r.value = null; }
+        if (!numeric && r.hole_id /* #6080 */ && isBlankCode(raw[mapping.value])) { blankRows++; const next = Array.isArray(r.codes) ? r.codes.find((c) => !isBlankCode(c)) : null; if (next) { r.value = String(next).trim(); blankTookNext++; if (extra) { codesKept--; if (extra === 1) codesRows--; } /* #2874 — that code is drawn now, not 'not drawn' */ } else if (data.keepBlankCodes) { r.value = NO_CODE; blankKept++; } else r.value = null; }
         const why = intervalOut(r, numeric);
         if (why) { dropped.push({ reason: why, example: why === "no from" ? raw[mapping.from] : why === "no value" ? raw[mapping.value] : null }); return null; }
         return { ...r, _src: fileName };
@@ -1182,17 +1190,19 @@ export function makeImportPipeline(ctx, h) {
         const msg = importCheckSummary(rows, liveAtImport.collars, liveAtImport.survey, `${LAYER_META[target].label} rows from ${fileName}`, (target === "sg" ? densityRangeOf(liveAtImport.project) : PLAUSIBLE_RANGE[target]) || null, { density: target === "sg" /* #3682 */ }); // the project's density range: #3587 // #1508 — and values no rock has
         if (msg) setNotices((p) => [...p, msg]);
       }).catch(() => {});
-      const first = tr("Loaded {rows} rows into {label} from {fileName}.", { rows: rows.length, label: tr(LAYER_META[target].label), fileName }), gone = replacedRows(replaced);
-      setNotices((p) => [...p, loadedNotice(first, gone, first
+      const first = tr("Loaded {rows} rows into {label} from {fileName}.", { rows: rows.length, label: tr(LAYER_META[target].label), fileName }), gone = replacedRows(replaced), noHole = noHoleCount(dropped), { results } = data;
+      const loaded = loadedNotice(first, gone, first
         + (target === "sg" ? densityNote(rows, customFields, tr).replace(/^(?=.)/, " ") : "") /* #3529 — this layer is the density the tonnes use, in t/m³ */
         + (recCalc ? " " + (recCalc.loss // #2891 — said: the file had no percentage
           ? tr("Recovery % computed from {loss} and {run}: (run − loss) / run × 100.", { loss: recCalc.loss, run: recCalc.drilled || tr("To − From") })
           : tr("Recovery % computed from {rec} and {run}: recovered / run × 100.", { rec: recCalc.recovered, run: recCalc.drilled || tr("To − From") })) : "")
-        + gone + replaceNote({ ...replaced, replacedHoles: [] }, tr("rows")) + (picksLost ? " " + tr("Unmatched picks: {n}.", { n: picksLost }) : "") + skippedRowsText(blankRows ? dropped.filter((d) => d.reason !== "no code") : dropped, allRows.length) /* #2900 (3) — blank codes are said once, by blankCodeText */ + leftOutText(data, allRows, [...(sib?.codes || []), ...(recCalc ? [recCalc.loss, recCalc.recovered, recCalc.drilled].filter(Boolean) : [])]) /* #2341; the columns Recovery % was computed from: #2891 */
+        + gone + replaceNote({ ...replaced, replacedHoles: [] }, tr("rows")) + (picksLost ? " " + tr("Unmatched picks: {n}.", { n: picksLost }) : "") + skippedRowsText(blankRows ? dropped.filter((d) => d.reason !== "no code") : dropped, allRows.length, { noHole: !results }) /* #2900 (3) — blank codes are said once, by blankCodeText */ + leftOutText(data, allRows, [...(sib?.codes || []), ...(recCalc ? [recCalc.loss, recCalc.recovered, recCalc.drilled].filter(Boolean) : [])]) /* #2341; the columns Recovery % was computed from: #2891 */
         + (codesKept ? " " + tr("{n} more code(s) in {cols} on {m} interval(s) are not drawn (coloured by {first}); all are kept as all_codes, shown by Identify.", { n: codesKept, m: codesRows, cols: sib.codes.length > 1 ? `${sib.codes[0]}–${sib.codes[sib.codes.length - 1]}` : sib.codes[0], first: sib.first }) : "") // #1650; one column named once: #2153
         + (idsFilled ? " " + tr("Check {n} row(s) with a blank hole id: each took the hole id of the row above.", { n: idsFilled }) : "") // #1665
-        + (blankRows ? " " + blankCodeText(mapping.value, blankRows, allRows.length, blankTookNext, blankKept) : "") // #2493 — always said
-        + (dictAdded ? " " + (dictAdded === 1 ? tr("1 code took its meaning from the description logged beside it (the code dictionary in the layer's inspector, where it can be edited).") : tr("{n} codes took their meaning from the description logged beside them (the code dictionary in the layer's inspector, where they can be edited).", { n: dictAdded })) : ""))]); // #2163
+        + (blankRows ? " " + blankCodeText(mapping.value, blankRows, allRows.length - noHole, blankTookNext, blankKept) : "") // #2493 — always said
+        + (dictAdded ? " " + (dictAdded === 1 ? tr("1 code took its meaning from the description logged beside it (the code dictionary in the layer's inspector, where it can be edited).") : tr("{n} codes took their meaning from the description logged beside them (the code dictionary in the layer's inspector, where they can be edited).", { n: dictAdded })) : "")); // #2163
+      if (results) results.push({ target, n: rows.length, noHole: noHole + (data.resultNoHole || 0), col: data.resultFrom || mapping.value || recCalc?.recovered || recCalc?.loss || "", gone, text: [data.resultLead, noticeText(loaded)].filter(Boolean).join(" ") }); // #6080
+      else setNotices((p) => [...p, loaded]);
     }
     noteFirstFile?.(fileName, intoEmpty);
     return true;
@@ -1320,18 +1330,19 @@ export function makeImportPipeline(ctx, h) {
     // #5765 — a layer of that name is asked about from the window too, never doubled in silence
     const over = modalData.ownTable && modalData.target === "custom" ? await sameNameLayer(String(modalData.customName || "").trim(), modalData.fileName) : undefined;
     if (over) modalData = { ...modalData, replaceId: over };
-    const done = over === null ? null : over === false ? false : await commitImportData(modalData); // awaited: the collar diff may ask first (an in-app dialog, #3957)
-    if (done === null) { (several ? importQueueRef.current.gone : gone)?.(); dropQueue(); return; } // #5435 taken down: neither this file nor the ones waiting go into the project now shown
     // TASKS.csv #5278 — the file's other column (a Lithology table's Formation, a Formation table's Lithology) as that layer too, unless the dialog's box was cleared
     // TASKS.csv #5998 — and every other layer the dialog offered and left ticked
-    const comps = done === false || importModal.logTable /* a log read for its channels only: nothing else was offered */ ? [] : companionsOn(companionLayers(modalData.target, modalData.headers, modalData.allRows, modalData.mapping), modalData.companionsOff), filled = [];
-    for (const comp of comps) {
+    const comps = importModal.logTable /* a log read for its channels only: nothing else was offered */ ? [] : companionsOn(companionLayers(modalData.target, modalData.headers, modalData.allRows, modalData.mapping), modalData.companionsOff);
+    const results = comps.length ? [] : undefined; // TASKS.csv #6080 — several layers: one message, a result per layer
+    modalData = { ...modalData, results };
+    const done = over === null ? null : over === false ? false : await commitImportData(modalData); // awaited: the collar diff may ask first (an in-app dialog, #3957)
+    if (done === null) { (several ? importQueueRef.current.gone : gone)?.(); dropQueue(); return; } // #5435 taken down: neither this file nor the ones waiting go into the project now shown
+    for (const comp of done === false ? [] : comps) {
       await loadPerMineral(comp.target);
       const went = await commitImportData({ ...modalData, target: comp.target, mapping: comp.mapping, customFields: [], mineralMode: undefined, mineralCols: comp.mineralCols, mineralSum: undefined, mineralColourBy: undefined, unseen: true, companion: true });
       if (went === null) break;
-      if (went !== false) filled.push(tr("its \"{col}\" column also filled {layer}", { col: comp.column, layer: tr(LAYER_META[comp.target]?.label || comp.target) }));
     }
-    if (filled.length) setNotices((p) => [...p, `${modalData.fileName}: ${filled.join("; ")}.`]);
+    if (results?.length) setNotices((p) => [...p, layersLoaded(results, String(modalData.fileName).replace(/ \(\d+ more queued\)$/, ""))]);
     const asked = (queueLogRef?.current || []).filter((e) => e.outcome === "asked").pop(); if (asked) asked.outcome = "imported"; if (asked && over === false) asked.outcome = "cancelled"; /* #5765 */ // #3071
     if (queued && done !== false) importQueueRef.current.gone?.took?.();
     if (importActiveRef.current && importModal.depthUnitHint?.kind === "feet" && /^(m|ft)$/.test(importModal.units)) importQueueRef.current.depthUnits = importModal.units; // #5771 — the answer holds for the drop's other files with the same hint
@@ -1505,9 +1516,11 @@ export function makeImportPipeline(ctx, h) {
           if (unitPlanOf(modalData).mode === "ask") { ask(); return; } // #5400 — the CRS chosen just now is in feet
           logQueue(fileShown(file), "imported"); // #3071
           const inMetres = await prepared(modalData); // #5400, #5406
-          if (await commitImportData({ ...inMetres, customFields: extras, unseen: true }) === null) { queue.gone?.(); dropQueue(); return; } else queue.gone?.took?.(); // #615; unseen: #715 — no dialog, so its defaults are assumptions. null: #5435 taken down
-          if (comp) await commitImportData({ ...inMetres, target: comp.target, mapping: { ...mapping, value: comp.column }, customFields: [], unseen: true, companion: true });
-          const said = [extras.length ? tr("kept {n} more column(s) with each row (Identify shows them): {cols}", { n: extras.length, cols: extras.slice(0, 8).map((f) => f.column).join(", ") + (extras.length > 8 ? "…" : "") }) : "", comp ? tr("its \"{col}\" column also filled {layer}", { col: comp.column, layer: LAYER_META[comp.target]?.label || comp.target }) : ""].filter(Boolean);
+          const results = comp ? [] : undefined; // #6080
+          if (await commitImportData({ ...inMetres, customFields: extras, unseen: true, results }) === null) { queue.gone?.(); dropQueue(); return; } else queue.gone?.took?.(); // #615; unseen: #715 — no dialog, so its defaults are assumptions. null: #5435 taken down
+          if (comp) await commitImportData({ ...inMetres, target: comp.target, mapping: { ...mapping, value: comp.column }, customFields: [], unseen: true, companion: true, results });
+          if (results?.length) setNotices((p) => [...p, layersLoaded(results, fileShown(file))]);
+          const said = [extras.length ? tr("kept {n} more column(s) with each row (Identify shows them): {cols}", { n: extras.length, cols: extras.slice(0, 8).map((f) => f.column).join(", ") + (extras.length > 8 ? "…" : "") }) : ""].filter(Boolean);
           if (said.length) setNotices((p) => [...p, `${fileShown(file)}: ${said.join("; ")}.`]);
           processImportQueue();
         });
@@ -1561,7 +1574,14 @@ export function makeImportPipeline(ctx, h) {
   // TASKS.csv #5759 — a layer's Add button took the first of several files and said nothing of the rest. They go the dropped files' way, each as that
   // layer; one file (or one loose shapefile's parts) goes as before
   // a .zip of tables picked there is its tables, as when dropped: one table goes in as the button's layer, several go as if dropped without a button
-  const importPicked = (files, as) => {
+  // alone (TASKS.csv #6080): files picked at a tile of the New project window: one file is that tile's layer; several are each what they look like, as from its drop area
+  const importPicked = (files, as, alone = false) => {
+    if (alone) {
+      const { files: grouped } = groupShapefileParts(files), name = grouped[0]?.name || "", assays = as === "assays";
+      if (grouped.length === 1 && isXlsxName(name)) return handleDrop({ preventDefault() {}, dataTransfer: { files } }, as, true); // one sheet is the tile's, several are each what they look like
+      if (assays && grouped.length === 1 && (DELIMITED.test(name) || TEXT_FILE.test(name))) return importAsAssays(grouped[0]);
+      if (assays || grouped.length !== 1) return handleDrop({ preventDefault() {}, dataTransfer: { files } });
+    }
     if (!files.some((f) => /\.zip$/i.test(f.name))) return pickFiles(files, as);
     const here = startBatch();
     return Promise.all(files.map((f) => (/\.zip$/i.test(f.name) ? tableZipFiles(f).catch(() => null) : null))).then((zips) => {
@@ -1573,7 +1593,7 @@ export function makeImportPipeline(ctx, h) {
     if (grouped.length > 1 || TEXT_FILE.test(grouped[0]?.name || "")) return handleDrop( /* .txt: #5999 */{ preventDefault() {}, dataTransfer: { files } }, as);
     if (grouped[0]) openImportModal(grouped[0], as);
   };
-  const handleDrop = async (e, as) => { // as: #5759, that button's layer
+  const handleDrop = async (e, as, alone = false) => { // as: #5759, that button's layer; alone: #6080, only when it comes to one table
     e.preventDefault(); setDragOver(false);
     // TASKS.csv #5799 — let go on a layer's button: its files are that layer's, as when picked there (they were guessed, two on "+ Add CSV layer" as Lithology)
     const on = e.target?.closest?.("[data-drop-as]")?.dataset.dropAs;
@@ -1714,6 +1734,7 @@ export function makeImportPipeline(ctx, h) {
       if (!files.length) { handOverTabs(later, false); return; }
     }
     if (gone()) return; // #5436
+    if (alone) { if (files.length > 1) as = undefined; else if (as === "assays") { importAsAssays(files[0]); return; } } // #6080
     if (files.length === 1 && !window.gsWatched?.delete(files[0].name) && !later.length /* #5694: the queue says when its window closed */) { openImportModal(files[0], as); return; } // #5232 phase 5: a watched survey file takes the queue's own path (auto-detect, ask only when unsure)
     // TASKS.csv #229 — ignore a second drop-queue start while one is still draining (see
     // importActiveRef's own comment above processImportQueue) instead of stomping the in-flight queue.

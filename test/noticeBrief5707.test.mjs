@@ -34,3 +34,12 @@ test("#5707 the message box moves under the bar of a surface picked in 3D, which
   assert.ok(bar > 0 && box > bar, "the bar comes first, in the same box: the rule below needs that");
   assert.match(v, /data-view-toast=""\n\s+aria-live=/); assert.match(css, /\[data-mesh-select\] ~ \[data-view-toast\] \{ top: 56px !important; \}/);
 });
+
+test("#6080 the opened message scrolls inside its box, so its last lines stay on a low screen", () => {
+  const v = read("modules/ViewerModule.jsx"), span = v.match(/<span style=\{\{ flex: 1, ([^\n]*?) \}\}>\{toast\.brief && !toast\.open/)?.[1] || "";
+  const vh = Number(span.match(/toast\.open && \{ maxHeight: "(\d+)vh", overflowY: "auto" \}/)?.[1]);
+  assert.ok(vh > 0, "the open text has a height of its own and scrolls: " + span);
+  // measured in the built app: at 1024 x 600 in French, larger text, with a notice line above, the box starts at 234 and the status bar at 571
+  assert.ok(234 + 18 + (vh / 100) * 600 <= 571, "it ends above the status bar");
+  assert.ok((vh / 100) * 768 >= 323, "the English text of a four-layer log (323) still shows whole at 1024 x 768");
+});

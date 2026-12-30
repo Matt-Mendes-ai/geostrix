@@ -9048,7 +9048,6 @@
   "{n} more column(s) kept with each hole (Identify shows them): {cols}": "حُفظ {n} عمود إضافي مع كل ثقب (يعرضها Identify): {cols}",
   "no survey loaded, so each hole is drawn straight from its collar azimuth, dip and length": "لا يوجد مسح محمّل، لذا يُرسم كل ثقب مستقيماً وفق سمت فوهته وميلها وطولها",
   "kept {n} more column(s) with each row (Identify shows them): {cols}": "حُفظ {n} عمود إضافي مع كل صف (يعرضها Identify): {cols}",
-  "its \"{col}\" column also filled {layer}": "ملأ عموده \"{col}\" أيضاً {layer}",
   "{n} holes ({ids}) share the same collar (within 1m) AND the same azimuth and dip — a duplicate import, a re-drill, or a coordinate entry error.": "{n} ثقوب ({ids}) تشترك في الفوهة نفسها (ضمن 1 م) وفي السمت والميل نفسيهما: استيراد مكرر أو إعادة حفر أو خطأ في الإحداثيات.",
   "{n} holes ({ids}) start within 1m of each other with different azimuths or dips: a drill pad (fan), not a duplicate.": "{n} ثقوب ({ids}) تبدأ ضمن 1 م من بعضها بسموت أو ميول مختلفة: منصة حفر (مروحة) وليست تكراراً.",
   "Value {v} at {from}–{to}m is outside the plausible {min}–{max} range for {layer} — a keying or unit error?": "القيمة {v} عند {from}–{to} م خارج النطاق المعقول {min}–{max} لـ{layer}: خطأ إدخال أو وحدة؟",
@@ -19070,5 +19069,9 @@
   "Original text": "النص الأصلي",
   "Double-click a text to edit it.": "انقر نقرًا مزدوجًا على نص لتحريره.",
   "Custom layer (CSV)…": "طبقة مخصصة (CSV)…",
-  "Checking assays": "جارٍ التحقق من التحاليل"
+  "Checking assays": "جارٍ التحقق من التحاليل",
+  "Also {layer}: {col} (already loaded)": "{layer} أيضاً: {col} (مُحمّل مسبقاً)",
+  "Loaded {fileName}: {list}.": "حُمّل من {fileName}: {list}.",
+  "{layer} from {col} ({n} rows)": "{layer} من {col} ({n} صف)",
+  "No hole ID: {n}.": "{n} صف بلا معرّف ثقب."
 }

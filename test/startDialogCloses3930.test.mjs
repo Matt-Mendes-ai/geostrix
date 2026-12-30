@@ -18,6 +18,6 @@ test("#3930 the rule: closes when the project fills or a sample is asked for, ne
 test("#3930 wired: the dialog checks it when the project or the sample request changes, and its own imports mark it engaged first", () => {
   const d = read("../src/components/StartDialogs.jsx");
   assert.match(d, /shouldCloseStart\(\{ empty: projectIsEmpty, engaged: engaged\.current, sampleRequested: !!store\.sampleRequest \}\)\) onClose\?\.\(\); \}, \[projectIsEmpty, store\.sampleRequest\]\);/);
-  for (const head of ["const sendFiles = (files) => { engaged.current = true;", "const onGroundFiles = async (files) => {\n    engaged.current = true;", "const pickCrs = async (code) => {\n    engaged.current = true;", "const makeGround = async (zoneEpsg = null) => {\n    engaged.current = true;"])
+  for (const head of ["const sendFiles = (files, as) => { engaged.current = true;", "const onGroundFiles = async (files) => {\n    engaged.current = true;", "const pickCrs = async (code) => {\n    engaged.current = true;", "const makeGround = async (zoneEpsg = null) => {\n    engaged.current = true;"])
     assert.ok(d.includes(head), head);
 });

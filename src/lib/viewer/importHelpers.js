@@ -455,18 +455,25 @@ export function blankCodeText(col, n, total, tookNext = 0, kept = 0) {
   ].filter(Boolean);
   return tr("{n} of {m} row(s) have a blank {col}: {what}.", { n: n.toLocaleString(), m: total.toLocaleString(), col, what: parts.join(", ") });
 }
-export function blankShare(rows, col) {
+// mapping: the rows with no hole id are not counted (they come in nowhere); a continuation row has its hole's (fillDownHoleIds)
+export function blankShare(allRows, col, mapping = null) {
+  const hk = mapping?.hole_id, rows = hk && allRows?.length ? fillDownHoleIds(allRows, mapping).rows.filter((r) => String(r?.[hk] ?? "").trim()) : allRows; // #6080
   if (!col || !rows?.length) return null;
   let blank = 0;
   for (const r of rows) if (isBlankCode(r[col])) blank++;
   return { blank, total: rows.length };
 }
-export function skippedRowsText(dropped, total) {
-  if (!dropped?.length) return "";
+// TASKS.csv #6080 — a sheet's empty lines and notes have no hole ID: they are no intervals, so they are counted in a sentence of their own and not in "n of m"
+const NO_HOLE = "no hole id";
+export const noHoleCount = (dropped) => (dropped || []).filter((d) => d.reason === NO_HOLE).length;
+export const noHoleText = (n) => (n ? " " + tr("No hole ID: {n}.", { n: n.toLocaleString() }) : "");
+export function skippedRowsText(all, rowCount, { noHole = true } = {}) { // noHole false: said once for several layers
+  const none = noHoleCount(all), dropped = (all || []).filter((d) => d.reason !== NO_HOLE), total = rowCount - none, apart = noHole ? noHoleText(none) : "";
+  if (!dropped.length) return apart;
   const by = new Map();
   for (const d of dropped) { const e = by.get(d.reason) || by.set(d.reason, { n: 0, ex: [] }).get(d.reason); e.n++; const x = d.example == null || String(d.example).trim() === "" ? "(blank)" : String(d.example).trim(); if (e.ex.length < 3 && !e.ex.includes(x)) e.ex.push(x); }
-  const parts = [...by].map(([r, e]) => `${e.n} ${(SKIP_REASONS[r] || (() => r))()}${e.ex.length && r !== "no hole id" && r !== "no code" ? ` (${e.ex.join(", ")})` : ""}`);
-  return ` ${tr("Skipped {n} of {m} row(s): {why}.", { n: dropped.length, m: total, why: parts.join("; ") })}`;
+  const parts = [...by].map(([r, e]) => `${e.n} ${(SKIP_REASONS[r] || (() => r))()}${e.ex.length && r !== "no code" ? ` (${e.ex.join(", ")})` : ""}`);
+  return ` ${tr("Skipped {n} of {m} row(s): {why}.", { n: dropped.length, m: total, why: parts.join("; ") })}${apart}`;
 }
 
 // TASKS.csv #1665 (review #1646, Kodiak) — Appendix A holds three interval tables side by side; the alteration and mineralization tables run

@@ -189,6 +189,15 @@ Reworded from the collars' sentences: "points" or "coordinates" for "collars".
 | ` Replaced {n} earlier row(s) in {v} — Ctrl+Z to undo.` | استُبدلت {n} من الصفوف السابقة في {v}؛ Ctrl+Z للتراجع. | in the messages after an import |
 | `structure picks` | قياسات البنى | in the messages after an import |
 
+## One log into several layers (#6080)
+
+| English | Arabic | Where |
+| --- | --- | --- |
+| `Also {layer}: {col} (already loaded)` | {layer} أيضاً: {col} (مُحمّل مسبقاً) | The import window, beside a layer this file filled before |
+| `Loaded {fileName}: {list}.` | حُمّل من {fileName}: {list}. | The message after one file filled several layers |
+| `{layer} from {col} ({n} rows)` | {layer} من {col} ({n} صف) | The same message, once per layer |
+| `No hole ID: {n}.` | {n} صف بلا معرّف ثقب. | The message after an import, and Help |
+
 ## One word for drillholes (#6043)
 
 These 53 texts said بئر / آبار (well); they now say ثقب / ثقوب as the rest of the app, الفوهات for collars and سجلات ثقب الحفر for downhole logs. Two texts about LAS well files keep the word, as the English does.

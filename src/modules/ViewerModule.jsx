@@ -5811,7 +5811,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
           {toast && toast.level !== "error" && (
             // #690 — hovering keeps it up; a Dismiss button as errors have
             <div key={toast.key} onMouseEnter={holdToast} onMouseLeave={releaseToast} onFocus={holdToast} onBlur={releaseToast} style={{ display: "flex", gap: 8, alignItems: "flex-start", fontSize: "var(--font-size-base)", color: "var(--color-text)", background: "var(--color-bg)", padding: "8px 10px 8px 14px", borderRadius: 7, border: "1px solid var(--color-border-light)", boxShadow: "0 4px 14px rgba(0,0,0,0.4)", pointerEvents: "auto" }}>
-              <span style={{ flex: 1 }}>{toast.brief && !toast.open ? toast.brief : toast.text}</span>
+              <span style={{ flex: 1, ...(toast.open && { maxHeight: "45vh", overflowY: "auto" }) /* #6080 */ }}>{toast.brief && !toast.open ? toast.brief : toast.text}</span>
               {toast.brief && <button type="button" className="gs-btn gs-btn--sm" aria-expanded={!!toast.open} onClick={() => { holdToast(); setToast((cur) => cur && { ...cur, open: !cur.open }); }} style={{ flexShrink: 0 }}>{tr("Details")}</button>}{/* #5707 */}
               {toast.action && <button type="button" className="gs-btn gs-btn--sm" onClick={() => { toast.action.run(); setToast(null); }} style={{ flexShrink: 0 }}>{toast.action.label}</button>}{/* #5253 — a notice's one action (Undo); it times out as the others */}
               <button data-btn-own="" type="button" aria-label={tr("Dismiss message")} title={tr("Dismiss")} onClick={() => setToast(null)} style={{ flexShrink: 0, background: "none", border: "none", padding: 0, cursor: "pointer", color: "var(--color-text-secondary)", display: "flex" }}><X size={14} /></button>

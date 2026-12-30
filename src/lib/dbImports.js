@@ -6,7 +6,7 @@
 // reference, element list...). "Reload from database" re-pulls each table and commits it through the same choices.
 // Pure: no React.
 
-const SKIP = new Set(["allRows", "sampleRows", "rowCount", "busy", "file", "guessNote", "replaceInfo"]);
+const SKIP = new Set(["allRows", "sampleRows", "rowCount", "busy", "file", "guessNote", "replaceInfo", "results", "resultLead", "resultNoHole", "resultFrom" /* one import's message: TASKS.csv #6080 */]);
 
 // the target and the table, by connection profile
 export const dbImportFrom = (target, dbSource) => `${target}|${dbSource?.profile ?? ""}|${dbSource?.schema ?? ""}|${dbSource?.table ?? ""}`;

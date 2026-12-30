@@ -23,9 +23,9 @@ test("#5887 Fetch terrain has the Terrain tool's symbol and colour, and the wind
   assert.deepEqual(said.filter((s) => /\b(make|made)\b/i.test(s)), []);
 });
 
-test("step 2's rows are buttons that open the drop area's own file picker, and keep their row and done marks", () => {
+test("step 2's rows are buttons that open a file picker, and keep their row and done marks", () => {
   assert.match(win, /data-start-checklist="" className="gs-tile-grid"/);
-  assert.match(win, /<Tile key=\{r\.key\}[\s\S]{0,400}data-row=\{r\.key\} data-done=\{r\.done \? "1" : "0"\} onClick=\{\(\) => picker2\.current\?\.click\(\)\} \/>/);
+  assert.match(win, /<Tile key=\{r\.key\}[\s\S]{0,400}data-row=\{r\.key\} data-done=\{r\.done \? "1" : "0"\} onClick=\{\(\) => \{ tileAs\.current = TILE_AS\[r\.key\]; tilePicker\.current\?\.click\(\); \}\} \/>/); // a picker of its own, with the row's layer: #6080
   assert.match(win, /inputRef=\{picker2\}/);
   assert.ok(!/<li [^>]*data-row/.test(win) && !win.includes('"○"'), "no empty circles that read as radio buttons");
 });
