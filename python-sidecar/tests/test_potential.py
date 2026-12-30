@@ -14,7 +14,7 @@ import time
 import numpy as np
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from app.geophys import potential as P  # noqa: E402
+from app.geophys import ground_cut, potential as P  # noqa: E402
 
 G_CONST = 6.674e-11
 
@@ -982,6 +982,212 @@ def test_start_refusal_keeps_every_reason():
         J.memory_limits = keep
     assert len(body["reasons"]) == 2 and "outside the terrain" in body["reasons"][0] and "memory" in body["reasons"][1] and body["limit"], body
     assert body["detail"] == " ".join(body["reasons"])
+
+
+# TASKS.csv #6083 — a magnetic sensor beside the ground: the cells there end at the ground (ground_cut.py)
+
+FIELD_6083 = {"strength": 57000.0, "inclination": 74.0, "declination": 18.0}
+
+
+def _hill(x, y, relief, base=1003.0):
+    a, b = np.asarray(x) - 500000.0, np.asarray(y) - 6250000.0
+    h = np.sin(2 * np.pi * (a + 0.35 * b) / 520 + 0.6) * np.cos(2 * np.pi * (b - 0.2 * a) / 610 - 0.4) + 0.28 * np.sin(2 * np.pi * (a - b) / 230 + 1.1) * np.cos(2 * np.pi * (a + b) / 190)
+    return base + relief * (h / 2.3 + 0.5)
+
+
+def _survey_6083(height, relief, base=1003.0, cell=25.0, mesh="tensor", half=200, step=50, scatter=6.0, node=12.5, **more):
+    """stations a few metres off a grid (or on it: scatter 0), draped `height` above the hill"""
+    g, t = np.arange(-half, half + 1, step, dtype=float), np.arange(-half - 500, half + 501, node)
+    rng = np.random.default_rng(6083)
+    x, y = (a.ravel() for a in np.meshgrid(500000 + g, 6250000 + g, indexing="ij"))
+    x, y = x + rng.uniform(-scatter, scatter, len(x)), y + rng.uniform(-scatter, scatter, len(y))
+    tx, ty = (a.ravel() for a in np.meshgrid(500000 + t, 6250000 + t, indexing="ij"))
+    return {"method": "mag", "kind": "inversion", "stationsDraped": True, "field": FIELD_6083, "uncertainty": {"floor": 2.0, "percent": 0}, "reg": {"maxIter": 15},
+            "stations": np.c_[x, y, _hill(x, y, relief, base) + height].tolist(), "topo": np.c_[tx, ty, _hill(tx, ty, relief, base)].tolist(),
+            "mesh": {"coreCell": cell, "depth": 200.0, "padCells": 4, "type": mesh}, **more}
+
+
+def _mesh_6083(req):
+    st = np.asarray(req["stations"])
+    local = P._local_origin(st)
+    s, topo = st - local, P._topo_local(req, local)
+    mesh = P._octree_from_req(req, s, topo)[0] if req["mesh"]["type"] == "octree" else P.build_mesh(P.mesh_spec(s, req["mesh"]["coreCell"], req["mesh"]["depth"], 4, top_z=topo[:, 2].max()))
+    return mesh, P.active_cells(mesh, topo), s, topo, local
+
+
+def _clear(mesh, actv, cut, s):
+    """how far the nearest rock is from each sensor; 0 or less: the sensor is in it"""
+    cc, h, _ = cut.geometry(mesh)
+    lo, hi = (cc - h / 2)[actv], (cc + h / 2)[actv]
+    return np.array([np.maximum(lo - p, p - hi).max(axis=1).min() for p in s])
+
+
+def _hill_tmi(req, relief, base, chi, deep=800.0, half=400.0):
+    """the anomaly of an evenly magnetic hill (a square of it, from `deep` up to the ground), summed over columns that get narrower toward a sensor"""
+    st = np.asarray(req["stations"])
+    s = st - [500000.0, 6250000.0, 0.0]
+    total = np.zeros(len(s))
+    g = np.arange(-half, half, 10.0) + 5.013  # no column's edge under a sensor: the closed form has no value there
+    for n, p in enumerate(s):
+        x, y = (a.ravel() for a in np.meshgrid(g, g, indexing="ij"))
+        w = np.full(len(x), 10.0)
+        for size in (5.0, 2.5, 1.25, 0.625):  # split those near this sensor
+            near = np.hypot(x - p[0], y - p[1]) < 5 * size
+            q = size / 2
+            x = np.r_[x[~near], (x[near][:, None] + [-q, -q, q, q]).ravel()]
+            y = np.r_[y[~near], (y[near][:, None] + [-q, q, -q, q]).ravel()]
+            w = np.r_[w[~near], np.repeat(w[near] / 2, 4)]
+        top = _hill(x + 500000, y + 6250000, relief, base)
+        total[n] = _prisms(p[None, :], np.c_[x, y, (top + deep) / 2, w, w, top - deep, np.full(len(x), chi)], "mag", FIELD_6083)[0]
+    return total
+
+
+def test_cut_cells_are_simpegs_prisms_6083():
+    """A whole cell sent through the cut cells' own kernel is SimPEG's column, for a susceptibility and for the three components of a vector model."""
+    for kind in ("tensor", "octree"):
+        mesh, actv, s, _, _ = _mesh_6083(_survey_6083(2, 100, mesh=kind))
+        some = np.flatnonzero(actv)[::1500]
+        only = np.zeros(mesh.n_cells, dtype=bool)
+        only[some] = True
+        whole = ground_cut.Cut(some, mesh.cell_centers[some, 2] + mesh.h_gridded[some, 2] / 2)
+        for vector in (False, True):
+            G = P._survey_and_sim("mag", mesh, only, s, FIELD_6083, "ram", "vector" if vector else "scalar")[1].G
+            off = np.abs(np.hstack(ground_cut.tmi_columns(mesh, whole, s, FIELD_6083, vector)) - G).max() / np.abs(G).max()
+            print(f"{kind}, {'vector' if vector else 'scalar'}: {off:.1e} of the largest value off SimPEG's")
+            assert off < 1e-6
+
+
+def test_no_sensor_in_the_rock_6083():
+    """Hills at 2, 20 and 40 m, flat ground at 1003 and 1015 m, stations on the cells' own edges, both meshes: no sensor is in the rock afterwards, a cell
+    keeps its bottom face, no column has a gap, and a survey clear of the rock gets the very same cells back."""
+    for kind in ("tensor", "octree"):
+        for relief, base, height, scatter, inside in ((100, 1003, 2, 6, True), (100, 1003, 20, 6, None), (100, 1003, 40, 6, False), (250, 1003, 2, 6, True), (0, 1015, 2, 6, True),
+                                                      (100, 1003, 2, 0, True), (0, 1015, 2, 0, True), (0, 1003, 2, 6, False), (0, 1015, 40, 6, False)):
+            mesh, actv, s, topo, _ = _mesh_6083(_survey_6083(height, relief, base, mesh=kind, scatter=scatter))
+            was = _clear(mesh, actv, ground_cut.Cut(), s)
+            act, cut = ground_cut.cut_beside_sensors(mesh, actv, topo, s, 25.0)
+            now = _clear(mesh, act, cut, s)
+            print(f"{kind}, relief {relief} on {base} m, {height} m up: {(was <= 0).sum()} of {len(s)} sensors in the rock, {(now <= 0).sum()} after, the nearest {now.min():.1f} m from it; {len(cut.cells)} cells cut, {cut.removed} out")
+            assert now.min() > 0.5 * min(height, 5) and (inside is None or (was <= 0).any() == inside)
+            if relief == 0 and not inside:
+                assert act is actv and not cut and cut.geometry(mesh)[0] is mesh.cell_centers
+                continue
+            cc, h, vol = cut.geometry(mesh)
+            assert np.allclose((cc - h / 2)[:, 2], (mesh.cell_centers - mesh.h_gridded / 2)[:, 2]) and np.allclose(vol, h.prod(axis=1)) and (h[cut.cells, 2] >= 0.02 * 25 - 1e-9).all()
+            above = mesh.cell_centers[cut.cells] + [0, 0, 25.0]  # nothing stands on a cut cell
+            at = np.asarray(mesh.get_containing_cells(above)) if kind == "octree" else np.ravel_multi_index([np.clip(np.searchsorted(n, above[:, i]) - 1, 0, len(n) - 2) for i, n in
+                                                                                                          enumerate((mesh.nodes_x, mesh.nodes_y, mesh.nodes_z))], tuple(len(q) for q in mesh.h), order="F", mode="clip")
+            over = above[:, 2] < mesh.nodes_z[-1] if kind == "tensor" else np.ones(len(above), dtype=bool)
+            assert not act[at[over & (at != cut.cells)]].any()
+
+
+def test_magnetic_hill_forward_6083():
+    """The forward tool under an evenly magnetic hill, against the sum of its fine columns. It was 91 nT off 2 m up, where the hill varies by about 50.
+    On FLAT, evenly magnetic ground whole cells are only a constant off, which the base level takes; the cut beside each sensor leaves up to 6 nT there."""
+    for relief, base, height, scatter, most in ((100, 1003, 2, 6, 40), (100, 1003, 20, 6, 12), (100, 1003, 40, 6, 8), (100, 1003, 2, 0, 40), (20, 1015, 2, 6, 20), (0, 1015, 2, 6, 8), (0, 1003, 2, 6, 1)):
+        req = _survey_6083(height, relief, base, scatter=scatter, half=150)
+        true = _hill_tmi(req, relief, base, 0.005)
+        req.update(kind="forward", model={"cells": [[500000, 6250000, 1000, 800, 800, 400, 0.005]]})
+        keep, errors = ground_cut.cut_beside_sensors, []
+        for how in (keep, lambda mesh, actv, *a: (actv, ground_cut.Cut())):
+            ground_cut.cut_beside_sensors = how
+            try:
+                out = P.run_job(dict(req), lambda e: None, int(1e9))
+            finally:
+                ground_cut.cut_beside_sensors = keep
+            assert np.isfinite(out["predicted"]).all()
+            r = np.asarray(out["predicted"]) - true
+            errors.append(float(np.std(r)))
+            lost = out["runs"][0]["lost"]
+            assert abs(out["runs"][0]["volumeRatio"] + lost["aboveGround"] + lost["outside"] + lost["overlapOrThin"] - 1) < 1e-6
+        print(f"magnetic hill, relief {relief} on {base} m, {height} m up{', on the cell edges' if not scatter else ''}: {errors[0]:.1f} nT off, {errors[1]:.1f} with whole cells; the hill varies by {np.std(true):.1f}")
+        assert errors[0] < most and (relief == 0 or errors[0] < errors[1])
+
+
+def _block_data(req, chi=0.05):
+    s = np.asarray(req["stations"])
+    return _prisms(s, [[500010.0, 6250020.0, 880.0, 100.0, 100.0, 100.0, chi]], "mag", FIELD_6083)
+
+
+def test_a_millimetre_changes_nothing_6083():
+    """Codex's case: 25 stations over flat ground, 60 m cells whose top is 20 m above it. A sensor 1 mm higher, where the cell's top was, changed the
+    whole model by 60 %; and nothing jumps where the cut begins, 60 m from the cell."""
+    st = _grid_stations(5, 100.0, 0.0)
+    topo = _grid_stations(21, 60.0, 1000.0).tolist()
+    clean = _prisms(st + [0, 0, 1020.0], [[500000.0, 6250000.0, 850.0, 120.0, 120.0, 120.0, 0.05]], "mag", FIELD_6083)
+    model = {}
+    for z in (1020.0, 1020.001, 1079.9, 1080.1):
+        req = {"kind": "inversion", "method": "mag", "stations": (st + [0, 0, z]).tolist(), "topo": topo, "field": FIELD_6083, "observed": clean.tolist(), "uncertainty": {"floor": 3.0, "percent": 0},
+               "mesh": {"coreCell": 60.0, "depth": 280.0, "padCells": 4}, "reg": {"maxIter": 15}}
+        model[z] = P.run_job(req, lambda e: None, int(1e9))["cells"]["value"]
+    for a, b, most in ((1020.0, 1020.001, 0.1), (1079.9, 1080.1, 2.0)):
+        moved = 100 * np.linalg.norm(np.subtract(model[a], model[b])) / np.linalg.norm(model[a])
+        print(f"sensors {a} -> {b} m: the model changes by {moved:.3f} %")
+        assert moved < most
+
+
+def test_inversions_beside_the_ground_6083():
+    """Both meshes, the vector model and stations on the cells' edges: the runs fit, the cut cells come back as cut, and the body is not pushed down."""
+    for kind, more, scatter in (("tensor", {}, 6), ("octree", {}, 6), ("tensor", {}, 0), ("tensor", {"magModel": "vector"}, 6)):
+        req = _survey_6083(2, 100, mesh=kind, half=150, scatter=scatter, **more)
+        req["observed"] = (_block_data(req) + np.random.default_rng(1).normal(0, 2, len(req["stations"]))).tolist()
+        out = P.run_job(req, lambda e: None, int(1.5e9))
+        c = {k: np.asarray(v) for k, v in out["cells"].items() if k in ("x", "y", "z", "dx", "dy", "dz", "value", "support")}
+        cut = c["dz"] < c["dx"] - 1e-6
+        bottom = c["z"] - c["dz"] / 2
+        lift = (bottom / 25.0) % 1
+        sure = c["value"] >= 0.5 * c["value"].max()
+        depth = float(np.average(c["z"][sure], weights=c["value"][sure] * (c["dx"] * c["dy"] * c["dz"])[sure]))
+        print(f"{kind}{' vector' if more else ''}{', on the edges' if not scatter else ''}: {out['mesh']['cutAtGround']} cut cells, {out['mesh']['takenOut']} out, phi_d {out['phi_d']:.0f} of {out['target']:.0f}, centre {depth - 880:+.0f} m")
+        assert out["reachedTarget"] and np.isfinite(c["value"]).all() and np.isfinite(c["support"]).all() and np.isfinite(out["predicted"]).all()
+        assert cut.sum() == out["mesh"]["cutAtGround"] > 50 and np.minimum(lift, 1 - lift).max() < 1e-6 and abs(depth - 880) < 35
+        s = np.asarray(req["stations"])
+        for p in s:  # the cells as returned, not the engine's own
+            assert np.maximum.reduce([np.abs(p[0] - c["x"]) - c["dx"] / 2, np.abs(p[1] - c["y"]) - c["dy"] / 2, np.abs(p[2] - c["z"]) - c["dz"] / 2]).min() > 1
+
+
+def test_bodies_at_the_ground_6083():
+    """A plate and a block model that come to surface beside the sensors: a cut cell holds what is in it, and what the ground cut off is said to be above it."""
+    req = _survey_6083(2, 0, 1015, half=150)
+    req.update(kind="forward", mesh=dict(req["mesh"]))
+    plate = {"cx": 500000, "cy": 6250000, "cz": 957.5, "strike": 0, "dip": 90, "dipDirection": 90, "strikeLength": 200, "dipExtent": 100, "thickness": 50, "contrast": 0.05}  # its top 7.5 m under the ground
+    a = P.run_job({**req, "plate": plate}, lambda e: None, int(1e9))
+    true = _prisms(np.asarray(req["stations"]), [[500000, 6250000, 957.5, 50, 200, 100, 0.05]], "mag", FIELD_6083)
+    b = P.run_job({**req, "model": {"cells": [[500000, 6250000, 960, 40, 200, 100, 0.05], [500000, 6250000, 1020, 40, 200, 20, 0.05]]}}, lambda e: None, int(1e9))  # and 10 m of it over the ground's level
+    lost = b["runs"][0]["lost"]
+    print(f"plate: {a['runs'][0]['volumeRatio']:.3f} of its volume, {100 * np.abs(np.subtract(a['predicted'], true)).max() / np.abs(true).max():.0f} % of the peak off; blocks: {lost}")
+    assert abs(a["runs"][0]["volumeRatio"] - 1) < 0.03 and np.abs(np.subtract(a["predicted"], true)).max() < 0.2 * np.abs(true).max()
+    assert abs(lost["aboveGround"] - 1 / 8) < 0.02 and lost["outside"] < 0.02 and abs(lost["overlapOrThin"]) < 1e-6
+
+
+def test_gravity_is_left_alone_6083():
+    req = _survey_6083(2, 100, half=100)
+    req.update(method="grav", observed=[0.0] * 25, uncertainty={"floor": 0.02, "percent": 0})
+    keep = ground_cut.cut_beside_sensors
+    ground_cut.cut_beside_sensors = None  # not even asked
+    try:
+        out = P.run_job(req, lambda e: None, int(1e9))
+    finally:
+        ground_cut.cut_beside_sensors = keep
+    assert out["mesh"]["cutAtGround"] == 0 and np.allclose(out["cells"]["dz"], 25.0)
+
+
+def test_cut_time_and_memory_6083():
+    """2,401 stations 2 m over a hill: a few seconds, and little beside the matrix it goes into."""
+    import time
+    import tracemalloc
+    mesh, actv, s, topo, _ = _mesh_6083(_survey_6083(2, 100, half=600, step=25))
+    _ = ground_cut.tmi_columns(mesh, ground_cut.Cut([0], [mesh.nodes_z[1]]), s[:1], FIELD_6083)  # compiled once a run
+    tracemalloc.start()
+    t0 = time.time()
+    act, cut = ground_cut.cut_beside_sensors(mesh, actv, topo, s, 25.0)
+    t1 = time.time()
+    columns = ground_cut.tmi_columns(mesh, cut, s, FIELD_6083)[0]
+    t2, peak = time.time(), tracemalloc.get_traced_memory()[1]
+    tracemalloc.stop()
+    matrix = len(s) * int(act.sum()) * 4
+    print(f"{len(s)} stations, {len(cut.cells)} cut cells: found in {t1 - t0:.1f} s, computed in {t2 - t1:.1f} s, {peak / 1e6:.0f} MB at most beside a {matrix / 1e6:.0f} MB matrix")
+    assert len(s) == 2401 and columns.shape == (2401, len(cut.cells)) and t2 - t0 < 60 and peak < 0.5 * matrix
 
 
 if __name__ == "__main__":

@@ -7,6 +7,7 @@
 //   Each axis has its own sorted cell boundaries (a regular block model, or a UBC / OMF tensor mesh whose padding or
 //   layer thickness varies - the Woodjam ZTEM has 75 m and 37.5 m layers); every block must span exactly one interval
 //   per axis. I / J / K are each block's interval indices. null for octree / sub-blocked / rotated models.
+//   TASKS.csv #6083 — whole: the same blocks before some were cut at the ground (cutCells.js), which the grid is read from; `tops` then holds the cut ones' own tops.
 // buildExposedFaces(cells, grid, origin, colorRGB, { boundaries }) -> { positions, normals, colors, indices, faces } | null
 //   TASKS.csv #904 — boundaries: also the faces between two shown blocks of DIFFERENT value (a unit model's internal
 //   contacts), for a large transparent model: its insides cannot be drawn as millions of sorted boxes, but its skin
@@ -55,13 +56,14 @@ function axisEdges(cells, centre, size, maxEdges) {
   return { edges: Float64Array.from(edges, (e) => base + e / 1000), idx };
 }
 
-export function rectilinearGrid(cells, { maxEdges = 4096 } = {}) {
-  if (!cells?.length) return null;
+export function rectilinearGrid(own, { maxEdges = 4096, whole = own } = {}) {
+  if (!own?.length) return null;
+  const cells = whole;
   for (const c of cells) if (!(c.dx > 0 && c.dy > 0 && c.dz > 0)) return null;
   const x = axisEdges(cells, "x", "dx", maxEdges); if (!x) return null;
   const y = axisEdges(cells, "y", "dy", maxEdges); if (!y) return null;
   const z = axisEdges(cells, "z", "dz", maxEdges); if (!z) return null;
-  return { ex: x.edges, ey: y.edges, ez: z.edges, I: x.idx, J: y.idx, K: z.idx, cells };
+  return { ex: x.edges, ey: y.edges, ez: z.edges, I: x.idx, J: y.idx, K: z.idx, cells: own, ...(whole === own ? {} : { tops: new Map(own.filter((c, t) => c !== whole[t]).map((c) => [c, c.z + c.dz / 2])) }) };
 }
 
 // The six faces in scene space: normal axis / sign, and the four corners (0 = low, 1 = high bound per axis) wound
@@ -125,7 +127,7 @@ export function buildExposedFaces(cells, grid, origin, colorRGB, { maxGrid = 64e
   }
   const px = nx + 2, py = ny + 2, pz = nz + 2, at = (i, j, k) => ((k + 1) * py + (j + 1)) * px + (i + 1);
   const occ = new Uint8Array(px * py * pz), Q = new Int32Array(n); // Q: each cell's index in the padded box (#3365)
-  for (let t = 0; t < n; t++) occ[(Q[t] = at(I[t], J[t], K[t]))] = 1;
+  for (let t = 0; t < n; t++) occ[(Q[t] = at(I[t], J[t], K[t]))] = grid.tops?.has(cells[t]) ? 2 : 1; // 2: cut at the ground, so a block beside it shows (#6083)
   // #904 — with boundaries, a neighbour of a different value counts as not shown (its face is drawn, from both sides)
   let val = null;
   if (boundaries) { val = classOf ? new Int32Array(px * py * pz) : new Float64Array(px * py * pz); for (let t = 0; t < n; t++) val[Q[t]] = classOf ? classOf(cells[t].value) : cells[t].value; } // #3354 — the class
@@ -136,7 +138,8 @@ export function buildExposedFaces(cells, grid, origin, colorRGB, { maxGrid = 64e
   // the neighbour shown (and the same class, with boundaries); #3354 — a contact between two shown cells is drawn once, by the cell
   // whose face points the negative way along its axis
   const POS = Uint8Array.from(FACES, (f) => (f.s > 0 ? 1 : 0));
-  const hidden = (nb, v, f) => occ[nb] === 1 && (!val || val[nb] === v || POS[f] === 1);
+  const UP = FACES.findIndex((f) => f.a === 1 && f.s > 0);
+  const hidden = (nb, v, f) => (occ[nb] === 1 || (occ[nb] === 2 && f === UP)) && (!val || val[nb] === v || POS[f] === 1);
   // #3365 — each cell's drawn faces (a bit per face) from this one pass; the fill below reads them
   const M = new Uint8Array(n);
   let faces = 0;
@@ -164,7 +167,7 @@ export function buildExposedFaces(cells, grid, origin, colorRGB, { maxGrid = 64e
     if (!m) continue;
     const i = I[t], j = J[t], k = K[t], cv = cells[t].value;
     // scene bounds [low, high] per scene axis (Z = -north, so north's high edge is scene Z's low bound)
-    B[0][0] = ex[i] - origin.x; B[0][1] = ex[i + 1] - origin.x; B[1][0] = ez[k] - origin.z; B[1][1] = ez[k + 1] - origin.z; B[2][0] = -(ey[j + 1] - origin.y); B[2][1] = -(ey[j] - origin.y);
+    B[0][0] = ex[i] - origin.x; B[0][1] = ex[i + 1] - origin.x; B[1][0] = ez[k] - origin.z; B[1][1] = (grid.tops?.get(cells[t]) ?? ez[k + 1]) - origin.z; B[2][0] = -(ey[j + 1] - origin.y); B[2][1] = -(ey[j] - origin.y);
     let r = 0, g = -1, b = 0;
     for (let fi = 0; fi < 6; fi++) {
       if (!((m >> fi) & 1)) continue;

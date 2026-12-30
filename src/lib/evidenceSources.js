@@ -12,6 +12,7 @@ import { siteSpacingM, reachM } from "./siteYardstick.js"; // TASKS.csv #4293 //
 import { drilledCollars } from "./collarStatus.js"; // TASKS.csv #2949
 import { isTable, countWhere, firstWhere } from "./layerColumns.js"; // TASKS.csv #3140
 import { membership } from "./fuzzyMembership.js"; // TASKS.csv #6007
+import { wholeCells } from "./cutCells.js"; // TASKS.csv #6083
 
 export const DRILL_REACH_M = 250;
 const GRADE_BIN_M = 25;
@@ -166,9 +167,11 @@ export function voxelColumnEvidence(g, model, how = "max", { zMin = null, zMax =
 // grid cell, or the mean RL of the blocks of the band for "mean"; the same blocks and rules as voxelColumnEvidence, so 'Plan a hole to here' can hand over the depth the
 // card read (the model's 104.2 mV/V at RL 694 m inside the top patch, where the card gave a plan target with "no depth"). -> { z: Float32Array (NaN: none), value: Float32Array }
 export function voxelColumnRL(g, model, how = "max", { zMin = null, zMax = null } = {}) {
-  const n = g.nx * g.ny, high = how !== "min", z = new Float32Array(n).fill(NaN), value = new Float32Array(n).fill(NaN), sum = new Float64Array(n), cnt = new Uint32Array(n), block = new Float32Array(n); // block: the block's height, the tallest of the column for a mean (#6006)
+  const n = g.nx * g.ny, high = how !== "min", z = new Float32Array(n).fill(NaN), value = new Float32Array(n).fill(NaN), sum = new Float64Array(n), cnt = new Float64Array(n), whole = wholeCells(model), block = new Float32Array(n); // block: the block's height, the tallest of the column for a mean (#6006)
   const air = airFlagOf(model), lo = Number.isFinite(zMin) ? zMin : -Infinity, hi = Number.isFinite(zMax) ? zMax : Infinity;
+  let at = -1;
   for (const c of model?.cells || []) {
+    at++;
     if (!Number.isFinite(c.value) || !Number.isFinite(c.z) || c.value === air || !(c.z >= lo && c.z <= hi) || !voxelCellCounted(model, c)) continue;
     let i0 = Math.ceil((c.x - c.dx / 2 - g.x0) / g.dx), i1 = Math.floor((c.x + c.dx / 2 - g.x0) / g.dx);
     let j0 = Math.ceil((g.yTop - c.y - c.dy / 2) / g.dy), j1 = Math.floor((g.yTop - c.y + c.dy / 2) / g.dy);
@@ -176,7 +179,7 @@ export function voxelColumnRL(g, model, how = "max", { zMin = null, zMax = null 
     if (j1 < j0) j0 = j1 = Math.round((g.yTop - c.y) / g.dy);
     for (let j = Math.max(0, j0); j <= Math.min(g.ny - 1, j1); j++) for (let i = Math.max(0, i0); i <= Math.min(g.nx - 1, i1); i++) {
       const k = j * g.nx + i;
-      if (how === "mean") { sum[k] += c.z; cnt[k]++; if (c.dz > block[k]) block[k] = c.dz; value[k] = (Number.isFinite(value[k]) ? value[k] : 0) + c.value; continue; }
+      if (how === "mean") { const w = c === whole[at] ? 1 : c.dz / whole[at].dz; /* #6083 */ sum[k] += c.z * w; cnt[k] += w; if (c.dz > block[k]) block[k] = c.dz; value[k] = (Number.isFinite(value[k]) ? value[k] : 0) + c.value * w; continue; }
       if (!Number.isFinite(value[k]) || (high ? c.value > value[k] : c.value < value[k])) { value[k] = c.value; z[k] = c.z; block[k] = c.dz || 0; }
     }
   }
@@ -185,15 +188,18 @@ export function voxelColumnRL(g, model, how = "max", { zMin = null, zMax = null 
 }
 // #1831 — the mean of the blocks over each grid cell within the band (each block counted once per cell it covers)
 function voxelColumnMean(g, model, { zMin, zMax }) {
-  const sum = new Float64Array(g.nx * g.ny), cnt = new Uint32Array(g.nx * g.ny), out = new Float32Array(g.nx * g.ny).fill(NaN);
+  const sum = new Float64Array(g.nx * g.ny), cnt = new Float64Array(g.nx * g.ny), whole = wholeCells(model), out = new Float32Array(g.nx * g.ny).fill(NaN);
   const air = airFlagOf(model), lo = Number.isFinite(zMin) ? zMin : -Infinity, hi = Number.isFinite(zMax) ? zMax : Infinity;
+  let at = -1;
   for (const c of model?.cells || []) {
+    at++;
     if (!Number.isFinite(c.value) || c.value === air || !(c.z >= lo && c.z <= hi) || !voxelCellCounted(model, c)) continue;
+    const w = c === whole[at] ? 1 : c.dz / whole[at].dz; // a block cut at the ground counts for what is left of it
     let i0 = Math.ceil((c.x - c.dx / 2 - g.x0) / g.dx), i1 = Math.floor((c.x + c.dx / 2 - g.x0) / g.dx);
     let j0 = Math.ceil((g.yTop - c.y - c.dy / 2) / g.dy), j1 = Math.floor((g.yTop - c.y + c.dy / 2) / g.dy);
     if (i1 < i0) i0 = i1 = Math.round((c.x - g.x0) / g.dx);
     if (j1 < j0) j0 = j1 = Math.round((g.yTop - c.y) / g.dy);
-    for (let j = Math.max(0, j0); j <= Math.min(g.ny - 1, j1); j++) for (let i = Math.max(0, i0); i <= Math.min(g.nx - 1, i1); i++) { const k = j * g.nx + i; sum[k] += c.value; cnt[k]++; }
+    for (let j = Math.max(0, j0); j <= Math.min(g.ny - 1, j1); j++) for (let i = Math.max(0, i0); i <= Math.min(g.nx - 1, i1); i++) { const k = j * g.nx + i; sum[k] += c.value * w; cnt[k] += w; }
   }
   for (let k = 0; k < out.length; k++) if (cnt[k]) out[k] = sum[k] / cnt[k];
   return out;

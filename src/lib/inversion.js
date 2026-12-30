@@ -260,16 +260,17 @@ export function modelLostShares(run) {
 export function resultToVoxelModel(result, meta) {
   const c = result.cells;
   const cells = c.value.map((v, i) => ({ x: c.x[i], y: c.y[i], z: c.z[i], dx: c.dx[i], dy: c.dy[i], dz: c.dz[i], value: v, support: c.support[i] }));
+  const cut = result.mesh?.cutAtGround > 0 ? { cutCells: result.mesh.cutAtGround } : {}; // TASKS.csv #6083 (lib/cutCells.js)
   const property = result.method === "mag" ? "Recovered susceptibility (SI)" : "Recovered density contrast (g/cc)";
   // TASKS.csv #770 — a vector (remanence) inversion: the value is the magnetisation AMPLITUDE (SI-equivalent),
   // and each cell carries its own inclination / declination (grid north)
   if (result.magModel === "vector") {
     if (c.inc && c.dec) cells.forEach((cell, i) => { if (c.inc[i] != null) { cell.inc = c.inc[i]; cell.dec = c.dec[i]; } }); // null: no magnetization there, so no direction (#5493)
     const p = "Magnetization amplitude (SI)";
-    return { name: `${p} — vector inversion of ${meta.surveyName}`, cells, source: "simpeg", property: p, method: result.method, style: "vector" };
+    return { name: `${p} — vector inversion of ${meta.surveyName}`, cells, source: "simpeg", property: p, method: result.method, style: "vector", ...cut };
   }
   const style = result.style === "compact" ? "compact" : "smooth"; // TASKS.csv #769
-  return { name: `${property} — ${style} inversion of ${meta.surveyName}`, cells, source: "simpeg", property, method: result.method, style };
+  return { name: `${property} — ${style} inversion of ${meta.surveyName}`, cells, source: "simpeg", property, method: result.method, style, ...cut };
 }
 
 // Base64 <-> Float32Array for compact project-file storage of model values (database review, #321): f32ToB64 / b64ToF32,

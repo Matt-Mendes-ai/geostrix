@@ -73,7 +73,7 @@ export default function BlockCalculatorModal({ onClose }) {
   const addModel = () => {
     try {
       const rec = calcModelRecord({ name, unit, formula, inputs: picked, result });
-      for (const m of visibleOnLattice(voxelModels, rec.cells, { latticeOf: blockModelLattice, sameLattice })) updateVoxelModel?.(m.id, { visible: false }); // #3596: one model of a grid shown
+      for (const m of visibleOnLattice(voxelModels, rec.cells, { latticeOf: (m) => blockModelLattice(m.cells === rec.cells ? rec : m) /* #6083 */, sameLattice })) updateVoxelModel?.(m.id, { visible: false }); // #3596: one model of a grid shown
       addVoxelModel({ ...rec, ...(rampLike || rampOf(rec.cells)) }); // #3522: the first input's colours when asked
       setAdded(rec.name);
     } catch (err) { setError(dialogError(tr("Not added."), err)); }

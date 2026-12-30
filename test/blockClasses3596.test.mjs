@@ -35,7 +35,7 @@ test("wiring: the estimate's colours from the classes, the others on the grid hi
   assert.match(e, /for \(const m of visibleOnLattice\(voxelModels, result\.cells, \{ latticeOf: blockModelLattice, sameLattice \}\)\) updateVoxelModel\?\.\(m\.id, \{ visible: false \}\);/);
   assert.match(e, /\.\.\.drawn\(result\.cells, sourceKey === "assay" \? p0 : null, result\.params\)/);
   const c = readFileSync(new URL("../src/components/BlockCalculatorModal.jsx", import.meta.url), "utf8");
-  assert.match(c, /for \(const m of visibleOnLattice\(voxelModels, rec\.cells, \{ latticeOf: blockModelLattice, sameLattice \}\)\) updateVoxelModel\?\.\(m\.id, \{ visible: false \}\);/);
+  assert.match(c, /for \(const m of visibleOnLattice\(voxelModels, rec\.cells, \{ latticeOf: \(m\) => blockModelLattice\(m\.cells === rec\.cells \? rec : m\) \/\* #6083 \*\/, sameLattice \}\)\) updateVoxelModel\?\.\(m\.id, \{ visible: false \}\);/);
   const v = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
   assert.match(v, /<GradeEstimationModal\r?\n\s+assayStyle=\{assayStyle\} \/\/ #3596/);
   const g = geophysicsSource();

@@ -72,7 +72,7 @@ export function blockModelToVtk(model, note = "") {
     ]);
     return { bytes, kind: "section" };
   }
-  const L = blockModelLattice(model);
+  const L = model.cutCells > 0 ? null : blockModelLattice(model); // #6083: image data has whole blocks only
   if (L && cells.length) {
     const ix = (c) => Math.round((c.x - L.ox) / L.dx - 0.5), iy = (c) => Math.round((c.y - L.oy) / L.dy - 0.5), iz = (c) => Math.round((c.z - L.oz) / L.dz - 0.5);
     let i0 = Infinity, j0 = Infinity, k0 = Infinity, i1 = -Infinity, j1 = -Infinity, k1 = -Infinity;

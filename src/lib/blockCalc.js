@@ -205,8 +205,9 @@ export function calcModelRecord({ name, unit, formula, inputs, result }) {
   if (!n) throw new Error(tr("Give the new model a name."));
   if (!u) throw new Error(tr("State the unit of the new value (%, g/t, $/t, none…)."));
   const read = new Set(result.read), turned = inputs.find((x) => read.has(x.var) && (isTurned(x.model) || x.model.gridTurnDeg))?.model;
+  const cut = inputs.reduce((most, x) => Math.max(most, (read.has(x.var) && x.model.cutCells) || 0), 0); // TASKS.csv #6083 — its blocks end at the ground where the input's do
   return {
-    name: n, source: "calc", cells: result.cells, ...(turned?.turnedDeg ? { turnedDeg: turned.turnedDeg } : {}), ...(turned?.gridTurnDeg ? { gridTurnDeg: turned.gridTurnDeg } : {}), // #5304, #5993
+    name: n, source: "calc", cells: result.cells, ...(cut ? { cutCells: cut } : {}), ...(turned?.turnedDeg ? { turnedDeg: turned.turnedDeg } : {}), ...(turned?.gridTurnDeg ? { gridTurnDeg: turned.gridTurnDeg } : {}), // #5304, #5993
     params: {
       tool: "Block calculator", element: n, unit: u,
       calc: { formula: String(formula).trim(), unit: u, inputs: inputs.filter((x) => read.has(x.var)).map((x) => ({ var: x.var, model: x.model.name, element: x.model.params?.element || null, unit: x.model.params?.unit || null })) },

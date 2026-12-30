@@ -10,6 +10,7 @@ import { voxelCellShown, terrainNodeIsFill } from "./viewer/geomath.js";
 import { rectilinearGrid, buildExposedFaces, srgbToLinear } from "./voxelFaces.js";
 import { makeVoxelColorResolverRGB } from "./layers.js";
 import { terrainColour, TERRAIN_GREY } from "./terrainColour.js"; // TASKS.csv #3947 — the 3D View's terrain colour
+import { wholeCells } from "./cutCells.js"; // TASKS.csv #6083
 
 export const MODEL_MAX_TRIANGLES = 2_000_000; // per model: above this a model is left out (and said so) rather than writing a file Google Earth chokes on
 export const TERRAIN_MAX_SIDE = 400; // the terrain is thinned to at most this many nodes a side (about 320,000 triangles)
@@ -195,7 +196,7 @@ export function voxelMeshes(model) {
     g.n++;
   };
   // the 3D View's colour hook returns the palette index as the red and green bytes; the face colours come back linear, so a table maps them back
-  const G = rectilinearGrid(all);
+  const G = rectilinearGrid(all, { whole: wholeCells({ ...model, cells: all }) }); // whole: #6083
   const fm = G ? buildExposedFaces(cells, G, o, (v, c) => { const k = indexOf(v, c); return [k & 255, (k >> 8) & 255, 0]; }) : null;
   if (fm) {
     const lut = new Map();

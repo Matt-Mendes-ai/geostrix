@@ -187,7 +187,7 @@ import { sceneVertsToWorldFlat } from "../lib/meshFlat.js"; // TASKS.csv #600 �
 import { useSculpt } from "../lib/useSculpt.js"; // TASKS.csv #145 — manual surface editing
 // TASKS.csv #142 — numeric (grade-shell) implicit model: composites/assays -> dense IDW grid -> marching cubes
 import { GRADE_SHELL_SEARCH_DEFAULT, GRADE_SHELL_BLOCK_BUDGET } from "../lib/estimationConsts.js"; // SUPPORT_*: TASKS.csv #91/#92; budget: #625; estimationConsts: #3961
-import { rectilinearGrid, buildExposedFaces, voxelBands, FACE_BUDGET_BYTES } from "../lib/voxelFaces.js"; // TASKS.csv #793; voxelBands: #3354
+import { rectilinearGrid, buildExposedFaces, voxelBands, FACE_BUDGET_BYTES } from "../lib/voxelFaces.js"; import { wholeCells } from "../lib/cutCells.js"; // TASKS.csv #793; voxelBands: #3354
 // TASKS.csv #693 — the 3D Modelling tool panes, loaded the first time one of them is opened
 const SurfaceMappingPanel = retryLazy(() => import("../components/SurfaceMappingPanel.jsx")); // TASKS.csv #820 — the Surface Geology tab
 const MODELLING_PANES = new Set(["mapmodel", "settings", "gradeEst", "explicit", "mcodes", "groups", "correlation", "geoml", "implicit", "stack", "structural", "alteration", "vein", "shell", "faults" /* #4006 */, "blocks", "omf" /* #5944 */]);
@@ -195,7 +195,7 @@ const MODELLING_PANES = new Set(["mapmodel", "settings", "gradeEst", "explicit",
 // geoML it stacked with geoML's own: each now shows in the panes that make its kind of result, and with no pane open
 // TASKS.csv #793 — a model's rectilinear grid (or null) depends only on its cell list: built once per list
 const voxelGridCache = new WeakMap();
-const voxelGridOf = (model) => { let G = voxelGridCache.get(model.cells); if (G === undefined) { G = rectilinearGrid(model.cells); voxelGridCache.set(model.cells, G); } return G; };
+const voxelGridOf = (model) => { let G = voxelGridCache.get(model.cells); if (G === undefined) { G = rectilinearGrid(model.cells, { whole: wholeCells(model) }); /* whole: #6083 */ voxelGridCache.set(model.cells, G); } return G; };
 import { gradeUnitLabel } from "../lib/geochemColumns.js"; // TASKS.csv #3159: geochemColumns, not geochem.js (the whole geochem library in startup)
 // TASKS.csv #1136 — off the startup chunk: the Targeting tab's planned-hole parts, the measure readout and the numeric
 // symbology editor load the first time they are shown

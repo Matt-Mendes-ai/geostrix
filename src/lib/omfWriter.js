@@ -16,6 +16,7 @@ import { writtenModel } from "./viewer/geomath.js"; // TASKS.csv #5863
 import { NOT_A_RESOURCE } from "./provenance.js";
 import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the interface language
 import { axesText, oneUnit } from "./axesUnits.js"; // TASKS.csv #5692
+import { wholeCells, wholeCellsNote } from "./cutCells.js"; // TASKS.csv #6083
 import { localDate } from "./localDate.js"; // TASKS.csv #5871
 
 const MAGIC = [0x84, 0x83, 0x82, 0x81];
@@ -117,7 +118,7 @@ export async function writeOMF({ name = "GeoStrix export", description = "", ele
 // A GeoStrix block model (cells on one tensor grid) as an OMF VolumeElement: value (+ support when present).
 export const volumeElementFromModel = (model) => runSteps(volumeElementSteps(model));
 export function* volumeElementSteps(whole) { // in steps: TASKS.csv #5450
-  const model = writtenModel(whole); // TASKS.csv #5863
+  const own = writtenModel(whole), model = { ...own, cells: wholeCells(own) }; // TASKS.csv #5863; #6083: one grid holds whole blocks only, and ground_share says how much of each is there
   const t = tensorFromCells(model.cells || []);
   if (t.error) return { error: t.error };
   const n = t.nx * t.ny * t.nz;
@@ -141,12 +142,17 @@ export function* volumeElementSteps(whole) { // in steps: TASKS.csv #5450
     for (const c of model.cells) { const iu = t.x.index.get(k(c.x)), iv = t.y.index.get(k(c.y)), iw = t.z.index.get(k(c.z)); const v = get(c); if (iu != null && iv != null && iw != null && v != null) a[(iu * t.ny + iv) * t.nz + iw] = v; }
     return { name: name.toLowerCase(), values: a };
   });
+  if (own.cutCells > 0) {
+    const share = new Float64Array(n).fill(NaN);
+    model.cells.forEach((c, i) => { const iu = t.x.index.get(k(c.x)), iv = t.y.index.get(k(c.y)), iw = t.z.index.get(k(c.z)); if (iu != null && iv != null && iw != null) share[(iu * t.ny + iv) * t.nz + iw] = own.cells[i].dz / c.dz; });
+    extra.push({ name: "ground_share", values: share });
+  }
   const valueName = map.value; // #529 — "Au_ppm"
   const estimate = NOT_A_RESOURCE_SOURCE.test(String(model.source || "")); // geoml: #677; kriging-variance: #1026
   const codes = (model.cells.some((c) => typeof c.support === "string") ? ` support = ${Object.entries(SUPPORT_CODES).map(([k, v]) => `${v} ${k}`).join(", ")}.` : "") + (hasUnmeasured(model.cells) ? ` inside_limit: ${INSIDE_TEXT}.` : "" /* #5906 */) + (domainLegendText(model.cells) ? ` ${domainLegendText(model.cells)}` : ""); // domainLegendText: #3179
   return {
     element: {
-      type: "volume", name: model.name, description: `Exported from GeoStrix ${localDate()}${model.source ? ` (source: ${model.source})` : ""}${valueUnit(model) ? `; values in ${valueUnit(model)}` : ""}.${codes}${estimate ? ` ${NOT_A_RESOURCE}` : ""}`,
+      type: "volume", name: model.name, description: `Exported from GeoStrix ${localDate()}${model.source ? ` (source: ${model.source})` : ""}${valueUnit(model) ? `; values in ${valueUnit(model)}` : ""}.${codes}${estimate ? ` ${NOT_A_RESOURCE}` : ""}${own.cutCells > 0 ? ` ${wholeCellsNote(own)} ground_share: how much of each is under it.` : ""}`,
       origin: [t.x.min, t.y.min, t.z.min], tensor: { u: t.x.widths, v: t.y.widths, w: t.z.widths },
       data: [{ name: valueName, values: value }, ...(hasSupport ? [{ name: "support", values: support }] : []), ...(hasIndex ? [{ name: "support_index", values: sIndex }] : []), ...extra],
       color: [197, 176, 213],

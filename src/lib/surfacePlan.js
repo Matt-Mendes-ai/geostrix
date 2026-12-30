@@ -6,6 +6,7 @@ import { modelAirValue } from "./drapeDefault.js";
 export { modelAirValue };
 import { arrMax } from "./arrayStats.js"; // TASKS.csv #4624 — no Math.min / Math.max spread over a growing array
 import { otherUnit } from "./metreUnits.js"; // TASKS.csv #5334
+import { wholeCells } from "./cutCells.js"; // TASKS.csv #6083
 
 const hasValue = (c, air) => Number.isFinite(c.value) && c.value !== air;
 
@@ -47,7 +48,7 @@ export function fitTransform(extent, W, H) {
 // The distinct cell-centre elevations of a block model, highest first
 export function modelLevels(model) {
   const zs = new Set();
-  for (const c of model?.cells || []) if (Number.isFinite(c.z)) zs.add(+c.z.toFixed(3));
+  for (const c of wholeCells(model) || []) if (Number.isFinite(c.z)) zs.add(+c.z.toFixed(3));
   return [...zs].sort((a, b) => b - a);
 }
 
@@ -55,7 +56,7 @@ export function modelLevels(model) {
 export function topLevelWithValues(model) {
   const air = modelAirValue(model);
   let best = -Infinity;
-  for (const c of model?.cells || []) if (hasValue(c, air) && Number.isFinite(c.z) && c.z > best) best = c.z;
+  for (const c of wholeCells(model) || []) if (hasValue(c, air) && Number.isFinite(c.z) && c.z > best) best = c.z;
   return Number.isFinite(best) ? +best.toFixed(3) : null;
 }
 
@@ -63,7 +64,7 @@ export function topLevelWithValues(model) {
 // the ground over most of the model (the very top level with a value cuts only the highest hill)
 export function defaultPlanLevel(model) {
   const air = modelAirValue(model), n = new Map();
-  for (const c of model?.cells || []) if (hasValue(c, air) && Number.isFinite(c.z)) { const k = +c.z.toFixed(3); n.set(k, (n.get(k) || 0) + 1); }
+  for (const c of wholeCells(model) || []) if (hasValue(c, air) && Number.isFinite(c.z)) { const k = +c.z.toFixed(3); n.set(k, (n.get(k) || 0) + 1); }
   if (!n.size) return null;
   const most = arrMax([...n.values()]);
   return [...n.entries()].filter(([, v]) => v >= 0.5 * most).map(([z]) => z).sort((a, b) => b - a)[0];

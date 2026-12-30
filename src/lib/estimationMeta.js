@@ -1,5 +1,6 @@
 // TASKS.csv #552 — estimation.js's constants (the method table, data-support colours, the block cap), which the
 // 3D view needs at startup; the estimator itself loads when an estimate or grade shell is run.
+import { wholeCells } from "./cutCells.js"; // TASKS.csv #6083
 
 export const MAX_BLOCKS = 200000; // keeps a synchronous brute-force estimation pass responsive — see estimateBlockModel
 // TASKS.csv #625 — the grade shell's block budget can be raised (it runs in a worker since #520, with progress and
@@ -78,7 +79,7 @@ export function blockModelLattice(model) {
   const cells = model?.cells;
   if (!cells?.length) return null;
   let L = lattices.get(cells);
-  if (L === undefined) { L = latticeOfCells(cells); lattices.set(cells, L); }
+  if (L === undefined) { L = latticeOfCells(wholeCells(model) /* #6083 */); lattices.set(cells, L); }
   return L;
 }
 function latticeOfCells(cells) {

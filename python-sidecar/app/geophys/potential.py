@@ -24,6 +24,7 @@ import time
 
 import numpy as np
 from . import fit_target  # TASKS.csv #536
+from . import ground_cut  # TASKS.csv #6083
 
 SENS_BYTES = 4  # float32 — SimPEG 0.25.2 potential_fields sensitivity_dtype default
 
@@ -487,7 +488,7 @@ def _plate_frame(plate, local):
     return c, strike_v, downdip_v, normal_v
 
 
-def plate_fraction(mesh, plate, local, sub=None):
+def plate_fraction(mesh, plate, local, sub=None, cut=None):
     """TASKS.csv #367 — fraction (0..1) of each mesh cell's volume inside the plate.
 
     plate_cells() tests cell CENTRES only, so a plate thinner than a cell is all-or-nothing: a vertical
@@ -496,12 +497,11 @@ def plate_fraction(mesh, plate, local, sub=None):
     (48 / 36 / 36 ... / 48 / 0 cells across 10-90 deg for an ideal 38) — so a dip sweep partly measured
     grid snapping instead of geology. Each candidate cell (any cell within half a cell diagonal of the
     plate) is sampled at sub^3 points; the model value is contrast x fraction, i.e. the plate's real
-    volume is kept at every dip.
+    volume is kept at every dip. A cell cut at the ground (`cut`, #6083) is sampled over what is left of it.
     """
     c, sv, dv, nv = _plate_frame(plate, local)
     L2, W2, T2 = plate["strikeLength"] / 2, plate["dipExtent"] / 2, plate["thickness"] / 2
-    cc = mesh.cell_centers
-    h = mesh.h_gridded
+    cc, h, _ = (cut or ground_cut.Cut()).geometry(mesh)
     if sub is None:
         # Samples must be finer than the plate is thick or a thin slab aliases (4 per 25 m cell = 6.25 m
         # spacing caught a 10 m vertical plate as 1.25x its volume). ~4 samples across the thickness, 4-16
@@ -567,6 +567,35 @@ def model_on_mesh(mesh, cells, local, sub=None):
         core = float(np.min(h, axis=0).max())
         sub = int(min(8, max(4, math.ceil(2 * core / max(float(c[:, 3:6].min()), 1e-6)))))
     return (*_paint_cells(mesh, ctr, half, val, idx, (np.arange(sub) + 0.5) / sub - 0.5), True)
+
+
+def model_in_cut(mesh, cut, cells, local):
+    """TASKS.csv #6083 — model_on_mesh's two answers for the cells cut at the ground, over what is left of each: exact, by the faces inside it, the
+    largest model cell first."""
+    c = np.asarray(cells, dtype=float)
+    half = c[:, 3:6] / 2
+    a, b = c[:, :3] - local - half, c[:, :3] - local + half
+    cc, h, vol = cut.geometry(mesh)
+    order = np.argsort(a[:, 0], kind="stable")
+    a, b, val, size = a[order], b[order], c[order, 6], np.prod(half[order], axis=1)
+    widest = 2 * half[:, 0].max()
+    out, mag = np.zeros(len(cut.cells)), np.zeros(len(cut.cells))
+    for n, k in enumerate(cut.cells):
+        lo, hi = cc[k] - h[k] / 2, cc[k] + h[k] / 2
+        i = slice(*np.searchsorted(a[:, 0], [lo[0] - widest, hi[0]]))
+        near = i.start + np.flatnonzero(np.all((a[i] < hi) & (b[i] > lo), axis=1))
+        if not len(near):
+            continue
+        near = near[np.argsort(-size[near], kind="stable")]
+        f0, f1 = np.clip(a[near], lo, hi), np.clip(b[near], lo, hi)
+        edges = [np.unique(np.r_[lo[x], hi[x], f0[:, x], f1[:, x]]) for x in range(3)]
+        v = np.zeros([len(e) - 1 for e in edges])
+        first, last = (np.stack([np.searchsorted(e, f[:, x]) for x, e in enumerate(edges)], axis=1).tolist() for f in (f0, f1))
+        for (i0, j0, k0), (i1, j1, k1), q in zip(first, last, val[near].tolist()):
+            v[i0:i1, j0:j1, k0:k1] = q
+        piece = np.einsum("i,j,k->ijk", *(np.diff(e) for e in edges))
+        out[n], mag[n] = np.sum(v * piece) / vol[k], np.sum(np.abs(v) * piece) / vol[k]
+    return out, mag
 
 
 MAX_PIECES = 300_000_000  # of the mesh cut at every face: seconds, and the memory is bounded
@@ -655,10 +684,10 @@ def _paint_cells(mesh, ctr, half, val, idx, g):
     return out.ravel(order="F"), mag.ravel(order="F")
 
 
-def _model_lost(mesh, actv, cells, local, mag, want):
+def _model_lost(mesh, actv, cells, local, mag, want, cut_mass=0.0):
     """TASKS.csv #5492 - what of the model's |contrast| x volume is not modelled, by cause, as shares of what was sent: outside the mesh
     (exact, from the boxes), above the ground (in the air, or over the mesh, whose top is the highest ground), and overlapOrThin (the rest:
-    the same place in two cells counts once, and a cell much thinner than a mesh cell can fall between the samples of a sampled model)."""
+    the same place in two cells counts once, and a cell much thinner than a mesh cell can fall between the samples of a sampled model). cut_mass: what the cells cut at the ground lost (#6083)."""
     if not want > 0:
         return None
     ctr, half = cells[:, :3] - local, cells[:, 3:6] / 2
@@ -669,7 +698,7 @@ def _model_lost(mesh, actv, cells, local, mag, want):
     share = lambda volume: float(np.sum(np.abs(cells[:, 6]) * volume)) / want
     over, held = share(over), share(held)
     w = mag * mesh.cell_volumes / want
-    return {"outside": max(0.0, 1 - held - over), "aboveGround": over + float(w[~actv].sum()), "overlapOrThin": max(0.0, held - float(w.sum()))}
+    return {"outside": max(0.0, 1 - held - over), "aboveGround": over + float(w[~actv].sum()) + cut_mass / want, "overlapOrThin": max(0.0, held - float(w.sum()))}
 
 
 # ---------------------------------------------------------------------------------------------
@@ -735,17 +764,30 @@ def drillhole_constraints(mesh, actv, points_local, tolerance, lower, upper):
     return lo, up, mref, hit, report
 
 
-def _forward_nonzero(method, mesh, actv, st, field, models):
+def _forward_nonzero(method, mesh, actv, st, field, models, cut=None):
     """TASKS.csv #1982 — the predicted data of each full-mesh model (one value per mesh cell). The integral forward is
     linear in the model, so the cells that are zero in every model add nothing: the simulation is built on the active cells
     that are non-zero in at least one model, which gives the same numbers as the whole mesh. A plate on Woodjam's
     20,000-station survey at 50 m cells walked every station against every below-ground cell and took about 6.5 minutes;
-    the cost is stations x non-zero cells now (a plate is hundreds to a few thousand cells). Returns user-unit arrays."""
+    the cost is stations x non-zero cells now (a plate is hundreds to a few thousand cells). The cells cut at the ground (#6083) are
+    added as the prisms they are. Returns user-unit arrays."""
     use = actv & np.any(np.vstack([np.asarray(m) != 0 for m in models]), axis=0)
     if not use.any():  # the body is above the terrain or outside the mesh: it predicts nothing
         return [np.zeros(len(st)) for _ in models]
-    _, sim = _survey_and_sim(method, mesh, use, st, field, "forward_only")
-    return [_to_user(method, sim.dpred(np.asarray(m)[use])) for m in models]
+    beside = np.zeros((len(st), 0))
+    if cut:
+        held = use[cut.cells]
+        cut = ground_cut.Cut(cut.cells[held], cut.top[held])
+        use = use.copy()
+        use[cut.cells] = False
+        if cut:
+            beside = ground_cut.tmi_columns(mesh, cut, st, field)[0]
+    if use.any():
+        _, sim = _survey_and_sim(method, mesh, use, st, field, "forward_only")
+        whole = [sim.dpred(np.asarray(m)[use]) for m in models]
+    else:
+        whole = [np.zeros(len(st)) for _ in models]
+    return [_to_user(method, w + beside @ np.asarray(m)[cut.cells] if beside.shape[1] else w) for w, m in zip(whole, models)]
 
 
 def run_job(req, progress, ram_cap_bytes):
@@ -774,6 +816,10 @@ def run_job(req, progress, ram_cap_bytes):
                          top_z=topo[:, 2].max() if topo is not None else None)
         mesh = build_mesh(spec)
     actv = active_cells(mesh, topo) if topo is not None else np.ones(mesh.n_cells, dtype=bool)
+    cut = ground_cut.Cut()
+    if method == "mag" and topo is not None:  # TASKS.csv #6083 — no sensor inside the model's rock
+        actv, cut = ground_cut.cut_beside_sensors(mesh, actv, topo, st, req["mesh"]["coreCell"])
+    _, cell_h, cell_vol = cut.geometry(mesh)
     n_act = int(actv.sum())
     if kind == "inversion":  # TASKS.csv #5494 (INV-04) — plan() estimates the active cells; the matrix is made for the true count
         size = len(stations) * n_act * SENS_BYTES * (3 if _is_vector(req) else 1)
@@ -794,15 +840,19 @@ def run_job(req, progress, ram_cap_bytes):
             # TASKS.csv #760 — a geology model (unit properties entered by the user) against the survey: no inversion
             progress({"stage": "forward", "message": "Placing the geology model on the mesh", "iter": 1, "maxIter": 1})
             mc, mc_abs, sampled = model_on_mesh(mesh, req["model"]["cells"], local)
-            pred = _forward_nonzero(method, mesh, actv, st, field, [mc])[0]
+            vol, cut_mass = cell_vol, 0.0
+            if cut:
+                k, whole = cut.cells, float(np.sum(mc_abs[cut.cells] * mesh.cell_volumes[cut.cells]))
+                mc[k], left = model_in_cut(mesh, cut, req["model"]["cells"], local)
+                cut_mass = whole - float(np.sum(left * vol[k]))
+            pred = _forward_nonzero(method, mesh, actv, st, field, [mc], cut)[0]
             cells = np.asarray(req["model"]["cells"], dtype=float)
             want = float(np.sum(np.abs(cells[:, 6]) * cells[:, 3] * cells[:, 4] * cells[:, 5]))
-            vol = mesh.cell_volumes
             run = {"predicted": pred.tolist(), "modelCells": int((np.abs(mc[actv]) > 0).sum()),
                    # contrast x volume the mesh holds below ground / what was sent: ~1 = the model is represented;
                    # below 1 = part of it is above the terrain (inactive) or outside the mesh
                    "volumeRatio": float(np.sum(np.abs(mc[actv]) * vol[actv]) / want) if want > 0 else None,
-                   "lost": _model_lost(mesh, actv, cells, local, mc_abs, want), "sampled": sampled}
+                   "lost": _model_lost(mesh, actv, cells, local, mc_abs, want, cut_mass), "sampled": sampled}
             if len(obs) == len(pred):
                 offset = float(np.mean(obs - pred))  # #366 — the data's arbitrary base level
                 r = obs - pred - offset
@@ -812,7 +862,7 @@ def run_job(req, progress, ram_cap_bytes):
                     run["correlation"] = float(np.corrcoef(obs, pred)[0, 1])
             out = {"kind": "forward", "body": "model", "method": method, "runs": [run], "predicted": run["predicted"], "plateCells": 0,
                    "versions": versions, "seconds": time.time() - t0, "localOrigin": local.tolist(),
-                   "mesh": {"shape": spec["n"], "coreCell": req["mesh"]["coreCell"]}}
+                   "mesh": {"shape": spec["n"], "coreCell": req["mesh"]["coreCell"], "cutAtGround": len(cut.cells), "takenOut": cut.removed}}
             if len(obs) == len(stations):
                 out["rmsObserved"] = float(np.sqrt(np.mean((obs - obs.mean()) ** 2)))
                 out["rmsResidual"] = run.get("rmsResidual")
@@ -820,13 +870,13 @@ def run_job(req, progress, ram_cap_bytes):
             return out
         plates = req.get("plates") or [req["plate"]]
         runs = []
-        fracs = [plate_fraction(mesh, plate, local) for plate in plates]  # TASKS.csv #367 — fractional occupancy, not centre-in-plate
+        fracs = [plate_fraction(mesh, plate, local, cut=cut) for plate in plates]  # TASKS.csv #367 — fractional occupancy, not centre-in-plate
         progress({"stage": "forward", "message": f"Forward model of {len(plates)} plate(s)", "iter": 1, "maxIter": len(plates)})
-        preds = _forward_nonzero(method, mesh, actv, st, field, [float(pl["contrast"]) * f for pl, f in zip(plates, fracs)])
+        preds = _forward_nonzero(method, mesh, actv, st, field, [float(pl["contrast"]) * f for pl, f in zip(plates, fracs)], cut)
         for k, plate in enumerate(plates):
             frac = fracs[k]
             pred = preds[k]
-            vol = mesh.cell_volumes
+            vol = cell_vol
             ideal = float(plate["strikeLength"]) * float(plate["dipExtent"]) * float(plate["thickness"])
             run = {"predicted": pred.tolist(), "plateCells": int((frac[actv] > 0).sum()), "dip": plate.get("dip"),
                    # modelled plate volume / its true volume: ~1 means the mesh represents the body faithfully;
@@ -848,7 +898,7 @@ def run_job(req, progress, ram_cap_bytes):
             runs.append(run)
         out = {"kind": "forward", "method": method, "runs": runs, "predicted": runs[0]["predicted"],
                "plateCells": runs[0]["plateCells"], "versions": versions, "seconds": time.time() - t0, "localOrigin": local.tolist(),
-               "mesh": {"shape": spec["n"], "coreCell": req["mesh"]["coreCell"]}}
+               "mesh": {"shape": spec["n"], "coreCell": req["mesh"]["coreCell"], "cutAtGround": len(cut.cells), "takenOut": cut.removed}}
         if len(obs) == len(stations):
             out["rmsObserved"] = float(np.sqrt(np.mean((obs - obs.mean()) ** 2)))
             out["rmsResidual"] = runs[0].get("rmsResidual")
@@ -890,6 +940,7 @@ def run_job(req, progress, ram_cap_bytes):
     progress({"stage": "sensitivities", "message": f"Building the {len(dobs)} x {n_act * (3 if vector else 1)} sensitivity matrix"})
     ts = time.time()
     G = sim.G  # computed here so this stage is timed and reported, not hidden inside the first iteration
+    ground_cut.put_in_matrix(G, mesh, actv, cut, st, field, vector)
     sens_seconds = time.time() - ts
     data_obj = sdata.Data(survey, dobs=dobs, standard_deviation=std)
     dmis = data_misfit.L2DataMisfit(data=data_obj, simulation=sim)
@@ -905,7 +956,7 @@ def run_job(req, progress, ram_cap_bytes):
         rec = np.linalg.norm(mxyz, axis=1)
         style = "vector"
         shown = _core_mask(mesh, spec, mesh_type)[actv]  # #5493 (INV-03) — the cells the model keeps: padding is never shown, so it has no say
-        direction = _direction_summary(mxyz[shown], rec[shown], field, mesh.cell_volumes[actv][shown])
+        direction = _direction_summary(mxyz[shown], rec[shown], field, cell_vol[actv][shown])
     else:
         # TASKS.csv #769 — "compact": SimPEG's Sparse regularisation with lp norms (Fournier & Oldenburg 2019),
         # p = 0 on the model and 1 on its gradients, solved by IRLS. On a buried 0.05 SI block (simpeg_probe_pf.py)
@@ -993,7 +1044,7 @@ def run_job(req, progress, ram_cap_bytes):
     pred_sim = sim.dpred(m_sim)
     phi_d = float(np.sum(((dobs - pred_sim) / std) ** 2))
     pred = _to_user(method, pred_sim)
-    sens = seen_support(G, std, mesh.cell_volumes[actv], method)
+    sens = seen_support(G, std, cell_vol[actv], method)
     # Only core, active cells go back to the renderer — padding and air are never displayed.
     core_mask = _core_mask(mesh, spec, mesh_type)
     full_model = np.full(mesh.n_cells, np.nan)
@@ -1003,6 +1054,14 @@ def run_job(req, progress, ram_cap_bytes):
     keep = core_mask & actv
     cc = np.round(mesh.cell_centers[keep] + local, 2)
     sizes = np.round(mesh.h_gridded[keep], 3)
+    if cut:  # #6083 — the cut cells as cut: the same bottom face, and a height down to a whole 2 cm so that the centre written is exact
+        row = np.full(mesh.n_cells, -1)
+        row[keep] = np.arange(int(keep.sum()))
+        r = row[cut.cells]
+        r, high = r[r >= 0], cell_h[cut.cells[r >= 0], 2]
+        bottom = cc[r, 2] - sizes[r, 2] / 2
+        sizes[r, 2] = np.round(np.maximum(np.floor(high / 0.02 + 1e-6), 1) * 0.02, 3)
+        cc[r, 2] = np.round(bottom + sizes[r, 2] / 2, 3)
     # Values rounded through float32 (the precision SimPEG's sensitivities have anyway) — cuts the JSON the
     # renderer has to parse (performance review: ~20-25 MB for 150k cells as full doubles).
     f32 = lambda a: np.asarray(a, dtype=np.float32).astype(float)
@@ -1015,7 +1074,7 @@ def run_job(req, progress, ram_cap_bytes):
         "predicted": pred.tolist(), "standardDeviation": std.tolist(),
         "phi_d": phi_d, "target": float(len(dobs)), "reachedTarget": phi_d <= 1.05 * len(dobs),
         "iterations": len(history), "maxIter": max_iter, "style": style, "magModel": "vector" if vector else "scalar", "direction": direction, "history": history, "fitChoice": fit_target.fit_report(choice),
-        "mesh": {"type": mesh_type, "shape": spec["n"], "coreCell": req["mesh"]["coreCell"], "nActive": n_act, "nCoreActive": int(keep.sum()),
+        "mesh": {"type": mesh_type, "shape": spec["n"], "coreCell": req["mesh"]["coreCell"], "nActive": n_act, "nCoreActive": int(keep.sum()), "cutAtGround": int(keep[cut.cells].sum()), "takenOut": cut.removed,
                  **({"nCells": spec["nCells"], "cellSizes": spec["cellSizes"], "octree": {**OCTREE_DEFAULTS, **(req["mesh"].get("octree") or {})}} if mesh_type == "octree" else {}),
                  "padCells": req["mesh"].get("padCells", 6), "padFactor": req["mesh"].get("padFactor", 1.3), "depth": req["mesh"]["depth"]},
         "localOrigin": local.tolist(), "versions": versions,

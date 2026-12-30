@@ -23,6 +23,7 @@ import { NOT_A_RESOURCE, crsText } from "./provenance.js"; // TASKS.csv #529
 import { measuredModel } from "./viewer/geomath.js"; // TASKS.csv #5906
 import { NOT_A_RESOURCE_SOURCE, coarsenedText, blockNumber, hasUnmeasured, insideFlag, INSIDE_TEXT } from "./blockModelExport.js"; // TASKS.csv #1026; coarsenedText: #1095
 import { figuresOff } from "./metreUnits.js"; import { withoutFigures } from "./withoutFigures.js"; import { rangeNamed } from "./paramRows.js"; // TASKS.csv #5334
+import { wholeCells, wholeCellsNote } from "./cutCells.js"; // TASKS.csv #6083
 import { localStamp } from "./localDate.js"; // TASKS.csv #5871
 
 export const UBC_NODATA = -99999;
@@ -173,7 +174,7 @@ export function provenanceText(model, t, files, epsg, notes) {
 // TASKS.csv #411 — async since it now also writes the model as OMF v1 (CompressionStream).
 export async function buildModelExportZip(model, epsg, pause = budgetPause(12, nextTask)) { // pause: TASKS.csv #5450
   const ubcText = (field) => pacedSteps(ubcModelSteps(cells, t, field), pause);
-  const cells = model.cells || [], p0 = model.params || {};
+  const own = model.cells || [], cells = wholeCells(model) || [], p0 = model.params || {}; // own: with the cells cut at the ground as cut (#6083); one grid holds them whole
   if (isTurned(model)) return { error: turnedText(model) }; // TASKS.csv #5304
   let t = tensorFromCells(cells);
   // TASKS.csv #324 — an adaptive (octree) inversion has cells of several sizes, so no single grid: UBC tensor,
@@ -190,7 +191,7 @@ export async function buildModelExportZip(model, epsg, pause = budgetPause(12, n
     const ext = (k, w) => ({ min: arrMin(cells.map((c) => c[k] - c[w] / 2)), max: arrMax(cells.map((c) => c[k] + c[w] / 2)) }); // #371: no spread over 10^5 cells
     t = { adaptive: true, n: cells.length, sizes: [...new Set(cells.map((c) => c.dx))].sort((a, b) => a - b), x: ext("x", "dx"), y: ext("y", "dy"), z: ext("z", "dz") };
     const hasSupport = cells.some((c) => Number.isFinite(c.support)), hasDir = cells.some((c) => Number.isFinite(c.inc)), hasShare = cells.some((c) => Number.isFinite(c.coverage)), volumes = hasShare && !figuresOff(); // hasDir: #1044; hasShare: #5643
-    const rows = cells.map((c) => [c.x, c.y, c.z, c.dx, c.dy, c.dz, Number.isFinite(c.value) ? c.value : "", ...(hasSupport ? [Number.isFinite(c.support) ? c.support : ""] : []), ...(hasDir ? [Number.isFinite(c.inc) ? c.inc : "", Number.isFinite(c.dec) ? c.dec : ""] : []), ...(hasShare ? [Number.isFinite(c.coverage) ? +c.coverage.toFixed(4) : ""] : []), ...(volumes ? [Number.isFinite(c.coverage) ? +(c.coverage * c.dx * c.dy * c.dz).toFixed(3) : ""] : [])].join(","));
+    const rows = own.map((c) => [c.x, c.y, c.z, c.dx, c.dy, c.dz, Number.isFinite(c.value) ? c.value : "", ...(hasSupport ? [Number.isFinite(c.support) ? c.support : ""] : []), ...(hasDir ? [Number.isFinite(c.inc) ? c.inc : "", Number.isFinite(c.dec) ? c.dec : ""] : []), ...(hasShare ? [Number.isFinite(c.coverage) ? +c.coverage.toFixed(4) : ""] : []), ...(volumes ? [Number.isFinite(c.coverage) ? +(c.coverage * c.dx * c.dy * c.dz).toFixed(3) : ""] : [])].join(","));
     files.push({ name: `${base}_cells.csv`, data: enc([`x,y,z,dx,dy,dz,value${hasSupport ? ",support" : ""}${hasDir ? ",inc_deg,dec_grid_deg" : ""}${hasShare ? ",COVERAGE" : ""}${volumes ? ",VOLUME_M3" : ""}`, ...rows].join("\n") + "\n") });
     notes.push(`Cells (.csv): one row per cell — centre x, y, z (elevation) and size dx, dy, dz in metres, value${hasSupport ? " and data support" : ""}.`);
     // #324 follow-up — the same model as UBC-GIF OcTree files (GIFtools, Geoscience ANALYST, the UBC-GIF codes)
@@ -207,6 +208,7 @@ export async function buildModelExportZip(model, epsg, pause = budgetPause(12, n
     files.push({ name: `${base}.msh`, data: enc(ubcMeshText(t)) });
     files.push({ name: `${base}.mod`, data: enc(await ubcText("value")) });
     if (cells.some((c) => Number.isFinite(c.support))) files.push({ name: `${base}_support.mod`, data: enc(await ubcText("support")) });
+    if (model.cutCells > 0) files.push({ name: `${base}_ground_share.mod`, data: enc(await pacedSteps(ubcModelSteps(cells.map((c, i) => ({ ...c, share: own[i].dz / c.dz })), t, "share"), pause)) });
     // TASKS.csv #5906 — which blocks are inside the sensitivity limit, beside the values
     if (hasUnmeasured(cells)) { files.push({ name: `${base}_inside_limit.mod`, data: enc(await pacedSteps(ubcModelSteps(cells.map((c) => ({ ...c, inside: insideFlag(c) })), t, "inside"), pause)) }); notes.push(`Sensitivity limit (_inside_limit.mod, "inside_limit" in the OMF): ${INSIDE_TEXT}.`); }
     // TASKS.csv #1044 — a vector inversion's direction, as companion models on the same mesh (the way _support.mod is)
@@ -215,6 +217,7 @@ export async function buildModelExportZip(model, epsg, pause = budgetPause(12, n
       notes.push("Direction (_inc.mod / _dec.mod): each cell's magnetization inclination (degrees, positive down) and declination (degrees clockwise from grid north), on the same mesh as the amplitude.");
     }
   }
+  if (model.cutCells > 0) notes.push(`Cells cut at the ground: ${wholeCellsNote(model)} ${adaptive ? "The cell list (.csv) has them as cut; the UBC OcTree files have them whole." : "How much of each is under it: _ground_share.mod, and ground_share in the OMF (1 = all of it)."}`); // #6083
   if (cells.some((c) => Number.isFinite(c.coverage))) notes.push("Partial blocks: the UBC files hold whole blocks, with no place for the share of each that is filled. Take volume and tonnage from the coverage in the OMF, or from COVERAGE in the cell list or the block-model CSV."); // TASKS.csv #5643
   const d = decodeStationData(model.stationData);
   const f = model.params?.inducingField;
@@ -235,7 +238,7 @@ export async function buildModelExportZip(model, epsg, pause = budgetPause(12, n
     notes.push("OMF (.omf): the same grid as one OMF v1 VolumeElement (value" + (ve.element.data.length > 1 ? " and support" : "") + " per cell; empty cells NaN) — opens in Leapfrog, Datamine, Vulcan, Micromine and Geosoft.");
     if (model.exportExtraNote) notes.push(`OMF data of the set's other elements: ${model.exportExtraNote}. The UBC model and the depth slices carry this model's own value only.`); // TASKS.csv #3014 part c
   }
-  const counted = measuredModel(model).cells || [], left = cells.length - counted.length; // #5906 — a GeoTIFF has no place for a flag: a grey block has no value there
+  const counted = measuredModel({ ...model, cells }).cells || [], left = cells.length - counted.length; // #5906 — a GeoTIFF has no place for a flag: a grey block has no value there
   const slices = adaptive ? null : await pacedSteps(depthSliceSteps(counted, t, epsg), pause);
   if (!slices) { /* #324: explained in the cells note */ } else if (slices.error) warnings.push(`No depth slices: ${slices.error}`);
   else {
