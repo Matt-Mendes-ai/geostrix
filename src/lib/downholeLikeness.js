@@ -6,7 +6,7 @@
 // readings sit tens to hundreds of metres below the ground close to a collar in plan: their drop is far steeper than any slope.
 // downholeLikeness(points, collars, groundAt) -> { n, withZ, compared, below, share, medianDropM, maxDropM, nearCollarShare,
 // isDownhole } or null (no elevations, or nothing to compare with). groundAt(x, y) -> z | NaN is optional (the terrain).
-// TASKS.csv #6082 — a collar whose elevation is not ground (0 m among far higher ones, a stray, or assumed at import) is still a collar in plan, never the ground beside it
+// TASKS.csv #6082 — a collar whose elevation is not ground (0 m among far higher ones, a stray, or assumed at import) is still a collar in plan, never the ground beside it; one typed at import is, while fewer than 3 are real (as collarHandOff.js)
 import { suspectElevationIds, elevationTrust } from "./collarElevationTrust.js";
 
 export const SAMPLE_MAX = 20000;
@@ -14,7 +14,8 @@ export function downholeLikeness(points, collars, groundAt = null, { tolM = 10, 
   const pts = (points || []).filter((p) => Number.isFinite(p?.x) && Number.isFinite(p?.y));
   const withZ = pts.filter((p) => Number.isFinite(p.z));
   const cs = (collars || []).filter((c) => Number.isFinite(c?.x) && Number.isFinite(c?.y) && Number.isFinite(c?.z));
-  const suspect = suspectElevationIds(collars), real = cs.filter((c) => c.zAssumed === "terrain" || (elevationTrust(c) === "measured" && !suspect.has(c.hole_id)));
+  const suspect = suspectElevationIds(collars), sure = cs.filter((c) => c.zAssumed === "terrain" || (elevationTrust(c) === "measured" && !suspect.has(c.hole_id)));
+  const real = sure.length < 3 && sure.length < cs.length ? [...sure, ...cs.filter((c) => c.zAssumed === "fixed")] : sure;
   if (!withZ.length || (!cs.length && typeof groundAt !== "function")) return null;
   const nearest = (p, of) => { let best = null, bd = Infinity; for (const c of of) { const d = Math.hypot(c.x - p.x, c.y - p.y); if (d < bd) { bd = d; best = c; } } return { c: best, d: bd }; };
   const drops = [];

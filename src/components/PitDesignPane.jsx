@@ -290,7 +290,7 @@ export default function PitDesignPane({ surfaces = [], worldPositionsOf, onAdd, 
           {Number(res.shell?.gridCellM?.[0]) > Number(res.inputs?.benchH) && <div style={note}>{tr("The shell's walls are {d} m block steps, wider than a {h} m bench: the shell's waste understates what the benched walls take out.", { d: res.shell.gridCellM[0], h: res.inputs.benchH })}</div>}{/* #1899 */}
           <PitDensity res={res} style={note} inDetails />{/* #2647, #5768 */}
           {res.totals?.weatheredT > 0 && line(tr("Of the rock, weathered"), tr("{t} t at {d} t/m³", { t: big(res.totals.weatheredT), d: res.totals.weatheredDensity }))}{/* #2671 — as the Pit shell (#2597) */}
-          {res.groundSource === "collars" && <><div style={note}>{tr("The ground is interpolated between the collars, not a terrain.")}</div><CollarLevelsNote collars={collars} survey={survey} /* TASKS.csv #3634: #3551's upward / station check too */ /></>}
+          {res.groundSource === "collars" && <><div style={note}>{tr("The ground is interpolated between the collars, not a terrain.")}</div><CollarLevelsNote collars={collars} survey={survey} made /* TASKS.csv #3634: #3551's upward / station check too */ /></>}
           {res.groundSource === "model top" && <div style={note}>{res.modelMissing ? tr("No terrain and no usable collars: the top of the shell is taken as flat ground.") : tr("No terrain and no usable collars: the ground is the top of the block model's columns, interpolated between them.")}</div>}{/* #1850 */}
             </MoreFold>
           </>) }}

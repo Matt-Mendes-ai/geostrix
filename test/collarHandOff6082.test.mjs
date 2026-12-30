@@ -11,6 +11,7 @@ import { undrilledZones } from "../src/lib/undrilledZones.js";
 import { runPitShell, runPitSeries } from "../src/lib/pitShell.js";
 import { downholeLikeness } from "../src/lib/downholeLikeness.js";
 import { surveyChecks, surveyChecksInput } from "../src/lib/surveyChecks.js";
+import { collarLevelsText } from "../src/lib/collarLevelsText.js";
 
 const near = (a, b, tol = 1e-9) => assert.ok(Math.abs(a - b) <= tol, `${a} is not ${b}`);
 // 5 x 5 holes at 100 m on a gently sloping plateau near `z`; k: the plan unit (feet: 1 / 0.3048), at: the corner (a mine grid)
@@ -74,6 +75,45 @@ test("#6082 fewer than 3 real collars once some are left out: no ground, and it 
   assert.equal(collarSurface(null, null).why, "none");
 });
 
+// ---- elevations typed at import for a file with none ("fixed"): the person said where the ground is
+const typedAt = (z, keep = 0) => plateau().map((c, i) => (i < keep ? c : { ...c, z, zAssumed: "fixed" })); // the first `keep` collars are real (500 m, along x = 0)
+const surfaceOf = (list, survey = []) => { const h = sent(list, survey); return collarSurface(h.collars, h.survey); };
+test("#6082 every elevation typed at import: they are the ground, at that level, and it is said", () => {
+  const list = typedAt(400), w = surfaceOf(list);
+  assert.deepEqual([w.why, w.real, w.typed, w.of], [null, 0, 25, 25]);
+  for (const [x, y] of places(list)) near(w.at(x, y), 400);
+  assert.equal(collarLevelsText(list, [], true), "Ground: 25 collar elevation(s) typed at import, 0 real.");
+  assert.equal(collarLevelsText(list, []), null); // the tools on the page, as before
+  near(surfaceOf(typedAt(400).slice(0, 2)).at(5, 5), 400); // one or two collars, all typed, as one or two real ones
+});
+test("#6082 three real ones: the typed ones are left out, and named", () => {
+  const list = typedAt(400, 3), w = surfaceOf(list);
+  assert.deepEqual([w.why, w.real, w.typed, w.left.length], [null, 3, 0, 22]);
+  for (const [x, y] of places(list)) near(w.at(x, y), 500, 1e-6);
+  assert.match(collarLevelsText(list, [], true), /^22 collar\(s\) left out of the ground, their elevation assumed at import or suspect: H0-3 \(400 m\)/);
+});
+test("#6082 one or two real ones and the rest typed: each real one rules at its place, the typed level elsewhere", () => {
+  for (const keep of [1, 2]) {
+    const list = [...typedAt(400, keep), { hole_id: "T", x: 6, y: 4, z: 400, zAssumed: "fixed", dip: 60 }], w = surfaceOf(list); // T: typed, 7 m from the real H0-0
+    assert.deepEqual([w.why, w.real, w.typed], [null, keep, 26 - keep]);
+    near(w.at(1, 1), 500, 1); // never lowered by the bench rule to T's typed level
+    near(w.at(400, 400), 400, 0.5);
+    assert.ok(!w.used.some((c) => c.hole_id === "T"));
+    assert.equal(collarLevelsText(list, [], true), `Ground: ${26 - keep} collar elevation(s) typed at import, ${keep} real.`);
+  }
+});
+test("#6082 the median and 0 m never become the ground beside typed ones, nor when there is nothing else", () => {
+  const list = typedAt(400).map((c, i) => (i % 2 ? { ...c, z: 0, zAssumed: "zero" } : i % 4 ? { ...c, z: 90, zAssumed: "median" } : c)), w = surfaceOf(list);
+  assert.deepEqual([w.why, w.real, w.typed, w.left.length], [null, 0, 7, 18]);
+  for (const [x, y] of places(list)) near(w.at(x, y), 400);
+  assert.match(collarLevelsText(list, [], true), /^Ground: 7 collar elevation\(s\) typed at import, 0 real\. 18 collar\(s\) left out/);
+  assert.equal(surfaceOf(list.map((c, i) => (i > 4 && c.zAssumed === "fixed" ? { ...c, zAssumed: "median" } : c))).why, "few"); // two typed of 25
+  assert.equal(surfaceOf(typedAt(400).map((c) => ({ ...c, zAssumed: "median" }))).why, "few");
+});
+test("#6082 typed elevations on underground collars are no ground", () => {
+  assert.equal(surfaceOf(typedAt(400).map((c) => ({ ...c, attrs: { hole_type: "UG" } }))).why, "underground");
+});
+
 test("#6082 underground collars are refused in the worker, by type and by a survey the collars do not carry", () => {
   const typed = plateau().map((c) => ({ ...c, attrs: { hole_type: "UDDH" } })), h = sent(typed, []);
   assert.equal(collarSurface(h.collars, h.survey).why, "underground");
@@ -111,6 +151,13 @@ test("#6082 Undrilled zones: a flat solid under the plateau loses nothing to a c
   assert.ok(old.uncoveredCells < r.uncoveredCells);
 });
 
+test("#6082 Undrilled zones cuts at the typed level", async () => {
+  const solid = box(100, 300, 100, 300, 300, 480), args = { solid, traces: [[{ x: 110, y: 110, z: 400 }, { x: 110, y: 110, z: 300 }]], coverM: 40, cellM: 10, minZoneM3: null, minZoneBlocks: 8 };
+  const { result: r } = await run("undrilledZones", { args, ground: groundForWorker(typedAt(400), []) }), flat = undrilledZones({ ...args, groundAt: () => 400 });
+  assert.deepEqual([r.aboveGroundCells, r.unitCells, r.uncoveredCells], [flat.aboveGroundCells, flat.unitCells, flat.uncoveredCells]);
+  near(r.aboveGroundCells * r.cellVolume, 200 * 200 * 80, 1);
+});
+
 const model = () => { const cells = []; for (let i = 0; i < 20; i++) for (let j = 0; j < 20; j++) for (let k = 0; k < 12; k++) cells.push({ x: 105 + 10 * i, y: 105 + 10 * j, z: 385 + 10 * k, dx: 10, dy: 10, dz: 10, value: i > 6 && i < 13 && j > 6 && j < 13 ? 3 : 0.01 }); return cells; };
 const columns = (cells) => { const c = Object.fromEntries(["x", "y", "z", "dx", "dy", "dz", "value"].map((k) => [k, Float64Array.from(cells, (q) => q[k])])), n = cells.length; return { ...c, coverage: new Float64Array(n).fill(NaN), nHoles: new Uint16Array(n), support: new Uint8Array(n) }; };
 const inputs = { unit: "ppm", element: "Au", price: 2000, priceUnit: "oz", recovery: 90, miningCost: 3, processingCost: 15, density: 2.7, slopeDeg: 45, revenueFactor: 1, size: null };
@@ -133,6 +180,12 @@ test("#6082 the pit shell, the nested pits and the pit design: the same pit as w
 
   const few = groundForWorker(collars.map((c, i) => (i > 1 ? { ...c, z: 0, zAssumed: "zero" } : c)), []);
   for (const [w, data] of [["pitShell", { inputs, columns: cols }], ["pitSeries", { inputs, rfs: [1], columns: cols }], ["pitDesign", { shellPositions: world, columns: cols, opts }]]) assert.equal((await run(w, { ...data, terrain: null, ground: few })).result.groundSource, "model top", w);
+  const typed = groundForWorker(typedAt(460), []), flat = runPitShell({ ...inputs, cells }, { groundAt: () => 460 });
+  for (const [w, data] of [["pitShell", { inputs, columns: cols }], ["pitSeries", { inputs, rfs: [1], columns: cols }], ["pitDesign", { shellPositions: world, columns: cols, opts }]]) {
+    const { result: q } = await run(w, { ...data, terrain: null, ground: typed });
+    assert.equal(q.groundSource, "collars", w);
+    if (w !== "pitDesign") near((q.runs?.at(-1) ?? q).rockT, flat.rockT, 1);
+  }
   const ug = groundForWorker(plateau().map((c) => ({ ...c, attrs: { hole_type: "UG" } })), []);
   assert.equal((await run("pitShell", { inputs, columns: cols, terrain: null, ground: ug })).result.failed, "underground");
   assert.equal((await run("pitDesign", { shellPositions: world, columns: cols, opts, terrain: null, ground: ug })).failed, "underground");
@@ -146,6 +199,7 @@ test("#6082 the Inversion pane's 'these are not stations' check: a collar with n
   const i = structuredClone(surveyChecksInput(down, null, collars)), r = surveyChecks(i.packed, i.terrain, i.collars).downhole;
   assert.deepEqual(r, downholeLikeness(down, collars));
   assert.ok(r.nearCollarShare > 0.3); // it is still a collar in plan
+  assert.equal(downholeLikeness(down, plateau({ slope: 0 }).map((c) => ({ ...c, zAssumed: "fixed" }))).isDownhole, true); // typed at import: the ground
   assert.equal(downholeLikeness(down, collars.map((c) => ({ ...c, z: 0, zAssumed: "zero" }))), null, "no real elevation: nothing to compare with");
 });
 

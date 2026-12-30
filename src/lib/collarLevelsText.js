@@ -7,6 +7,7 @@
 // TASKS.csv #3551 — and first the collars left out as underground drilling (collarGround.js undergroundCollars), with why. From collarGround.js,
 // not pitShell.js (the pit solver is not needed for a sentence).
 import { collarBenches, undergroundCollars, surfaceCollars } from "./collarGround.js";
+import { collarVerdict } from "./collarHandOff.js"; // #6082
 import { t as tr } from "./i18n.js";
 
 const idList = (list) => list.slice(0, 8).map((c) => c.hole_id ?? "?").join(", ") + (list.length > 8 ? ", …" : "");
@@ -16,19 +17,22 @@ export function undergroundCollarsText(u) {
   const ids = [...u.ids.keys()];
   return tr("{n} collar(s) look like underground drilling: {t} by their hole type (UDDH, UG …), {u} starting upward, {d} at mine levels, by the collars near them ({ids}).", { n: ids.length.toLocaleString(), t: u.typed.toLocaleString(), u: u.upward.toLocaleString(), d: u.under.toLocaleString(), ids: idList(ids.map((hole_id) => ({ hole_id }))) });
 }
-export function collarLevelsText(collars, survey) {
+// made: true for a tool whose ground is collarHandOff.js's (Undrilled zones, the pit tools): there the elevations typed at import can be the ground (#6082)
+export function collarLevelsText(collars, survey, made = false) {
+  const v = made ? collarVerdict(collars, survey) : null;
   const ug = undergroundCollars(collars, survey);
   const ugText = ug.ids.size ? `${undergroundCollarsText(ug)} ${tr("They are left out of the ground between the collars.")}` : null;
   const b = collarBenches(surfaceCollars(collars, survey));
-  const u = b.untrusted || [];
-  const untrustedText = u.length ? tr("{n} collar(s) left out of the ground between the collars, their elevation not being ground (assumed at import, or suspect): {list}.", { n: u.length, list: u.slice(0, 8).map((c) => `${c.hole_id ?? "?"} (${Number.isFinite(c.z) ? Math.round(c.z * 10) / 10 : "?"} m)`).join(", ") + (u.length > 8 ? ", …" : "") }) : null;
+  const u = (v ? v.left : b.untrusted) || [];
+  const typedText = v?.typed ? tr("Ground: {n} collar elevation(s) typed at import, {m} real.", { n: v.typed, m: v.real }) : null;
+  const untrustedText = u.length ? tr("{n} collar(s) left out of the ground, their elevation assumed at import or suspect: {list}.", { n: u.length, list: u.slice(0, 8).map((c) => `${c.hole_id ?? "?"} (${Number.isFinite(c.z) ? Math.round(c.z * 10) / 10 : "?"} m)`).join(", ") + (u.length > 8 ? ", …" : "") }) : null;
   const n = b.higher.length;
-  if (!n) return [ugText, untrustedText].filter(Boolean).join(" ") || null;
+  if (!n) return [ugText, typedText, untrustedText].filter(Boolean).join(" ") || null;
   const args = { n, plan: b.planM, rl: b.rlM };
   const benchText = n === 1
     ? tr("1 collar has another collar within {plan} m in plan that is more than {rl} m lower (steep ground, benches or a pit?): the ground between the collars leaves it out, which also lowers a steep hillside. Load a terrain.", args)
     : tr("{n} collars have another collar within {plan} m in plan that is more than {rl} m lower (steep ground, benches or a pit?): the ground between the collars leaves them out, which also lowers a steep hillside. Load a terrain.", args);
-  return [ugText, untrustedText, `${benchText} ${tr("Left out: {list}.", { list: idList(b.higher) })}`].filter(Boolean).join(" ");
+  return [ugText, typedText, untrustedText, `${benchText} ${tr("Left out: {list}.", { list: idList(b.higher) })}`].filter(Boolean).join(" ");
 }
 
 // TASKS.csv #3653 (Fireweed re-test R1, Macpass) — the block model's record (params.cutAtTerrain) said '35 collar(s) with another collar within

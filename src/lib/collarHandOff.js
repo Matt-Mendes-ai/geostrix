@@ -2,7 +2,7 @@
 // Each client used to send { x, y, z } alone, so the worker's own rules (collarGround.js) had nothing to read: a collar at 0 m on a plateau, or one given
 // the import's median, was ground there while the pane said it was left out. One hand-off now, with what those rules read, for all the collars: the worker
 // runs the same rules on the same facts, so its ground is the page's. A new worker that needs this ground takes both functions from here.
-import { collarsLookUnderground, collarBenches, idwGround, surfaceCollars, typedUnderground } from "./collarGround.js";
+import { BENCH_PLAN_M, collarsLookUnderground, collarBenches, idwGround, surfaceCollars, typedUnderground } from "./collarGround.js";
 
 export const MIN_REAL = 3; // collars: under this many left, once some are left out, there is no surface between them
 
@@ -23,16 +23,27 @@ export function groundForWorker(collars, survey) {
   return { collars: (collars || []).map(groundRow), survey: [...first.values(), ...up.values()] };
 }
 
-// whether the collars make a ground -> { why, underground, used, rows, real, of }. why: null (they do), "none" (no collar has coordinates), "underground" (#2276; the
+// TASKS.csv #6082 (Matt's side, 2026-12-30) — an elevation TYPED at import for a file with none ("fixed", #4085) is the person's word for where the ground is; the
+// import's median and 0 m are nobody's. With MIN_REAL real collars the typed ones are left out like those. With fewer, the typed ones are the ground, together with
+// the one or two real ones: each real collar rules at its own place (a typed one within BENCH_PLAN_M of it is left out). With no cut instead, the air above the
+// ground would come back as undrilled rock. Median, 0 m and suspect elevations never make it.
+const isTyped = (c) => c.zAssumed === "fixed" && !c.zSuspect && Number.isFinite(c.x) && Number.isFinite(c.y) && Number.isFinite(c.z);
+
+// whether the collars make a ground -> { why, underground, used, rows, real, typed, of, left }. why: null (they do), "none" (no collar has coordinates), "underground" (#2276; the
 // counts in `underground`), "few" (under MIN_REAL are left once the collars that are not ground are left out: underground ones, and those whose elevation is
-// suspect or assumed). One or two collars with nothing left out are used, as before. used: the collars the ground is made of; rows: those with a real elevation, the higher ones beside a bench too; real of `of`: how many
+// suspect or assumed, and no typed ones make up for them). One or two collars with nothing left out are used, as before. used: the collars the ground is made of; rows: those it can be made of, the higher ones beside a bench too; real of `of`: how many are real; typed: how many
+// of `rows` are typed; left: [{ hole_id, z, why }] left out for their elevation
 export function collarVerdict(collars, survey) {
   const all = (collars || []).filter((c) => Number.isFinite(c?.x) && Number.isFinite(c?.y) && Number.isFinite(c?.z)), of = all.length;
-  if (!of) return { why: "none", underground: null, used: [], rows: [], real: 0, of };
+  if (!of) return { why: "none", underground: null, used: [], rows: [], real: 0, typed: 0, of, left: [] };
   const ug = collarsLookUnderground(collars, survey);
-  if (ug.underground) return { why: "underground", underground: ug, used: [], rows: [], real: 0, of };
-  const b = collarBenches(surfaceCollars(collars, survey)), real = b.real.length, few = real < MIN_REAL && real < of;
-  return { why: few ? "few" : null, underground: null, used: few ? [] : b.kept, rows: b.real, real, of };
+  if (ug.underground) return { why: "underground", underground: ug, used: [], rows: [], real: 0, typed: 0, of, left: [] };
+  const surf = surfaceCollars(collars, survey), b = collarBenches(surf), real = b.real.length;
+  if (real >= MIN_REAL || real === of) return { why: null, underground: null, used: b.kept, rows: b.real, real, typed: 0, of, left: b.untrusted };
+  const typed = surf.filter(isTyped), rows = [...b.real, ...typed], left = b.unreal.filter((u) => u.why !== "assumed" || !typed.some((c) => c.hole_id === u.hole_id));
+  if (!typed.length || (rows.length < MIN_REAL && rows.length < of)) return { why: "few", underground: null, used: [], rows: [], real: rows.length, typed: 0, of, left };
+  const beside = (c) => b.real.some((r) => Math.hypot(r.x - c.x, r.y - c.y) <= BENCH_PLAN_M), alone = typed.filter((c) => !beside(c));
+  return { why: null, underground: null, used: [...(real ? b.kept : []), ...collarBenches(alone).kept], rows, real, typed: typed.length, of, left };
 }
 // -> the verdict and at(x, y) -> elevation, null when they make none
 export function collarSurface(collars, survey) {

@@ -47,5 +47,5 @@ test("wiring: the dialog's ground with the survey; the cut and the members' trim
   assert.match(m, /trimLikeSliced\(me\.cells, \{ inShell: msh \? msh\.inShell : inShell, inArea, groundAt: cutGround \}, \{ signal: ac\.signal \}\)/);
   assert.match(m, /<CollarLevelsNote collars=\{levelCollars\} survey=\{survey\}/);
   const n = readFileSync(new URL("../src/components/CollarLevelsNote.jsx", import.meta.url), "utf8");
-  assert.match(n, /collarLevelsText\(collars, survey\), \[collars, survey\]/);
+  assert.match(n, /collarLevelsText\(collars, survey, made\), \[collars, survey, made\]/);
 });

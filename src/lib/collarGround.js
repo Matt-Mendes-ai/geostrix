@@ -178,7 +178,7 @@ export const BENCH_PLAN_M = 15, BENCH_RL_M = 5;
 // lowest) and left out the surveyed ones beside them, as 'a pit or benches?'. An elevation that is not ground is left out first, by the
 // shared rule (lib/collarElevationTrust.js, #3004): suspect (0 m among collars far from 0, or a stray), or assumed at import from the
 // median or as 0 (one taken from a terrain is ground, and stays). When nothing would be left, the collars are used as before.
-// -> also untrusted: [{ hole_id, z, why: "suspect" | "assumed" }], and real: the collars whose elevation is ground (none: the ones used are not, #6082)
+// -> also untrusted: [{ hole_id, z, why: "suspect" | "assumed" }], and real: the collars whose elevation is ground (none: the ones used are not, #6082), unreal: the others
 const suspectMemo = new WeakMap();
 const suspectOf = (collars) => { if (!Array.isArray(collars)) return new Set(); if (!suspectMemo.has(collars)) suspectMemo.set(collars, suspectElevationIds(collars)); return suspectMemo.get(collars); };
 export function collarBenches(collars, { planM = BENCH_PLAN_M, rlM = BENCH_RL_M } = {}) {
@@ -189,6 +189,7 @@ export function collarBenches(collars, { planM = BENCH_PLAN_M, rlM = BENCH_RL_M 
     if (why) untrusted.push({ hole_id: c.hole_id, z: c.z, why }); else trusted.push(c);
   }
   const pts = trusted.length ? trusted : all;
+  const unreal = untrusted.slice(); // #6082: told apart even when they are used
   if (!trusted.length) untrusted.length = 0;
   const cells = new Map(), key = (i, j) => `${i},${j}`;
   pts.forEach((c) => { const k = key(Math.floor(c.x / planM), Math.floor(c.y / planM)); (cells.get(k) || cells.set(k, []).get(k)).push(c); });
@@ -201,7 +202,7 @@ export function collarBenches(collars, { planM = BENCH_PLAN_M, rlM = BENCH_RL_M 
     }
     (lower ? higher : kept).push(c);
   }
-  return { kept, higher, untrusted, real: trusted, planM, rlM }; // untrusted: #2962
+  return { kept, higher, untrusted, real: trusted, unreal, planM, rlM }; // untrusted: #2962
 }
 // the collar ground: the four nearest collars, inverse distance squared, over the collars collarBenches keeps (#2584), of the collars that are
 // not underground (#3551: per collar; survey, when the caller has it, tells the holes that start flat or upward when the collar has no dip)
