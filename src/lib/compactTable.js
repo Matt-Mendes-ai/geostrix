@@ -180,7 +180,7 @@ export async function expandTableSliced(stored, pause = budgetPause()) {
 const EXPAND_SLICE = 2048;
 // a pause that lets the window paint only once `ms` of work have passed since the last one (each yield is a macrotask: one per step would be
 // thousands of them on a big open)
-export function budgetPause(ms = 12, next = () => new Promise((r) => setTimeout(r, 0))) {
+export function budgetPause(ms = 12, next = nextTask /* TASKS.csv #6101: a timer here kept a big project from opening in a minimized window */) {
   let last = performance.now();
   return () => { if (performance.now() - last < ms) return null; return next().then(() => { last = performance.now(); }); };
 }
