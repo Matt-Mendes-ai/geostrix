@@ -30,7 +30,7 @@ test("widely spaced holes: every block a hole passes through is estimated (a 200
 test("wiring: the result line, the recorded rule, the drilled-block counts; keys", () => {
   const m = readFileSync(new URL("../src/components/GradeEstimationModal.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
   assert.match(m, /secondHoleRule: materialHoles \? "a second hole counts when it carries at least 5 % of the inverse-distance weight, except for a block within a cell of its nearest composite/);
-  assert.match(m, /if \(est\.piercedBlocks\) params\.drilledBlocks = \{/);
+  assert.match(m, /if \(est\.piercedBlocks\) params\.drilledBlocks = drilledRecord\(est\.piercedBlocks\);/);
   assert.match(m, /const pb = result\.piercedBlocks;[\s\S]{0,120}?if \(pb\?\.blocks > 0 && pb\.estimated < pb\.blocks\) add\(/);
   const e = readFileSync(new URL("../src/lib/estimation.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
   assert.equal((e.match(/nearHoleM: Math\.max\(dx, dy, dz\)(, \.\.\.\(opts\.holeBracket === false \? \{ holeBracket: false \} : \{\}\))? \}/g) || []).length, 2, "both entry points pass the reach"); // holeBracket: #3275

@@ -73,6 +73,7 @@ const LISTED = [
   ["src/modules/MapsModule.jsx", "!await askConfirm(", /if \(gone\(\)\) return/],
   // Cancel only stops; the shape is not one read above
   ["src/lib/store.jsx", "const answer = await askChoice(", /else if \(answer === "save"/],
+  ["src/components/LayoutReportAgain.jsx", "const said = await askChoice(", /return said === "old";/], // #6091 — taken down: no export
   ["src/modules/GeochemModule.jsx", "const how = await askChoice(", /how == null\) return/],
   ["src/modules/viewer/modellingRuns.js", "const answer = await askChoice(", /answer !== "asis" && answer !== "holes"/],
   ["src/modules/viewer/modellingRuns.js", "if (!(await askConfirm(`${msg}", /throw stop/],

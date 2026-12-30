@@ -86,7 +86,7 @@ export function setMembersOf(model, models) {
 // fits its own variogram) or in a log10 run.
 export const memberMethodFor = (chosen, primary, offered) => (chosen && (offered || []).includes(chosen) ? chosen : primary);
 export const sharesPrimarySearch = (memberMethod, primary, logRun = false) => memberMethod === primary && primary !== "ok" && !logRun;
-export const MEMBER_OWN_KEYS = ["capValue", "capUnit", "capAudit", "capByDomain", "unsampledMetres", "sampledShareOfHoles", "unsampledValue", "unsampledUnit", "unsampledFilledM", "unsampledHolesFilled", "unsampledUnassayedHoles", "unsampledUnassayedM", "unsampledLog", "unsampledLogUnit", "unsampledLogFactor", "unsampledLogFilledM", "unsampledLogNoReadingM", "unsampledLeftOutM", "unsampledDrillPoints", "mlsBlocks", "variogram", "krigingBlocks", "effectivelyOneHoleBlocks", "highGradeSearch" /* #4858 */, "cutAtTerrain", "restrictedToVolume", "samplePoints", "set", "resultsBelowLimit", "resultsBelowLimitUsedAt", "resultsAboveLimit", "resultsAboveLimitUsedAt" /* #5582 */];
+export const MEMBER_OWN_KEYS = ["capValue", "capUnit", "capAudit", "capByDomain", "unsampledMetres", "sampledShareOfHoles", "unsampledValue", "unsampledUnit", "unsampledFilledM", "unsampledHolesFilled", "unsampledUnassayedHoles", "unsampledUnassayedM", "unsampledLog", "unsampledLogUnit", "unsampledLogFactor", "unsampledLogFilledM", "unsampledLogNoReadingM", "unsampledLeftOutM", "unsampledDrillPoints", "mlsBlocks", "variogram", "krigingBlocks", "effectivelyOneHoleBlocks", "highGradeSearch" /* #4858 */, "cutAtTerrain", "restrictedToVolume", "samplePoints", "estimateCheck", "drilledBlocks", "farShare" /* #6077 */, "set", "resultsBelowLimit", "resultsBelowLimitUsedAt", "resultsAboveLimit", "resultsAboveLimitUsedAt" /* #5582 */];
 
 // TASKS.csv #3014 part c — a set member exported "with the other elements of its set": the same model, with exportExtra (one value column per other
 // member present on its lattice: SiO2_pct, Al2O3_pct; null where that member has no block) and a provenance line naming them. Not saved: a copy
@@ -108,3 +108,7 @@ export function withSetColumns(model, models) {
   const note = `Set: ${model.params.set.elements.join(", ")} (one estimate, the same blocks): ${extra.map((e) => `${e.name} from "${e.model}"`).join("; ")}; empty where that element's estimate has no block`;
   return { ...model, exportExtra: extra, exportExtraNote: note };
 }
+
+// TASKS.csv #6077 — two checks as a model keeps them (params.drilledBlocks, #3255; params.estimateCheck, #3784), for the first element and for the others of its set
+export const drilledRecord = (pb) => ({ blocks: pb.blocks, estimated: pb.estimated, holes: pb.holes, holesWithNone: pb.holesEmpty.length });
+export const meanRecord = (ck) => (ck?.estimate?.mean != null && ck.nn?.mean != null ? { estimateMean: +ck.estimate.mean.toPrecision(4), nearestNeighbourMean: +ck.nn.mean.toPrecision(4), departPct: ck.departPct != null ? +ck.departPct.toFixed(1) : null, blocks: ck.estimate.n } : null);

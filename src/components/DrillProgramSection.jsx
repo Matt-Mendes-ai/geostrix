@@ -19,7 +19,7 @@ import { programNames } from "../lib/holeSeries.js";
 import { terrainGroundAt } from "../lib/viewer/geomath.js";
 import { collarGround } from "../lib/pitShell.js";
 import { buildMeshQuery, intervalsInsideMesh, isMeshClosed } from "../lib/meshQuery.js";
-import { padsFromCollars, candidateHoles, insideRuns, PROGRAM_DEFAULTS } from "../lib/drillPlanner/program.js";
+import { padsFromCollars, padZSource, candidateHoles, insideRuns, PROGRAM_DEFAULTS } from "../lib/drillPlanner/program.js";
 import { resolveTarget, resolveRunPads, parseDips, scenarioOf, scenarioChanges } from "../lib/drillPlanner/programInputs.js"; // TASKS.csv #5119-#5123, #5136
 import { askConfirm } from "../lib/confirmDialog.js";
 import { runPlanner, runProgram, tooLongText } from "../lib/drillPlanner/drillPlannerClient.js";
@@ -175,7 +175,7 @@ export default function DrillProgramSection({ source, unit, step, prepare, rules
       const stamp = dataStamp(await stamped, collars);
       done(); if (!(await landed(job))) return; // #5337 — into the project it started in; nothing awaited from here to the writes
       const toes = Object.fromEntries(r.chosen.map((h) => { const t = byId.get(h.id).trace; return [h.id, t[t.length - 1]]; })); // #5124: where a changed design now ends
-      setResult({ ...r, stamp, preds, rules, model, values, inputs: inp, scenario: scenarioOf(sc.source, sc.unit, sc.step, rules, method), src: sc.source, unit: sc.unit, step: sc.step, toes, rerunOf, changed, candidates: candidates.length, outside, capped, target: target?.name || null, money: r.chosen.some((h) => h.money), padNames: Object.fromEntries(runPads.map((p) => [p.id, padName(p)])), padShort: Object.fromEntries(runPads.map((p) => [p.id, p.isNew ? padName(p) : p.holes[0]])), padZSource: Object.fromEntries(runPads.filter((p) => p.zSource).map((p) => [p.id, p.zSource])), padEnglish: Object.fromEntries(runPads.map((p) => [p.id, padName(p, english)])), type: inp.type });
+      setResult({ ...r, stamp, preds, rules, model, values, inputs: inp, scenario: scenarioOf(sc.source, sc.unit, sc.step, rules, method), src: sc.source, unit: sc.unit, step: sc.step, toes, rerunOf, changed, candidates: candidates.length, outside, capped, target: target?.name || null, money: r.chosen.some((h) => h.money), padNames: Object.fromEntries(runPads.map((p) => [p.id, padName(p)])), padShort: Object.fromEntries(runPads.map((p) => [p.id, p.isNew ? padName(p) : p.holes[0]])), padZSource: Object.fromEntries(runPads.map((p) => [p.id, padZSource(p)]).filter(([, s]) => s)), padEnglish: Object.fromEntries(runPads.map((p) => [p.id, padName(p, english)])), type: inp.type });
       if (rerunOf) { // the re-run is the program's next version, said with what it changed
         const v = { n: rerunOf.prog.versions.length + 1, date: new Date().toISOString(), stamp, scenario: { ...scenarioOf(sc.source, sc.unit, sc.step, rules, method), ...(sc.changes?.length ? { changed: sc.changes } : {}) }, holes: r.chosen.map((h) => ({ order: h.order, x: h.x, y: h.y, azimuth: h.azimuth, dip: h.dip, length: h.length, score: h.score })), changes: { keep: changed.keep.length, drop: changed.drop.length, add: changed.add.length } };
         setDrillPrograms((ps) => ps.map((p) => (p.id === rerunOf.prog.id ? { ...p, versions: [...p.versions, v] } : p)));

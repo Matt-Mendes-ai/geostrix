@@ -33,6 +33,19 @@ function surfaceFigures(s) {
   if (by(t, "vein/dyke") || by(t, "vein solid")) return { kind: "tool", made: { code: p.target, intercepts: fin(p.intercepts), cellM: fin(p.cellSizeM) }, checks, limit: null };
   return { kind: "tool", made: { points: fin(p.sourcePoints) }, checks, limit: null };
 }
+// TASKS.csv #6077 (Codex, v0.2.49; Matt, 2026-12-30: "Build as drawn") — what an estimate rests on, each figure from its own record; null: not recorded, and said so. The blocks between holes are
+// counted from the class each block carries; the share far from samples is that of ALL blocks (params.farShare, kept since #6077), not the one at a shell's cut-off the run's own window shows.
+function supportFacts(m) {
+  const p = m.params || {}, cells = m.cells || [], d = p.drilledBlocks, set = p.set, borrowed = set?.primary && set.primary !== p.element && !p.ownChecks; // before #6077 a set's other elements kept the first one's checks
+  let between = 0, known = 0;
+  for (const c of cells) if (c.support) { known++; if (c.support === "interpolated" && c.oneSided !== true) between++; }
+  return { between: known && known === cells.length ? { n: between, of: known } : null, mean: !borrowed && fin(p.estimateCheck?.departPct) != null ? { pct: p.estimateCheck.departPct } : null,
+    far: fin(p.farShare?.share) != null ? { share: p.farShare.share, m: p.farShare.spacingM } : null, empty: !borrowed && d?.holes > 0 ? { n: d.holesWithNone, of: d.holes } : null,
+    cap: fin(p.capValue) == null ? { none: true } : fin(p.capAudit?.pctMetalRemoved) == null ? null : { pct: p.capAudit.pctMetalRemoved } };
+}
+// which of them need care, strongest first: fewer than half the blocks between holes; the mean 10 % or more off the nearest neighbour's; half or more of the blocks far from samples; a hole with no
+// block along it; a cap that takes 10 % or more of the metal
+export const warningsOf = (f) => [["between", f.between && f.between.n < f.between.of / 2], ["mean", Math.abs(f.mean?.pct ?? 0) >= 10], ["far", f.far?.share >= 0.5], ["empty", f.empty?.n > 0], ["cap", f.cap?.pct >= 10]].filter(([, on]) => on).map(([id]) => id);
 function blockFigures(m) {
   const p = m.params || {}, h = p.holeOutCheck, unit = gradeUnitLabel(p.element, p.unit), checks = [];
   if (!by(m.source, "estimate-")) return { kind: "block", made: { file: p.file || p.sourceFile || fileLabel(m.source) }, checks: m.source === "geoml" ? [] : null, limit: null }; // a file's: the file's name only
@@ -41,8 +54,8 @@ function blockFigures(m) {
     checks.push({ id: "holeOut", value: h.rmse, unit, share: h.rmse / top, scored });
     if (fin(h.averageRmse) != null) checks.push({ id: "average", value: h.averageRmse, unit, share: h.averageRmse / top });
   }
-  const metal = fin(p.capAudit?.pctMetalRemoved);
-  return { kind: "block", made: { n: p.samplePoints, composited: p.composited !== false, lengthM: fin(p.compositeLengthM), cap: fin(p.capValue), unit, method: p.method, searchM: p.searchRadiusWasUnlimited ? null : fin(p.searchRadiusM), blockM: fin(p.cellSizeM) }, checks, limit: metal > 0 && fin(p.capValue) != null ? { id: "cap", pct: metal } : null };
+  const facts = supportFacts(m);
+  return { kind: "block", made: { n: p.samplePoints, composited: p.composited !== false, lengthM: fin(p.compositeLengthM), cap: fin(p.capValue), unit, method: p.method, searchM: p.searchRadiusWasUnlimited ? null : fin(p.searchRadiusM), blockM: fin(p.cellSizeM) }, checks, facts: { ...facts, scored: checks[0]?.scored || null }, warnings: warningsOf(facts), limit: null };
 }
 
 // the surfaces that are one model: a stack's by the run they share (#1101), a vein's walls and solid by their run's own second. -> the key of the group
@@ -51,7 +64,8 @@ const colorOf = (s) => s.style?.color || (Number.isFinite(s.color) ? `#${s.color
 const isStack = (s) => by(s.params?.tool, "stratigraphic stack");
 
 // generatedSurfaces, voxelModels: the project's; stamp: assayStamp of the assays now
-// -> { models: [{ id, name, names: a stack's units, tool, kind: "tool" | "unit" | "imported" | "stack" | "block", made, checks: [..] ([]: not checked; null: not GeoStrix's to check), limit, stale, date, edited, color }],
+// -> { models: [{ id, name, names: a stack's units, tool, kind: "tool" | "unit" | "imported" | "stack" | "block", made, checks: [..] ([]: not checked; null: not GeoStrix's to check), limit, stale, stamped, grades, date, edited, color,
+//      facts, warnings: an estimate's only }],
 //      earlier: how many earlier runs of a model that was run again are left out }
 const staleOf = (items, stamp) => { const own = items.map((x) => x.params?.assayStamp).filter(Boolean); return !own.length ? false : stamp == null ? null : own.some((s) => isStaleStamp(s, stamp)); }; // TASKS.csv #6087 — null: not known yet
 export function reportModels({ generatedSurfaces = [], voxelModels = [], stamp = null } = {}) {
@@ -62,7 +76,7 @@ export function reportModels({ generatedSurfaces = [], voxelModels = [], stamp =
   for (const [k, g] of groups) {
     const p = g[0].params || {}, again = (s) => { const l = byId.get(s.id); return !!l && l.index < l.lineage.length - 1; };
     if (g.every(again) || (isStack(g[0]) && p.stack && runs.get(p.stack) !== k)) { earlier++; continue; }
-    const lead = g.find((s) => s.type === "vein_solid") || g[0], base = { id: lead.id, tool: p.tool || null, date: p.generatedAt || p.builtAt || null, edited: g.map((s) => s.params?.lastManualEditAt).filter(Boolean).sort().at(-1) || null, stale: staleOf(g, stamp), color: colorOf(lead) };
+    const lead = g.find((s) => s.type === "vein_solid") || g[0], base = { id: lead.id, tool: p.tool || null, date: p.generatedAt || p.builtAt || null, edited: g.map((s) => s.params?.lastManualEditAt).filter(Boolean).sort().at(-1) || null, stale: staleOf(g, stamp), stamped: g.every((s) => !!s.params?.assayStamp), grades: !!p.element, color: colorOf(lead) };
     if (isStack(g[0]) || (p.runId && g.length > 1)) {
       const match = g.map((s) => s.params?.logsMatch).filter(Boolean), miss = g.map((s) => fin(s.params?.contactFit?.typicalMissM)).filter((v) => v != null).sort((a, b) => a - b), points = g.reduce((n, s) => n + (s.params?.sourcePoints || 0), 0);
       out.push({ ...base, kind: "stack", name: g[0].name, names: g.map((s) => s.name), made: { points: points || null }, limit: null, checks: [...(match.length ? [{ id: "match", match }] : []), ...(miss.length ? [{ id: "fit", m: miss[Math.floor((miss.length - 1) / 2)] }] : [])] });
@@ -73,7 +87,9 @@ export function reportModels({ generatedSurfaces = [], voxelModels = [], stamp =
   for (const m of blocks) {
     const l = lines.get(m.id);
     if (l && l.index < l.lineage.length - 1) { earlier++; continue; }
-    out.push({ id: m.id, name: m.name, source: m.source, tool: m.params?.tool || null, date: m.params?.generatedAt || null, edited: null, stale: staleOf([m], stamp), color: "blocks", ...blockFigures(m) });
+    out.push({ id: m.id, name: m.name, source: m.source, tool: m.params?.tool || null, date: m.params?.generatedAt || null, edited: null, stale: staleOf([m], stamp), stamped: !!m.params?.assayStamp, grades: !!m.params?.element, color: "blocks", ...blockFigures(m) });
   }
   return { models: out, earlier };
 }
+// TASKS.csv #6093 — inversion results are no models of geology or grade: not listed, and how many is said. Sensitivity runs are no result of their own.
+export const inversionCount = (models = []) => models.filter((m) => m && ["simpeg", "ubc", "res3dinv"].includes(m.source)).length;

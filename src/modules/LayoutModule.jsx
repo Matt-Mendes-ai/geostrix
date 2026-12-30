@@ -107,10 +107,12 @@ import { openHelp } from "../lib/help.js"; // TASKS.csv #3603
 import { FillButtons, FontRow, FrameFields, FrameFold, LookFold, Line, Note, NumBox, Over, PanelFoot, PanelHead, PanelPart, PanelTabs, PlaceCard, Row, SeveralCard, Swatch, Switch, TextCard, TypeRow, fontOf, frameNote } from "../components/layoutPanelParts.jsx"; // TASKS.csv #5779 (group 18) — the side panel's parts
 import { Segmented } from "../components/toolParts.jsx"; import { splitUnit } from "../components/tileParts.jsx";
 import { leaveBox, nextTab } from "../lib/layoutPanel.js";
+import { lazyPart } from "../lib/lazyModal.jsx";
 import { isMany } from "../lib/pluralForm.js";
 import { ArrowLeftRight, BoxSelect, ChevronDown, ChevronUp, Expand, LayoutTemplate, List, Type } from "lucide-react";
 // (The page size used to be a fixed `const A4 = { w: 1123, h: 794 }` here; it is now per page — see
 // `A4` inside the component, kept under that name so every existing use follows the chosen format.)
+const LayoutReportAgain = lazyPart(() => import("../components/LayoutReportAgain.jsx")); // TASKS.csv #6091
 const SCALE_BAR_PX = 180; // default/initial bar length (px) for a freshly-added, never-synced scale bar
 const PX_PER_MM = 96 / 25.4; // matches the ~96dpi assumption used throughout Layout (scale bar, viewport scale estimate)
 const DEFAULT_PX_PER_METER = SCALE_BAR_PX / 100; // a plain "Add scale bar" starts at 100 m / 180 px, same as before this element gained a real px-per-metre ratio
@@ -173,7 +175,7 @@ const ELEMENT_ICONS = { title: Type, text: Type, rect: Square, north: Compass, s
 const LAYOUT_STARTER_IDS = new Set(["title", "north", "scale", "credits"]);
 
 export default function LayoutModule() {
-  const {
+  const storeNow = useStore(), {
     pendingLayoutImages, consumeLayoutImage,
     themes, requestViewportRender, goToModule, requestStripLogRedraw, // requestStripLogRedraw: TASKS.csv #3873 (a)
     layoutSelectRequest, setLayoutSelectRequest,
@@ -215,7 +217,7 @@ export default function LayoutModule() {
     undoCheckpoint, // TASKS.csv #3184 — each insert / duplicate / paste its own undo step
     setProjectTitle, // TASKS.csv #3611 / #3612 — the title the sheets print
     startProjectJob, // #5483
-  } = useStore();
+  } = storeNow;
   // TASKS.csv #3591 — every page the app makes itself (a snapshot's own page, a split's, an Atlas page, a table's continuation) prints the data credit when the project has one: the {credits}
   // text is added to a page that does not print it (lib/layoutCredits.js). Since #3854 the store's addLayoutPages adds it, for every caller (Best intercepts from the 3D View too);
   // this ref is the credit line for the starter pages made here (it is computed further down)
@@ -275,6 +277,11 @@ export default function LayoutModule() {
     const pg = pageRef.current;
     const past = [];
     const exportPages = exportPageSet(layoutPages, activeLayoutPageId, layoutPrintRequest.kind); // TASKS.csv #4769 — what this export prints: every check below and the print pass
+    // TASKS.csv #6091 — a project report made before the project changed: asked first, for the other checks are of the pages as they will print
+    if (exportPages.some((pp) => (pp.elements || []).some((e) => e.report))) {
+      const { seq: _seq, ...request } = layoutPrintRequest, { reportsAllow } = await import("../components/LayoutReportAgain.jsx");
+      if (!(await reportsAllow(storeNow, exportPages, () => requestLayoutPrint(request)))) return;
+    }
     // TASKS.csv #2700 — each element by its kind and caption, with the side(s) it crosses: 'Legend past the right edge'
     const kindName = (t) => tr(ELEMENT_KIND_NAMES[t] || "Element");
     const sideName = (sd) => ({ left: tr("left edge"), top: tr("top edge"), right: tr("right edge"), bottom: tr("bottom edge") })[sd];
@@ -1719,7 +1726,7 @@ export default function LayoutModule() {
                 <Over label={tr("Table title")}><input className="tl-in" value={sel.title || ""} onChange={(e) => updateSelected({ title: e.target.value })} /></Over>
                 <Over label={tr("Note under the table")}><textarea className="tl-in" rows={3} value={sel.note || ""} onChange={(e) => updateSelected({ note: e.target.value })} style={{ resize: "vertical" }} /></Over>{/* TASKS.csv #936 */}
                 <Row label={tr("Text size")}><NumBox unit="pt" min="5" max="14" step="0.5" aria-label={tr("Text size (pt)")} value={sel.fontPt || printPt.small} onChange={asEvent((e) => updateSelected({ fontPt: Math.max(5, Math.min(14, Number(e.target.value) || printPt.small)), fitPt: undefined, wrapHead: undefined, fitFails: undefined /* #4302 — a size chosen by hand is not capped by the one the send worked out */ }))} /></Row>
-                {!collarsSrc && !samplesSrc && <Note>{keptText}</Note>}
+                {sel.report ? <LayoutReportAgain table={sel} kept={keptText} /> : !collarsSrc && !samplesSrc && <Note>{keptText}</Note>}
                 {sel.fitFails && <Note warn role="note">{tr("Too wide: drop a column.")}</Note>}{/* TASKS.csv #4302 */}
               </>);
               const fine = (<AdvancedFold data-fine-tune="table" summary={tr("Look")} note={`${fontOf(sel)} · ${frameNote(sel)}`}><div className="tl-column"><FontRow sel={sel} updateSelected={updateSelected} onWholePage={wholePageFont} /><FrameFields sel={sel} updateSelected={updateSelected} ink={INK} /></div></AdvancedFold>);

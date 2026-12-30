@@ -23,6 +23,8 @@ import { rateFor } from "../drillProgram.js";
 export const RULES = ["balanced", "hit", "metal", "learn"];
 export const PROGRAM_DEFAULTS = { azStep: 45, dips: [-50, -65, -80], maxLength: 250, pastTargetM: 30, maxHoles: 10, perPad: 3, kappa: 0.5, runs: 40, screenData: 200, lineShare: 0.25, padM: 10, maxCandidates: 2000 };
 
+// TASKS.csv #6078 — where a pad's elevation came from, for its holes' z_source: a new pad's own words, else the collar it stands at (+n: the mean of n more within padM)
+export const padZSource = (p) => p.zSource || (p.isNew || !p.holes?.length ? null : `collar ${p.holes[0]}${p.holes.length > 1 ? ` (+${p.holes.length - 1})` : ""}`);
 // drilled collars [{ hole_id, x, y, z }] -> pads [{ id, x, y, z, holes, isNew: false }]: a collar within padM of a pad's centre, in plan and in
 // elevation, joins it (#4908, GS-260: collars stacked on two underground levels made one pad half way between, where nothing has been drilled from)
 // TASKS.csv #5167 (GS-502): the pads are kept in a grid of padM cells by their CURRENT centre (a centre moves as holes join, and is moved in the grid), so a collar

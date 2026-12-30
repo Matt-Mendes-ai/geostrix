@@ -17,7 +17,9 @@ export function volumeAbove(blocks, cutoff, keep = null) {
 
 // the share, by volume, of the blocks at or above `cutoff` (all of them without one) whose centre is more than `distance` from every sample;
 // null without blocks, samples or a distance. Samples are binned on a grid of that size, so a block looks at its 27 neighbouring bins only.
-export function farShare(blocks, samples, distance, cutoff = -Infinity) {
+export const farShare = (blocks, samples, distance, cutoff = -Infinity) => farShares(blocks, samples, distance, cutoff)?.above ?? null;
+// TASKS.csv #6077 — the two shares in one pass: above (at or above the cut-off) and all (every block: what the model keeps)
+export function farShares(blocks, samples, distance, cutoff = -Infinity) {
   if (!(distance > 0) || !samples?.length) return null;
   const bins = new Map(), at = (v) => Math.floor(v / distance), key = (i, j, k) => `${i},${j},${k}`, d2 = distance * distance * (1 + 1e-9);
   for (const s of samples) { const k = key(at(s.x), at(s.y), at(s.z)); const b = bins.get(k); if (b) b.push(s); else bins.set(k, [s]); }
@@ -27,9 +29,10 @@ export function farShare(blocks, samples, distance, cutoff = -Infinity) {
       for (const s of bins.get(key(a, b, c)) || []) if ((s.x - x) ** 2 + (s.y - y) ** 2 + (s.z - z) ** 2 <= d2) return true;
     return false;
   };
-  let all = 0, far = 0;
-  eachBlock(blocks, (x, y, z, v, value) => { if (cutoff === -Infinity || value >= cutoff) { all += v; if (!near(x, y, z)) far += v; } });
-  return all > 0 ? far / all : null;
+  let all = 0, far = 0, over = 0, farOver = 0;
+  eachBlock(blocks, (x, y, z, v, value) => { const f = near(x, y, z) ? 0 : v; all += v; far += f; if (cutoff === -Infinity || value >= cutoff) { over += v; farOver += f; } });
+  return { all: all > 0 ? far / all : null, above: over > 0 ? farOver / over : null };
 }
+export const farRecord = (share, spacingM) => (share == null ? {} : { farShare: { share: +share.toPrecision(4), spacingM: +spacingM.toPrecision(4) } }); // on the model's params
 
 export const volumeText = (m3) => (m3 >= 1e5 ? `${(m3 / 1e6).toFixed(2)} Mm³` : `${Math.round(m3).toLocaleString()} m³`);

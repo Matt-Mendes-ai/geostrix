@@ -91,5 +91,5 @@ test("its words are in every language", () => {
 test("#5779 Far from samples counts only the blocks at a grade shell's cut-off when the project has one: the tile gives that cut-off, not for a second element (every block)", () => {
   const s = readFileSync(new URL("../src/components/GradeEstimationModal.jsx", import.meta.url), "utf8"), at = s.indexOf('[tr("Far from samples")');
   assert.match(s.slice(at, at + 260), /!one && result\.volumes\.cutoff != null \? `\\u2068≥ \$\{result\.volumes\.cutoff\}/);
-  assert.match(s, /farShare\(est\.cells, beforeShell, spacingM, gradeShell \? cutoff : -Infinity\)/);
+  assert.match(s, /farShares\(est\.cells, beforeShell, spacingM, gradeShell \? cutoff : -Infinity\), far = inShell \? null : shares\?\.above/);
 });
