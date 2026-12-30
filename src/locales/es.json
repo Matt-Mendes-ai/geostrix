@@ -11158,7 +11158,7 @@
   "An earlier assay table ({rows} rows) is too large to keep in the older undo steps: undoing that far leaves the assays as they were later.": "Una tabla de análisis anterior ({rows} filas) es demasiado grande para conservarla en los pasos de deshacer más antiguos: deshacer hasta allí deja los análisis como estaban después.",
   "Drag to move": "Arrastre para mover",
   "cells of about {v} m along the trend": "celdas de unos {v} m según la tendencia",
-  "Show the first 30": "Mostrar los primeros 30",
+  "Show first 30": "Mostrar los primeros 30",
   "No density typed for {list}: their blocks take the default ({rho} t/m³).": "Sin densidad escrita para {list}: sus bloques toman el valor por defecto ({rho} t/m³).",
   "{n} block(s) of this model take this code": "{n} bloque(s) de este modelo toman este código",
   "No block of this model takes this code": "Ningún bloque de este modelo toma este código",
@@ -17848,8 +17848,8 @@
   "by share inside": "por la fracción dentro",
   "by centre": "por el centro",
   "Bench table cut-off": "Ley de corte de los bancos",
-  "No density: weighted by volume, no tonnes.": "Sin densidad: ponderado por volumen, sin toneladas.",
-  "* mean over the blocks with a value.": "* media sobre los bloques con valor.",
+  "No density: volume-weighted, no tonnes.": "Sin densidad: ponderado por volumen, sin toneladas.",
+  "* mean of blocks with a value.": "* media sobre los bloques con valor.",
   "Partial blocks: filled share only.": "Bloques parciales: solo la fracción llena.",
   "Blocks with none need a Density.": "Los bloques sin densidad necesitan una.",
   "Inside \"{name}\": {a} wholly, {b} by their share, {c} outside.": "Dentro de «{name}»: {a} enteros, {b} por su fracción, {c} fuera.",
@@ -19115,5 +19115,6 @@
   "Holes not scored": "Sondajes sin evaluar",
   "Elevation from": "Origen de la elevación",
   "Targets and reasons": "Objetivos y motivos",
-  "Page {n} of {of}": "Página {n} de {of}"
+  "Page {n} of {of}": "Página {n} de {of}",
+  "Not recorded for {el}: its composites and checks. Run the estimate again to have them.": "No registrado para {el}: sus compósitos y verificaciones. Ejecute de nuevo la estimación para tenerlos."
 }

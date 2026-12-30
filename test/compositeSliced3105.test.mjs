@@ -53,6 +53,6 @@ test("the top-composite check selects its top 5 %: the same answer as a full sor
 test("wiring: the Estimation run composites in slices", () => {
   const m = readFileSync(new URL("../src/components/GradeEstimationModal.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
   assert.match(m, /intervals = await compositeDownholeSliced\(runAssays, symbol, unit, elementUnits, \{/);
-  assert.match(m, /await compositeDownholeSliced\(rows, el, u, elementUnits, \{ length: compositeLength, minCoverage, capValue: mCap, domainRows: domainRowsSel \}, \{ signal: ac\.signal \}\)/);
+  assert.match(m, /await compositeDownholeSliced\(rows, el, u, elementUnits, \{ length: compositeLength, minCoverage, capValue: mCap, domainRows: domainRowsSel, stats: mCov \}, \{ signal: ac\.signal \}\)/);
   assert.ok(!/= compositeDownhole\(runAssays/.test(m));
 });

@@ -32,7 +32,7 @@ test("Macpass: Tom West's densities 42 % regressed; its own mean against the who
 test("wiring: the estimate keeps its holes; the table's SG over them, with the methods; the surface tonnage says what the densities are", () => {
   const e = readFileSync(new URL("../src/components/GradeEstimationModal.jsx", import.meta.url), "utf8");
   assert.match(e, /holeIds: \[\.\.\.new Set\(points\.map\(\(p\) => p\.hole_id\)\)\], \/\/ TASKS\.csv #3595/);
-  assert.match(e, /if \(!m\.params\.holeIds\) m\.params\.holeIds = params\.holeIds;/);
+  assert.match(e, /holeIds: \[\.\.\.new Set\(mp\.map\(\(q\) => q\.hole_id\)\)\]/, "another element's own holes: #6096");
   const g = readFileSync(new URL("../src/components/GradeTonnageModal.jsx", import.meta.url), "utf8");
   assert.match(g, /modelHoles \? sgSummary\(\(layers\?\.sg \|\| \[\]\)\.filter\(\(r\) => modelHoles\.has\(r\.hole_id\)\), densityRange\) : sgSummary\(layers\?\.sg, densityRange\)/);
   assert.match(g, /tr\("Use the SG of this model's holes \(\{v\}\)"/);

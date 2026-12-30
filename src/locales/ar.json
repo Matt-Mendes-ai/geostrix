@@ -11158,7 +11158,7 @@
   "An earlier assay table ({rows} rows) is too large to keep in the older undo steps: undoing that far leaves the assays as they were later.": "جدول تحاليل سابق ({rows} صف) أكبر من أن يُحفظ في خطوات التراجع الأقدم: التراجع إلى ذلك الحد يترك التحاليل كما كانت لاحقًا.",
   "Drag to move": "اسحب للنقل",
   "cells of about {v} m along the trend": "خلايا بنحو {v} م على امتداد الاتجاه",
-  "Show the first 30": "اعرض أول 30",
+  "Show first 30": "اعرض أول 30",
   "No density typed for {list}: their blocks take the default ({rho} t/m³).": "لا كثافة مكتوبة لـ{list}: تأخذ كتلها القيمة الافتراضية ({rho} طن/م³).",
   "{n} block(s) of this model take this code": "{n} كتلة من هذا النموذج تأخذ هذا الرمز",
   "No block of this model takes this code": "لا كتلة في هذا النموذج تأخذ هذا الرمز",
@@ -17848,8 +17848,8 @@
   "by share inside": "بالحصة في الداخل",
   "by centre": "بالمركز",
   "Bench table cut-off": "حد القطع للدرجات",
-  "No density: weighted by volume, no tonnes.": "بلا كثافة: مرجّح بالحجم، بلا أطنان.",
-  "* mean over the blocks with a value.": "* المتوسط على الكتل ذات القيمة.",
+  "No density: volume-weighted, no tonnes.": "بلا كثافة: مرجّح بالحجم، بلا أطنان.",
+  "* mean of blocks with a value.": "* المتوسط على الكتل ذات القيمة.",
   "Partial blocks: filled share only.": "الكتل الجزئية: الحصة المملوءة فقط.",
   "Blocks with none need a Density.": "الكتل بلا كثافة تحتاج إلى كثافة.",
   "Inside \"{name}\": {a} wholly, {b} by their share, {c} outside.": "داخل \"{name}\": {a} كاملة، و{b} بحصتها، و{c} في الخارج.",
@@ -19115,5 +19115,6 @@
   "Holes not scored": "ثقوب لم تُقيَّم",
   "Elevation from": "مصدر الارتفاع",
   "Targets and reasons": "الأهداف والأسباب",
-  "Page {n} of {of}": "الصفحة {n} من {of}"
+  "Page {n} of {of}": "الصفحة {n} من {of}",
+  "Not recorded for {el}: its composites and checks. Run the estimate again to have them.": "غير مسجّل للعنصر {el}: عيناته المركّبة وفحوصه. أعد تشغيل التقدير للحصول عليها."
 }

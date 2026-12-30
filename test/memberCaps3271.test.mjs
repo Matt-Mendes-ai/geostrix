@@ -31,7 +31,7 @@ test("wiring: the members' top cuts in the dialog, used in the run, recorded, ch
   const m = readFileSync(new URL("../src/components/GradeEstimationModal.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
   assert.match(m, /const memberCapOf = \(el\) => \(el in memberCaps \? memberCaps\[el\] : memberProposals\[el\]\?\.proposed \?\? ""\);/);
   assert.match(m, /const mCapN = Number\(memberCapOf\(el\)\), mCap = mCapN > 0 \? mCapN : null;/);
-  assert.match(m, /compositeDownholeSliced\(rows, el, u, elementUnits, \{ length: compositeLength, minCoverage, capValue: mCap, domainRows: domainRowsSel \}, \{ signal: ac\.signal \}\) \/\* #3105 \*\/ : rawSampleIntervals\(rows, el, u, elementUnits, \{ capValue: mCap \}\)/);
+  assert.match(m, /compositeDownholeSliced\(rows, el, u, elementUnits, \{ length: compositeLength, minCoverage, capValue: mCap, domainRows: domainRowsSel, stats: mCov \}, \{ signal: ac\.signal \}\) \/\* #3105 \*\/ : rawSampleIntervals\(rows, el, u, elementUnits, \{ capValue: mCap \}\)/);
   assert.match(m, /element: el, unit: u, method: mMethod \/\* #3164 \*\/, capValue: mCap, capUnit: mCap != null \? u : null, \.\.\.\(mAudit \? \{ capAudit: mAudit \} : \{\}\)/);
   // #3163 — a member on the primary's points takes its check from the primary's check run
   assert.match(m, /const mNn = mMethod === "nn" \/\* #3164 \*\/ \? null : j >= 0 \? \{ checkColumns: nnEst\.memberCheckColumns\[j\] \} \/\* #3163 \*\/ : await runEstimation\("block", mp, nnOpts, \{ signal: ac\.signal, checkOnly: true \}\);/);

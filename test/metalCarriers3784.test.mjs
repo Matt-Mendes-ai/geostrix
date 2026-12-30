@@ -64,14 +64,13 @@ test("#3784 — the fewest composites holding half the metal, the ten highest's 
 test("#3784 — the wiring: the dialog records the checks, the worker sends the credits, Grade-tonnage says them", () => {
   const m = readFileSync(new URL("../src/components/GradeEstimationModal.jsx", import.meta.url), "utf8");
   assert.match(m, /carry: true, \.\.\.\(carryInside \? \{ carryInside \} : \{\}\), \/\/ #3784/);
-  assert.match(m, /params\.metalCarriers = \{ \.\.\.mc, composites: estPts\.length/);
+  assert.match(m, /Object\.assign\(params, metalRecord\(symbol, estPts, est\.carry, carryInside && shellInfo\?\.name\)\);/); // the record: #6096
   assert.match(m, /const mean = meanRecord\(ck\); if \(mean\) params\.estimateCheck = mean;/);
-  assert.match(m, /params\.compositeGrades = \{ quantiles: q/);
   const w = readFileSync(new URL("../src/lib/estimation.worker.js", import.meta.url), "utf8");
   assert.match(w, /result\.carry \? \[result\.carry\.buffer\] : \[\]/);
   const g = readFileSync(new URL("../src/components/GradeTonnageModal.jsx", import.meta.url), "utf8");
   assert.match(g, /Half the metal is in \{k\} of \{n\} composites; the top ten hold \{p\}%\./);
   assert.match(g, /Capped at \{cap\} \{unit\}: \{k\} of \{n\} samples, \{pct\}% of the metal removed\./);
   assert.match(g, /compQ && \(\(\) => \{ const c = shareAtOrAbove\(compQ, r\.cutoff\), b = cellsUsed\.length \? r\.blocks \/ cellsUsed\.length : null;/);
-  assert.match(g, /\{compQ && <th style=\{th\} title=/);
+  assert.match(g, /\{\(compQ \|\| notRecorded\) && <th style=\{th\} title=/);
 });

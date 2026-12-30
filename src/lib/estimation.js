@@ -271,6 +271,8 @@ export function estimateBlockModel(samplePoints, opts) {
   // TASKS.csv #6055 — opts.byHole: instead, block by block, each hole's part of that metal: byHole { holes, start, hole, part }, in the blocks' order
   const carry = opts.carry || opts.byHole ? new Float64Array(samplePoints.length) : null, holeParts = opts.byHole ? { holes: [], at: new Map(), start: [0], hole: [], part: [] } : null;
   if (carry) samplePoints = samplePoints.map((p, i) => ({ ...p, _ck: i }));
+  // TASKS.csv #6096 — each member's samples credited with the member's own metal (its values, this search's weights): memberCarry, one array per member
+  const memberCarry = opts.carry && mem ? mem.values.map(() => new Float64Array(samplePoints.length)) : null;
   const carryQ = carry && opts.carryInside?.positions?.length ? buildMeshQuery(opts.carryInside.positions, opts.carryInside.indices) : null;
   const carryState = { open: true };
 
@@ -287,7 +289,7 @@ export function estimateBlockModel(samplePoints, opts) {
   // search and adds per-cell work, so it must never be paid for by a caller that didn't ask. `bracketTol`
   // is half a cell, so bracketing has to be real at the scale the block model is drawn at.
   const tw = tw0 || withTrend(samplePoints, opts); // #650
-  const est0 = makeCellEstimator(tw.pts, { ...estOpts, carry, carryState /* #3784 */, support: !!opts.support, bracketTol: Math.min(dx, dy, dz) / 2, zRange: true, usedPoints: !!opts.unsampledPoints?.length || !!mem?.unsampled?.some((u) => u?.length), logShare: !!opts.logShare, creditedPoints: !!holeParts, ...(mem ? { memberValues: mem.values } : {}) }); // zRange: #2417; usedPoints: #2596, #2721; memberValues: #3163
+  const est0 = makeCellEstimator(tw.pts, { ...estOpts, carry, carryState /* #3784 */, support: !!opts.support, bracketTol: Math.min(dx, dy, dz) / 2, zRange: true, usedPoints: !!opts.unsampledPoints?.length || !!mem?.unsampled?.some((u) => u?.length), logShare: !!opts.logShare, creditedPoints: !!holeParts, ...(mem ? { memberValues: mem.values, memberCarry } : {}) }); // zRange: #2417; usedPoints: #2596, #2721; memberValues: #3163
   const est = askAt(tw, est0); // the real position too: #4964
   const wantSupport = !!opts.support;
   // TASKS.csv #2417 / #2542 — a block whose whole height lies above (1) or below (2) every sample informing it: the estimate carried
@@ -417,7 +419,7 @@ export function estimateBlockModel(samplePoints, opts) {
   const holeHit = new Map();
   for (const [k, hs] of pierced) for (const h of hs) holeHit.set(h, (holeHit.get(h) || false) || piercedDone.has(k));
   const piercedBlocks = { blocks: pierced.size, estimated: piercedDone.size, holes: holeHit.size, holesEmpty: [...holeHit].filter(([, v]) => !v).map(([h]) => h) };
-  return { ...(asColumns ? { columns } : { cells }), ...(holeParts ? { byHole: { holes: holeParts.holes, start: Uint32Array.from(holeParts.start), hole: Uint32Array.from(holeParts.hole), part: Float64Array.from(holeParts.part) } } /* #6055 */ : carry ? { carry } : {}) /* #3784 */, ...(dr ? { drift: dr.info } : {}) /* #4964 */, ...(unsIdx ? { nearUnsampledBlocks } : {}) /* #2596 */, piercedBlocks /* #3255 */, ...(conflictBlocks ? { conflictBlocks } : {}) /* #4704 */, blocksEstimated: asColumns ? n : cells.length, blocksSkipped, noCodeBlocks, domainTieBlocks, singleHoleCells, dominatedCells, grid: { nx, ny, nz }, blocksInReach: reachMask ? reachInfo.reach : totalBlocks, supportCounts: wantSupport ? supportCounts : null, beyondCounts /* #2417 */, mlsCounts: method === "mls1" ? mlsCounts : null, ...(method === "ok" ? { okCounts, variogram } : {}) };
+  return { ...(asColumns ? { columns } : { cells }), ...(holeParts ? { byHole: { holes: holeParts.holes, start: Uint32Array.from(holeParts.start), hole: Uint32Array.from(holeParts.hole), part: Float64Array.from(holeParts.part) } } /* #6055 */ : carry ? { carry, ...(memberCarry ? { memberCarry } : {}) /* #6096 */ } : {}) /* #3784 */, ...(dr ? { drift: dr.info } : {}) /* #4964 */, ...(unsIdx ? { nearUnsampledBlocks } : {}) /* #2596 */, piercedBlocks /* #3255 */, ...(conflictBlocks ? { conflictBlocks } : {}) /* #4704 */, blocksEstimated: asColumns ? n : cells.length, blocksSkipped, noCodeBlocks, domainTieBlocks, singleHoleCells, dominatedCells, grid: { nx, ny, nz }, blocksInReach: reachMask ? reachInfo.reach : totalBlocks, supportCounts: wantSupport ? supportCounts : null, beyondCounts /* #2417 */, mlsCounts: method === "mls1" ? mlsCounts : null, ...(method === "ok" ? { okCounts, variogram } : {}) };
 }
 
 // TASKS.csv #142 — the grid sizing + per-cell NN/IDW math shared by estimateBlockModel (sparse cell
@@ -756,8 +758,8 @@ function creditHoles(b, points, carry) {
 }
 // TASKS.csv #3784 — a block's value credited to the samples that made it: each one's weight (the method's: NN and an exact hit are one sample; kriging
 // its positive weights; MLS the IDW2 weights its fallback uses) times its grade, scaled to the block's value
-function carryInto(carry, used, value, method, power, okRes, hit, raw = false) {
-  const v = Math.max(0, value), val = raw ? (q) => q.p?.rawValue ?? q.value : (q) => q.value; // raw: #4964
+function carryInto(carry, used, value, method, power, okRes, hit, val = (q) => q.value) {
+  const v = Math.max(0, value);
   if (!(v > 0) || !used.length) return;
   if (hit) { let t = 0; for (const s of hit.on) t += s.len * Math.max(0, val(s)); for (const s of hit.on) carry[s.p._ck] += (v * s.len * Math.max(0, val(s))) / t; return; }
   if (method === "nn") { carry[used[0].p._ck] += v; return; }
@@ -950,8 +952,9 @@ function makeCellEstimator(samplePoints, opts = {}) {
     if (driftHeld) out.okDriftHeld = true; // #4964
     if (resHeld) out.okResidual = true; // #6052
     if (heldLow) out.okLow = true; else if (heldHigh) out.okHigh = true; // #6052
-    if (opts.carry && opts.carryState?.open) carryInto(opts.carry, used, value, method, power, okRes, hit, !!opts.driftAt /* #4964: shares by the grades, not the residuals */); // #3784
+    if (opts.carry && opts.carryState?.open) carryInto(opts.carry, used, value, method, power, okRes, hit, opts.driftAt ? (q) => q.p?.rawValue ?? q.value /* #4964: shares by the grades, not the residuals */ : undefined); // #3784
     if (MV) out.mv = memberValuesAt(MV, used, method, power, mlsMode, cx, cy, cz, hit); // #3163
+    if (MV && opts.memberCarry && opts.carryState?.open) for (let m = 0; m < MV.length; m++) carryInto(opts.memberCarry[m], used, out.mv[m], method, power, null, hit, (q) => MV[m][q.p._mi]); // #6096
     if (hit?.conflict) out.conflict = true; // #4704
     if (restrictToDomain) out.domain = cellDom; // TASKS.csv #3014 — the domain the block took (its nearest composite's), kept on the block
     // TASKS.csv #2417 — the elevation range of the samples used (real elevations: wz under a trend), for the block's "above or

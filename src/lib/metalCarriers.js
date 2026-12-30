@@ -31,6 +31,14 @@ export function gradeQuantiles(points, n = 200) {
   return out;
 }
 
+// TASKS.csv #6096 — both figures as a model keeps them, for the run's first element and for each other element of its set from its own composites and credits. `element`
+// says whose they are: the others kept the first one's figures before (lib/estimateSet.js ownRecord). inside: the solid the credits were limited to
+export function metalRecord(element, points, carry, inside = null) {
+  const q = gradeQuantiles(points), mc = carry ? metalCarriers(carry) : null;
+  return { ...(q ? { compositeGrades: { element, quantiles: q, n: points.length, note: "length-weighted grades of the composites that informed the estimate, at 200 evenly spaced shares" } } : {}),
+    ...(mc ? { metalCarriers: { element, ...mc, composites: points.length, ...(inside ? { inside } : {}) } } : {}) };
+}
+
 // the share of the composites (by length) at or above a cut-off, from gradeQuantiles -> 0..1 (to 1 / n) or null
 export function shareAtOrAbove(q, cutoff) {
   if (!q?.length || !Number.isFinite(cutoff)) return null;

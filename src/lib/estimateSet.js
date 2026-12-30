@@ -86,7 +86,7 @@ export function setMembersOf(model, models) {
 // fits its own variogram) or in a log10 run.
 export const memberMethodFor = (chosen, primary, offered) => (chosen && (offered || []).includes(chosen) ? chosen : primary);
 export const sharesPrimarySearch = (memberMethod, primary, logRun = false) => memberMethod === primary && primary !== "ok" && !logRun;
-export const MEMBER_OWN_KEYS = ["capValue", "capUnit", "capAudit", "capByDomain", "unsampledMetres", "sampledShareOfHoles", "unsampledValue", "unsampledUnit", "unsampledFilledM", "unsampledHolesFilled", "unsampledUnassayedHoles", "unsampledUnassayedM", "unsampledLog", "unsampledLogUnit", "unsampledLogFactor", "unsampledLogFilledM", "unsampledLogNoReadingM", "unsampledLeftOutM", "unsampledDrillPoints", "mlsBlocks", "variogram", "krigingBlocks", "effectivelyOneHoleBlocks", "highGradeSearch" /* #4858 */, "cutAtTerrain", "restrictedToVolume", "samplePoints", "estimateCheck", "drilledBlocks", "farShare" /* #6077 */, "set", "resultsBelowLimit", "resultsBelowLimitUsedAt", "resultsAboveLimit", "resultsAboveLimitUsedAt" /* #5582 */];
+export const MEMBER_OWN_KEYS = ["capValue", "capUnit", "capAudit", "capByDomain", "unsampledMetres", "sampledShareOfHoles", "unsampledValue", "unsampledUnit", "unsampledFilledM", "unsampledHolesFilled", "unsampledUnassayedHoles", "unsampledUnassayedM", "unsampledLog", "unsampledLogUnit", "unsampledLogFactor", "unsampledLogFilledM", "unsampledLogNoReadingM", "unsampledLeftOutM", "unsampledDrillPoints", "mlsBlocks", "variogram", "krigingBlocks", "effectivelyOneHoleBlocks", "highGradeSearch" /* #4858 */, "cutAtTerrain", "restrictedToVolume", "samplePoints", "estimateCheck", "drilledBlocks", "farShare" /* #6077 */, "compositeGrades", "metalCarriers", "holeIds", "readingsUnderCoverage", "compositingSkipped", "varianceScale", "krigingDrift", "keptAboveCollarSurface" /* #6096 */, "set", "resultsBelowLimit", "resultsBelowLimitUsedAt", "resultsAboveLimit", "resultsAboveLimitUsedAt" /* #5582 */];
 
 // TASKS.csv #3014 part c — a set member exported "with the other elements of its set": the same model, with exportExtra (one value column per other
 // member present on its lattice: SiO2_pct, Al2O3_pct; null where that member has no block) and a provenance line naming them. Not saved: a copy
@@ -107,6 +107,16 @@ export function withSetColumns(model, models) {
   });
   const note = `Set: ${model.params.set.elements.join(", ")} (one estimate, the same blocks): ${extra.map((e) => `${e.name} from "${e.model}"`).join("; ")}; empty where that element's estimate has no block`;
   return { ...model, exportExtra: extra, exportExtraNote: note };
+}
+
+// TASKS.csv #6096 — a model's params without the figures of another metal. Until #6096 every element of a set after the first was saved with the first one's composites'
+// grades and metal carriers (compositeGrades.element says whose they are since), and until #6077 with its mean check and hole counts (ownChecks since). `notRecorded`: some were
+// left out. Not holeIds: also the first one's before #6096, but the density mean needs a list, and the set's elements mostly share their holes
+export function ownRecord(params) {
+  const P = params || {};
+  if (!P.set?.primary || P.set.primary === P.element) return { params: P, notRecorded: false };
+  const lost = [...["compositeGrades", "metalCarriers"].filter((k) => P[k] && P[k].element !== P.element), ...(P.ownChecks ? [] : ["estimateCheck", "drilledBlocks"].filter((k) => P[k]))];
+  return lost.length ? { params: Object.fromEntries(Object.entries(P).filter(([k]) => !lost.includes(k))), notRecorded: true } : { params: P, notRecorded: false };
 }
 
 // TASKS.csv #6077 — two checks as a model keeps them (params.drilledBlocks, #3255; params.estimateCheck, #3784), for the first element and for the others of its set

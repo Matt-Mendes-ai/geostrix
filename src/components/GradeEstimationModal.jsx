@@ -22,7 +22,7 @@ import { alongPlan } from "../lib/alongPlan.js";
 import { NEAR_UNSAMPLED_HOLES } from "../lib/unsampledFlags.js"; // TASKS.csv #3065
 import { isNonMetal } from "../lib/nonMetal.js"; // TASKS.csv #3497
 import { estimateCheck, swath } from "../lib/estimateCheck.js"; // TASKS.csv #3060 — worked out during the run
-import { metalCarriers, gradeQuantiles } from "../lib/metalCarriers.js"; // TASKS.csv #3784
+import { metalRecord } from "../lib/metalCarriers.js"; // TASKS.csv #3784
 import { excludeQAQC, labAssays } from "../lib/qaqc.js"; // TASKS.csv #266
 import { MAX_BLOCKS, ESTIMATION_METHODS, summarizeSupport, supportBeyondReach, retallyKeptCells, perHoleCap, unlimitedReach } from "../lib/estimation.js"; // retallyKeptCells: #2106
 import { BLOCK_MODEL_BUDGETS, MAX_BLOCK_MODEL_BUDGET, blockModelBudgetNote, cellToFit, blockModelLattice, snapBoundsToLattice, overlapBox, blockModelExtent /* #2729 */, krigingVarianceLabel } from "../lib/estimationMeta.js"; // TASKS.csv #626; block-model budgets: #661
@@ -780,10 +780,10 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
         const memberShells = new Map();
         const shellOfMember = async (el) => {
           if (memberShells.has(el)) return memberShells.get(el);
-          let r = { inShell, name: shellInfo?.name, own: false };
+          let r = { inShell, name: shellInfo?.name, own: false, solid: carryInside };
           const own = ownShellFor(volumeShells, el, { auto: gradeLimit, primaryId: shellId });
           const sh = own ? (volumeShells || []).find((v) => v.id === own.id) : null;
-          if (sh && (await validateSolidAsync(sh.positions, sh.indices)).selfIntersectingPairs === 0) { const q = buildMeshQuery(sh.positions, sh.indices); r = { inShell: (p) => isPointInsideMesh(q, p), name: sh.name, own: true }; }
+          if (sh && (await validateSolidAsync(sh.positions, sh.indices)).selfIntersectingPairs === 0) { const q = buildMeshQuery(sh.positions, sh.indices); r = { inShell: (p) => isPointInsideMesh(q, p), name: sh.name, own: true, solid: { positions: sh.positions, indices: sh.indices } /* #6096 */ }; }
           memberShells.set(el, r);
           return r;
         };
@@ -792,19 +792,19 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
           const unsM = resolveUnsampled("estimate", { assays: srcAssays, collars: runCollars, symbol: el, unit: u, elementUnits, logCtx: { layers, customLayers } });
           const fm = unsM.apply(srcAssays), rows = fm.assays;
           const mCapN = Number(memberCapOf(el)), mCap = mCapN > 0 ? mCapN : null; // #3271
-          const iv = useComposites ? await compositeDownholeSliced(rows, el, u, elementUnits, { length: compositeLength, minCoverage, capValue: mCap, domainRows: domainRowsSel }, { signal: ac.signal }) /* #3105 */ : rawSampleIntervals(rows, el, u, elementUnits, { capValue: mCap }).intervals;
+          const mCov = {}, iv = useComposites ? await compositeDownholeSliced(rows, el, u, elementUnits, { length: compositeLength, minCoverage, capValue: mCap, domainRows: domainRowsSel, stats: mCov }, { signal: ac.signal }) /* #3105 */ : rawSampleIntervals(rows, el, u, elementUnits, { capValue: mCap }).intervals;
           let mp = (await samplePointsSliced(iv, collars, survey, desurveyHole, desurveyMethod, { signal: ac.signal })).points; // #3111
           const msh = inShell ? await shellOfMember(el) : null, mAll = mp.length; let mBare = 0; // #3802
           if (msh) mp = mp.filter((q) => msh.inShell(q));
           if (onHeights) { const h = onHeights.member(mp); mp = h.points; mBare = h.none + h.many; } // #5543
-          prep.push({ el, u, unsM, fm, rows, mCap, mp, mUns: mp.length ? unsampledPointsFor(rows, el, u) : [], msh, mBare, mOutside: mAll - mp.length - mBare });
+          prep.push({ el, u, unsM, fm, rows, mCap, mp, mUns: mp.length ? unsampledPointsFor(rows, el, u) : [], msh, mCov /* #6096 */, mBare, mOutside: mAll - mp.length - mBare });
         }
         // TASKS.csv #4852 — no radius: every sample, the members' too, in the search frame. The high-grade share stays a share of the typed radius, or of the diagonal
         const reachM = searchRadius > 0 ? searchRadius : unlimitedReach([estPts, ...prep.map((q) => q.mp)], bounds, trendOpts, alongRun?.surface);
         baseOpts.searchRadius = reachM;
         const highGradeRadiusM = highGrade ? highGrade.factor * (searchRadius > 0 ? searchRadius : gridDiagonal) : null;
         const samePoints = (a, b) => a.length === b.length && a.every((q, i) => { const r = b[i]; return q.hole_id === r.hole_id && q.x === r.x && q.y === r.y && q.z === r.z && (q.length ?? null) === (r.length ?? null) && (q.domain ?? null) === (r.domain ?? null); });
-        const sharedIdx = prep.map((q, k) => (q.mp.length && sharesPrimarySearch(memberMethodOf(q.el), method, !!logInfo) /* #3164 */ && samePoints(q.mp, estPts) && !highGrade ? k : -1)).filter((k) => k >= 0);
+        const sharedIdx = prep.map((q, k) => (q.mp.length && sharesPrimarySearch(memberMethodOf(q.el), method, !!logInfo) /* #3164 */ && samePoints(q.mp, estPts) && !highGrade && !q.msh?.own /* #6096: its metal is counted inside its own solid */ ? k : -1)).filter((k) => k >= 0);
         const sharedValues = sharedIdx.length ? sharedIdx.map((k) => Float64Array.from(prep[k].mp, (q) => q.value)) : null;
         const wholePass = !!inShell && !!gradeShell; // #5613 — a limited run also says the volume with no limit
         const share = 1 / (1 + others.length - sharedIdx.length + (wholePass ? 1 : 0)); // #3014 — the primary's part of the progress bar (#3163: shared members take none)
@@ -821,7 +821,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
           carry: true, ...(carryInside ? { carryInside } : {}), // #3784
         }, { onProgress: (f) => setProgress(share * (method === "nn" ? f : 0.8 * f)), signal: ac.signal });
         // #3163 — what the shared members take from this run, before the primary's trims touch it
-        const sharedRun = sharedValues ? { cells: est.memberCells, supportCounts: est.supportCounts, dominated: est.dominatedCells, mlsCounts: est.mlsCounts } : null;
+        const sharedRun = sharedValues ? { cells: est.memberCells, supportCounts: est.supportCounts, dominated: est.dominatedCells, mlsCounts: est.mlsCounts, carry: est.memberCarry /* #6096 */ } : null;
         // TASKS.csv #1051 — a nearest-neighbour model over the same grid, search, domains and trend (one sample per block,
         // so it is cheap): its mean over the same blocks is the declustered mean the estimate is checked against
         const nnOpts = { // #3271 — shared with the set's members' own checks
@@ -978,8 +978,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
         // and how few composites carry the metal (project data: English)
         { const ck = estimateCheck(est.cells, nnCheck, points);
           const mean = meanRecord(ck); if (mean) params.estimateCheck = mean;
-          const q = gradeQuantiles(estPts); if (q) params.compositeGrades = { quantiles: q, n: estPts.length, note: "length-weighted grades of the composites that informed the estimate, at 200 evenly spaced shares" };
-          const mc = est.carry ? metalCarriers(est.carry) : null; if (mc) params.metalCarriers = { ...mc, composites: estPts.length, ...(carryInside ? { inside: shellInfo?.name } : {}) }; }
+          Object.assign(params, metalRecord(symbol, estPts, est.carry, carryInside && shellInfo?.name)); }
         await new Promise((r) => setTimeout(r, 0)); swath(est.cells, nnCheck, points, "x");
         await new Promise((r) => setTimeout(r, 0)); 
         // TASKS.csv #3014 — the set's other elements: the same grid (bounds, cell size and budget: the same lattice), search, trend and domain
@@ -990,17 +989,17 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
         const inArea = areaString ? ((pts) => (x, y) => pointInPolygon(x, y, pts))(areaString.vertices.map((q) => ({ x: q[0], y: q[1] }))) : null;
         let ownRuns = 0; // #3163 — members run on their own so far (the progress bar's steps)
         for (let k = 0; k < others.length; k++) {
-          const { el, u, unsM, fm, mCap, mp, mUns, msh, mBare /* #5543 */, mOutside } = prep[k]; // #3163 — composited and placed before the primary's run; msh: its restricting solid (#3802)
+          const { el, u, unsM, fm, mCap, mp, mUns, msh, mCov, mBare /* #5543 */, mOutside } = prep[k]; // #3163 — composited and placed before the primary's run; msh: its restricting solid (#3802)
           setStage(el);
           await new Promise((r) => setTimeout(r, 0));
           if (!mp.length) { members.push({ ...memberSummary(el, u, [], 0), cells: [], cap: mCap }); continue; }
           const j = sharedIdx.indexOf(k); // #3163 — estimated in the primary's search
           const mMethod = memberMethodOf(el); // #3164 — its own method, or the primary's
           let me;
-          if (j >= 0) me = { cells: sharedRun.cells[j], supportCounts: sharedRun.supportCounts, dominatedCells: sharedRun.dominated, mlsCounts: sharedRun.mlsCounts };
+          if (j >= 0) me = { cells: sharedRun.cells[j], supportCounts: sharedRun.supportCounts, dominatedCells: sharedRun.dominated, mlsCounts: sharedRun.mlsCounts, carry: sharedRun.carry[j] };
           else {
             try {
-              me = await runEstimation("block", mp, { ...baseOpts, method: mMethod /* #3164 */, ...(mMethod === "ok" ? { variogram: { model: vgModel } } : {}), ...(mMethod === "ok" && !weakOkMembers.current.has(el) ? { askOnWeakFit: true } : {}) /* #4857 */, ...(mUns.length ? { unsampledPoints: mUns } : {}) }, { onProgress: (f) => setProgress(share * (1 + ownRuns + f)), signal: ac.signal });
+              me = await runEstimation("block", mp, { ...baseOpts, method: mMethod /* #3164 */, ...(mMethod === "ok" ? { variogram: { model: vgModel } } : {}), ...(mMethod === "ok" && !weakOkMembers.current.has(el) ? { askOnWeakFit: true } : {}) /* #4857 */, ...(mUns.length ? { unsampledPoints: mUns } : {}), carry: true, ...(msh?.solid ? { carryInside: msh.solid } : {}) /* #6096 */ }, { onProgress: (f) => setProgress(share * (1 + ownRuns + f)), signal: ac.signal });
             } catch (err) {
               if (err.cancelled) throw err;
               if (err.weakFit) throw Object.assign(err, { weakFit: { ...err.weakFit, element: el, unit: u } }); // #4857
@@ -1018,10 +1017,15 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
           const mAudit = mCap != null ? capAudit(srcAssays, el, u, elementUnits, mCap) : null;
           let supportCounts = me.supportCounts, dominated = me.dominatedCells;
           if (t.dropped) { const rt = retallyKeptCells(t.cells, { method: mMethod /* #3164 */, supportCounts, dropUnsupported: !!inShell }); if (rt.supportCounts) supportCounts = rt.supportCounts; dominated = rt.dominatedCells; }
+          await new Promise((r) => setTimeout(r, 0));
+          const mKept = cutGround && cutGround !== groundAt ? t.cells.reduce((n, c) => n + (isAir(c.z, groundAt(c.x, c.y)) ? 1 : 0), 0) : 0;
           const mParams = { ...params };
           for (const key of MEMBER_OWN_KEYS) delete mParams[key];
           Object.assign(mParams, {
             ...(mFar ? { farShare: mFar } : {}), ...(mPierced ? { drilledBlocks: mPierced } : {}), ...(meanRecord(mCheck) ? { estimateCheck: meanRecord(mCheck) } : {}), ownChecks: true, // #6077 — its own, not the primary's
+            // TASKS.csv #6096 — so are the composites' grades and the metal they carry, its holes, what its compositing left out, how it was kriged (with no drift) and its blocks above the collars
+            ...metalRecord(el, mp, me.carry, msh?.name), holeIds: [...new Set(mp.map((q) => q.hole_id))], composited: useComposites, compositeLengthM: useComposites ? compositeLength : null, minCoverage: useComposites ? minCoverage : null,
+            ...(mCov.leftOut > 0 ? { readingsUnderCoverage: `${mCov.leftOut} of ${mCov.readings} readings in no composite with at least ${Math.round(minCoverage * 100)} % coverage` } : {}), ...(mMethod === "ok" ? { varianceScale: "data units" } : {}), ...(mKept ? { keptAboveCollarSurface: mKept } : {}),
             element: el, unit: u, method: mMethod /* #3164 */, capValue: mCap, capUnit: mCap != null ? u : null, ...(mAudit ? { capAudit: mAudit } : {}), samplePoints: mp.length, ...unsM.params(fm), unsampledDrillPoints: mUns.length, ...limitRecord(el) /* #5582 */, // cap: #3271
             ...(me.variogram ? { variogram: { ...me.variogram, frame: params.variogram?.frame || (trend ? `in the trend "${trend.name}" frame: the range is along its major axis` : "isotropic") /* #3164: a kriged member of a non-kriged run */ }, krigingBlocks: me.okCounts } : {}), ...(me.mlsCounts ? { mlsBlocks: me.mlsCounts } : {}),
             ...(dominated ? { effectivelyOneHoleBlocks: dominated } : {}),
@@ -1037,7 +1041,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
         if (!(await landed(job))) { abortRef.current = null; setProgress(null); setStage(null); setRunning(false); job.end(); return; }
         resultProject.current = { key: job.key };
         const withBlocks = members.filter((m) => m.cells.length);
-        if (withBlocks.length) { const set = setRecord(newSetId(), symbol, withBlocks.map((m) => m.element)); params.set = set; for (const m of withBlocks) { m.params.set = set; if (!m.params.holeIds) m.params.holeIds = params.holeIds; /* #3595 */ } }
+        if (withBlocks.length) { const set = setRecord(newSetId(), symbol, withBlocks.map((m) => m.element)); params.set = set; for (const m of withBlocks) m.params.set = set; }
         // TASKS.csv #4963 — the hole-out check runs on this run's composites and settings (its fitted variogram, not a refit)
         const cvRun = { points: estPts, opts: { ...baseOpts, ...(method === "ok" ? { variogram: est.variogram || { model: vgUse }, ...(est.drift ? { drift } : {}) /* #4964 */ } : {}), ...(highGrade ? { highGrade: { ...highGrade, radiusM: highGradeRadiusM } } : {}), ...(logInfo ? { log10: true } : {}) /* #5382 */, ...(alongRun?.made ? { surface: { ...alongRun.surface, made: alongRun.made } } : {}) /* #5990 */ }, back: logInfo ? unlogValue : null, grid: est.grid, trim: (cells, signal) => trimLikeSliced(cells, { inShell, inArea, groundAt: cutGround }, { signal }).then((t) => t.cells) /* #6055 */ };
         setResult({ ...est, params, members, volumes /* #5613 */, solidWithheld: shellInfo?.withheldText || null /* #5720 */, nnCells: nnCheck /* #3060 */, checkPoints: points, cvRun, compositingSkipped, coverageLeftOut: coverageStats.leftOut > 0 ? { leftOut: coverageStats.leftOut, readings: coverageStats.readings, minCoverage } : null /* #3269 */, samplePointCount: points.length, outsideShell: shellInfo?.samplesOutside || 0 /* #5680 */, noCodeComposites: domainKey ? points.filter((p) => p.domain == null).length : 0 /* #2541 */, droppedCount: dropped, clampedCount: clamped, beyondTraceCount: beyondTrace, rawStats, intervalCount: intervals.length });

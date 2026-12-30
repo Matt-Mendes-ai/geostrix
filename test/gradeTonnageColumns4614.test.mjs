@@ -71,6 +71,12 @@ test("#4614 every Grade-tonnage table: the header counts the cells of every row,
   for (const col of ["Interpolated", "Beyond the samples", "Tonnes", "Composites / blocks", "From the log", "Mean Pb"]) assert.ok(main.headText.includes(col), `main table has ${col}`);
   assert.ok(bench.headText.includes("Interpolated") && bench.headText.includes("Mean Pb"), "the bench table has its support and member columns");
   // #5779: tonnes and grade first, in view at once (#4214 had the support before them, when the tonnes were behind a scroll bar)
+  // TASKS.csv #6096 — a set saved before: the other element's own composites are not recorded, said once beside all the rows
+  const pbAlone = { ...setModels[1], params: { ...model.params, element: "Pb", set: { id: "s1", elements: ["Zn", "Pb"], primary: "Zn" }, metalCarriers: { halfFrom: 9, composites: 800 }, estimateCheck: { departPct: 12.4 } } };
+  const old = renderToStaticMarkup(h(StoreProvider, null, h(M, { model: pbAlone, epsg: 32609, onClose: () => {}, setModels })));
+  assert.equal((old.match(/data-not-recorded="" rowSpan="\d+"[^>]*>Not recorded</gi) || []).length, 1); assert.doesNotMatch(old, /Half (of )?the metal is in|nearest-neighbour model/); assert.match(old, /Not recorded for Pb/);
+  const ot = tables(old).find((x) => /Cut-off/.test(x.headText)); assert.deepEqual(ot.rows.map((n) => ot.header - n), ot.rows.map((_, i) => (i ? 1 : 0)), "one cell spans them");
+  assert.match(html, /Composites \/ blocks/); assert.doesNotMatch(html, /Not recorded/);
   const order = main.headText.split("|").filter(Boolean);
   assert.equal(order[1], "Tonnes"); assert.ok(order.indexOf("Mean grade (%)") === 2 && order.indexOf("Blocks") < order.indexOf("Interpolated"));
 });

@@ -11158,7 +11158,7 @@
   "An earlier assay table ({rows} rows) is too large to keep in the older undo steps: undoing that far leaves the assays as they were later.": "Une table d'analyses antérieure ({rows} lignes) est trop volumineuse pour être gardée dans les anciennes étapes d'annulation : annuler jusque-là laisse les analyses telles qu'elles étaient plus tard.",
   "Drag to move": "Faites glisser pour déplacer",
   "cells of about {v} m along the trend": "cellules d'environ {v} m selon la tendance",
-  "Show the first 30": "Afficher les 30 premiers",
+  "Show first 30": "Afficher les 30 premiers",
   "No density typed for {list}: their blocks take the default ({rho} t/m³).": "Aucune densité saisie pour {list} : leurs blocs prennent la valeur par défaut ({rho} t/m³).",
   "{n} block(s) of this model take this code": "{n} bloc(s) de ce modèle prennent ce code",
   "No block of this model takes this code": "Aucun bloc de ce modèle ne prend ce code",
@@ -17848,8 +17848,8 @@
   "by share inside": "par la part à l'intérieur",
   "by centre": "par le centre",
   "Bench table cut-off": "Coupure des gradins",
-  "No density: weighted by volume, no tonnes.": "Sans densité : pondéré par le volume, sans tonnes.",
-  "* mean over the blocks with a value.": "* moyenne sur les blocs ayant une valeur.",
+  "No density: volume-weighted, no tonnes.": "Sans densité : pondéré par le volume, sans tonnes.",
+  "* mean of blocks with a value.": "* moyenne sur les blocs ayant une valeur.",
   "Partial blocks: filled share only.": "Blocs partiels : part remplie seulement.",
   "Blocks with none need a Density.": "Les blocs sans densité en ont besoin d'une.",
   "Inside \"{name}\": {a} wholly, {b} by their share, {c} outside.": "Dans « {name} » : {a} entiers, {b} selon leur part, {c} dehors.",
@@ -19115,5 +19115,6 @@
   "Holes not scored": "Sondages non évalués",
   "Elevation from": "Origine de l'élévation",
   "Targets and reasons": "Cibles et motifs",
-  "Page {n} of {of}": "Page {n} de {of}"
+  "Page {n} of {of}": "Page {n} de {of}",
+  "Not recorded for {el}: its composites and checks. Run the estimate again to have them.": "Non enregistré pour {el} : ses composites et ses contrôles. Relancez l'estimation pour les obtenir."
 }
