@@ -1011,8 +1011,8 @@ class ImplicitModelResponse(BaseModel):
     evaluated: List[int] | None = None
     # TASKS.csv #1054 — for each fault, the surfaces it offsets as GemPy applied them (from its fault-relations matrix)
     fault_offsets: Dict[str, List[str]] | None = None
-    # TASKS.csv #5528 / #5529 — surfaces meshed on a grid of our own instead of GemPy's octree: "split" at the faults that offset them, "filled" where
-    # GemPy's mesh had a hole; "ramped": still one sheet through the fault (its step could not be read)
+    # TASKS.csv #5528 / #5529 / #6108 — surfaces meshed on a grid of our own instead of GemPy's octree: "split" at the faults that offset them, "cut" on the younger
+    # unconformity that ends them, "filled" where GemPy's mesh had a hole; "ramped": still one sheet through the fault (its step could not be read)
     remeshed: Dict[str, List[str]] | None = None
 
 
@@ -1286,7 +1286,7 @@ def implicit_model(req: ImplicitModelRequest) -> ImplicitModelResponse:
     # position" hack — each StructuralElement carries its own .name, so surfaces are matched back to
     # the caller's names directly instead of assuming a specific reversal always holds.
     by_name = {el.name: el for el in model.structural_frame.structural_elements if el.vertices is not None}
-    # TASKS.csv #5528 / #5529 — the tops a fault offsets, broken at the fault, and a top GemPy's own mesh left a hole in (app/faultmesh.py). GemPy's mesh
+    # TASKS.csv #5528 / #5529 — the tops a fault offsets, broken at the fault, and a top GemPy's own mesh left a hole in (app/faultmesh.py); #6108 — and an older top, ended on the unconformity that cuts it. GemPy's mesh
     # stays wherever that cannot be done; it never fails the run.
     better, meshed = {}, {}
     try:
@@ -1304,7 +1304,7 @@ def implicit_model(req: ImplicitModelRequest) -> ImplicitModelResponse:
                                 {n: (np.asarray(el.vertices), np.asarray(el.edges)) for n, el in by_name.items()})
     except Exception as err:  # noqa: BLE001
         print(f"[implicit] surfaces kept as GemPy meshed them: {err!r}", flush=True)
-        meshed = {"split": [], "filled": [], "ramped": [s.name for s in req.surfaces] if req.faults else []}
+        meshed = {"split": [], "filled": [], "cut": [], "ramped": [s.name for s in req.surfaces] if req.faults else []}
     out = []
     for surf in list(req.faults) + list(req.surfaces):  # #360: fault meshes come back too
         el = by_name.get(surf.name)

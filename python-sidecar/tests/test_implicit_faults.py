@@ -43,7 +43,7 @@ def test_fault_offsets_the_contact():
     # TASKS.csv #5528 — and the surface itself is broken there: two flat sheets that reach the fault, nothing strung between them (it had 32 vertices there)
     top = faulted.surfaces[1]
     v, f = np.asarray(top.vertices), np.asarray(top.faces)
-    assert faulted.remeshed == {"split": ["top"], "filled": [], "ramped": []} and plain.remeshed == {"split": [], "filled": ["top"], "ramped": []}, (faulted.remeshed, plain.remeshed)
+    assert faulted.remeshed == {"split": ["top"], "filled": [], "cut": [], "ramped": []} and plain.remeshed == {"split": [], "filled": ["top"], "cut": [], "ramped": []}, (faulted.remeshed, plain.remeshed)
     # #5529 — without the fault GemPy's own mesh had a 67 x 67 m hole at (517, 517) where the field crosses the contact's value: filled
     p, g = np.asarray(plain.surfaces[0].vertices), np.asarray(plain.surfaces[0].faces)
     assert abs(np.cross(p[g[:, 1]] - p[g[:, 0]], p[g[:, 2]] - p[g[:, 0]])[:, 2].sum() / 2 - 1e6) < 1, "one sheet over the whole box"

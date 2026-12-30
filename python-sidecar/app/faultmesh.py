@@ -4,7 +4,8 @@ GemPy meshes each surface by dual contouring on its own octree (62 m voxels for 
 vertex for both sides, so a top came back as one sheet that bends down through the fault: 11-14 m off on average within 50 m of it, up to 38 m.
 The field itself is right on both sides: GemPy adds a constant to it on one side of each fault. So here, for each side: take that constant out (measured from
 the field), which leaves a field that runs smoothly on past the fault, mesh it on a regular grid of nodes solved with the block (mesh_grid), and cut the sheet at the fault
-surface. The erosion between groups (each younger group's lowest surface) cuts it the same way.
+surface. The erosion between groups (each younger group's lowest surface) cuts it the same way. TASKS.csv #6108: so an older top that a younger unconformity cuts
+off inside the box is meshed here too: GemPy drops or keeps whole voxels there, and the top ended up to a voxel past the unconformity or short of it.
 Pure numpy; coordinates are the request's own."""
 from itertools import product
 
@@ -78,12 +79,15 @@ def _at(f, P):
 
 
 def _cut(V, F, keep):
-    """The part of the mesh where keep (a value at every vertex) is >= 0; new vertices where it is 0."""
-    k = np.where(np.abs(keep) < 1e-12, 0.0, keep)
+    """The part of the mesh where keep (a value at every vertex) is >= 0; new vertices where it is 0. #6108: a triangle that only touches the line from
+    outside leaves nothing (they came out as triangles without area, all along the box's sides), and a corner on the line is its own cut. On the line: to a ten-millionth of the mesh's reach (0.1 mm in 1 km), as the
+    solver's rounding leaves the box's sides."""
+    k = np.where(np.abs(keep) <= 1e-7 * np.abs(keep).max(), 0.0, keep)
     inside = k[F] >= 0
     n = inside.sum(1)
     if (n == 3).all():
         return V, F
+    n = np.where((n < 3) & ~(k[F] > 0).any(1), 0, n)
     one, two = n == 1, n == 2
     turn = lambda T, first: T[np.arange(len(T))[:, None], (first[:, None] + np.arange(3)) % 3]  # noqa: E731
     A, B = turn(F[one], np.argmax(inside[one], 1)), turn(F[two], np.argmin(inside[two], 1))  # A: its first corner is in; B: its first is out
@@ -92,9 +96,14 @@ def _cut(V, F, keep):
     e, at = np.unique(e, axis=0, return_inverse=True)
     at = at.reshape(-1) + len(V)
     t = (k[e[:, 0]] / (k[e[:, 0]] - k[e[:, 1]]))[:, None]
-    a1, a2, b1, b2 = np.split(at, np.cumsum([len(A), len(A), len(B)]))
-    return np.vstack([V, V[e[:, 0]] + t * (V[e[:, 1]] - V[e[:, 0]])]), np.concatenate([
-        F[n == 3], np.stack([A[:, 0], a1, a2], 1), np.stack([b1, B[:, 1], B[:, 2]], 1), np.stack([b1, B[:, 2], b2], 1)])
+    own = np.where(k[e[:, 0]] == 0, e[:, 0], np.where(k[e[:, 1]] == 0, e[:, 1], len(V) + np.arange(len(e))))
+    a1, a2, b1, b2 = np.split(own[at - len(V)], np.cumsum([len(A), len(A), len(B)]))
+    G = np.concatenate([F[n == 3], np.stack([A[:, 0], a1, a2], 1), np.stack([b1, B[:, 1], B[:, 2]], 1), np.stack([b1, B[:, 2], b2], 1)])
+    return np.vstack([V, V[e[:, 0]] + t * (V[e[:, 1]] - V[e[:, 0]])]), G[(G[:, 0] != G[:, 1]) & (G[:, 1] != G[:, 2]) & (G[:, 0] != G[:, 2])]
+
+
+def _area(V, F):
+    return 0.5 * float(np.linalg.norm(np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]), axis=1).sum())
 
 
 def _jump(f, side, others):
@@ -211,7 +220,8 @@ def _inner_patch(a):
 def faulted_meshes(groups, relations, extent, resolution, also=()):
     """groups: in GemPy's order, [{ "fault": bool, "names": [...], "field": the scalar field on the dense grid (x, y, z), "iso": one value per name }].
     relations[i][j]: group i (a fault) offsets group j; also: names of surfaces to mesh here without one (#5529).
-    -> { surface name: (vertices, triangles) } for the surfaces a fault offsets, and the names of those whose faults' steps cannot be read from the field (the caller keeps GemPy's own mesh)."""
+    -> { surface name: (vertices, triangles) } for the surfaces a fault offsets and those a younger group cuts off inside the box (#6108), and the names of
+    those whose faults' steps cannot be read from the field (the caller keeps GemPy's own mesh)."""
     ext = np.asarray(extent, float).reshape(3, 2)
     res = np.asarray(resolution, int)
     if min(res) < 4:
@@ -233,7 +243,8 @@ def faulted_meshes(groups, relations, extent, resolution, also=()):
     out, unread = {}, []
     for j, g in enumerate(groups):
         younger = _young_first(groups, j)
-        if g["fault"] or not (hit[j] or set(also) & set(g["names"])):
+        asked = bool(hit[j] or set(also) & set(g["names"]))
+        if g["fault"] or not (asked or younger):
             continue
         need = set(hit[j]).union(*[hit[k] for k in younger]) if younger else set(hit[j])
         while True:  # the faults that offset those faults
@@ -243,16 +254,14 @@ def faulted_meshes(groups, relations, extent, resolution, also=()):
             need = more
         need = sorted(need)
         if any(jump[i, k] is None for k in [j, *younger, *need] for i in hit[k]):
-            unread += g["names"]
+            unread += g["names"] if asked else []
             continue
         codes = sum(side[i].astype(int) << b for b, i in enumerate(need))
         combos = []
         for c in np.unique(codes):  # with the nodes on or beside this side of the faults
             combos.append(({i: bool(c >> b & 1) for b, i in enumerate(need)}, _grown(np.pad(codes == c, 2, mode="edge")) if need else None))
         for name, iso in zip(g["names"], g["iso"]):
-            if not hit[j] and name not in also:
-                continue
-            Vs, Fs, at = [], [], 0
+            Vs, Fs, at, lost = [], [], 0, 0.0
             for combo, near in combos:
                 V, F = _net(smooth(j, combo) - iso, near)
                 for a in range(3):  # to the faces of the box: 1.5 nodes in from the padding's edge
@@ -263,9 +272,11 @@ def faulted_meshes(groups, relations, extent, resolution, also=()):
                     if len(F):
                         d = _at(smooth(i, combo), V) - groups[i]["iso"][0]
                         V, F = _cut(V, F, d if combo[i] else -d)
+                whole = _area(V, F)
                 for k in younger:
                     if len(F):
                         V, F = _cut(V, F, min(groups[k]["iso"]) - _at(smooth(k, combo), V))
+                lost += whole - _area(V, F)
                 if not len(F):
                     continue
                 used, F = np.unique(F, return_inverse=True)
@@ -274,7 +285,7 @@ def faulted_meshes(groups, relations, extent, resolution, also=()):
                 Vs.append(V[used])
                 Fs.append(F + at)
                 at += len(used)
-            if Vs:
+            if Vs and (hit[j] or name in also or lost > 0.1):  # a tenth of a cell: more than a top that just touches the younger one
                 out[name] = (ext[:, 0] + (np.concatenate(Vs) - 1.5) * cell, np.concatenate(Fs))
     return out, unread
 
@@ -292,9 +303,10 @@ def mesh_grid(extent, resolution, detail):
 
 
 def remesh(outputs, at, groups, relations, extent, resolution, meshes):
-    """The surfaces of a solved model that are better meshed here than by GemPy: those a fault offsets (#5528) and those with a hole (#5529).
+    """The surfaces of a solved model that are better meshed here than by GemPy: those a fault offsets (#5528), those with a hole (#5529) and
+    those a younger unconformity cuts off (#6108); a top nothing cuts, and every top of a conformable stack (one group), stays GemPy's.
     outputs: the solution's first octree level, one per group; at: where the nodes of mesh_grid lie in its fields; groups: [(is a fault, [names])] in GemPy's
-    order. -> ({ name: (vertices, triangles) }, { "split": [names], "filled": [names], "ramped": [names] }); ramped: offset by a fault, but left as GemPy
+    order. -> ({ name: (vertices, triangles) }, { "split": [names], "filled": [names], "cut": [names], "ramped": [names] }); ramped: offset by a fault, but left as GemPy
     drew it because the fault's step could not be read."""
     res = np.asarray(resolution, int)
     gs = [{"fault": f, "names": names, "field": np.asarray(o.exported_fields.scalar_field, float)[at], "iso": [float(v) for v in np.asarray(o.scalar_field_at_sp)]}
@@ -305,4 +317,6 @@ def remesh(outputs, at, groups, relations, extent, resolution, meshes):
     hit = _steps(gs, [g["field"].reshape(tuple(res)) for g in gs], relations, (ext[:, 1] - ext[:, 0]) / res)[1]
     torn = torn_surfaces(gs, extent, res, meshes, [j for j in hit if hit[j]])
     new, unread = faulted_meshes(gs, relations, extent, res, also=torn)
-    return new, {"split": [n for n in new if n not in torn], "filled": [n for n in torn if n in new], "ramped": [n for n in unread if n in meshes]}
+    moved = {n for j in hit if hit[j] for n in gs[j]["names"]}
+    return new, {"split": [n for n in new if n in moved], "filled": [n for n in torn if n in new], "cut": [n for n in new if n not in moved and n not in torn],
+                 "ramped": [n for n in unread if n in meshes]}
