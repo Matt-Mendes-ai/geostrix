@@ -35,7 +35,18 @@ const endsOf = (svg) => ["start", "end"].map((a) => new RegExp(`<text x="[^"]*" 
 
 test("#6046 (2) the letters of the plan at the ends, each at its own end, with the direction", () => {
   const source = planSectionSource(LINES, []);
-  assert.deepEqual(LINES.map((s) => endsOf(draw(picOf(sheetOf(s)), source))), [["A (W)", "A′ (E)"], ["B′ (W)", "B (E)"], ["C (SW)", "C′ (NE)"], ["D′ (S)", "D (N)"]]);
+  assert.deepEqual(LINES.map((s) => endsOf(draw(picOf(sheetOf(s)), source))), [["A (W)", "A′ (E)"], ["B (W)", "B′ (E)"], ["C (SW)", "C′ (NE)"], ["D (S)", "D′ (N)"]]);
+});
+
+// Matt, 2026-12-29: "yes" to A on the left of every new sheet, whichever end the line was drawn from; the plan's A stands at that same end
+test("#6046 a new plan puts the first letter at the end a new section sheet has on its left; a sheet made before keeps its ends", () => {
+  const source = planSectionSource(LINES, []), firstAt = (plan) => planSectionLines(source, plan).map((s) => { const [a, b] = s.letters; return Math.abs(b.x - a.x) >= Math.abs(b.y - a.y) ? (a.x < b.x ? "west" : "east") : a.y > b.y ? "south" : "north"; });
+  const plan = planOf(), { leftFirst, ...before } = plan;
+  assert.ok(leftFirst); assert.deepEqual(firstAt(plan), ["west", "west", "west", "south"]); assert.deepEqual(firstAt(before), ["west", "east", "west", "north"]);
+  const old = sheetOf(LINES[1]).map(({ leftFirst: _, ...e }) => e);
+  assert.deepEqual(endsOf(draw(picOf(old), source)), ["B′ (W)", "B (E)"]);
+  const other = (els) => refitSheet(els, { kind: "section", stamp: 1, frame: 2 }, { size: "a4", orientation: "landscape" }, { size: "a3", orientation: "landscape" }, { presets: PRESETS }).elements;
+  assert.deepEqual([old, sheetOf(LINES[1])].map((els) => endsOf(draw(picOf(other(els)), source))), [["B′ (W)", "B (E)"], ["B (W)", "B′ (E)"]], "each keeps its way on another paper");
 });
 
 test("#6046 (2) turned round, the letters stay at their ends of the line", () => {
@@ -65,6 +76,7 @@ test("#6046 (2) a fence: the eight lines a plan shows have the first letters, an
 test("#6046 (2) the line is found by its place when the picture has no section of that name, and a line that is gone has directions only", () => {
   const source = planSectionSource(LINES, []);
   assert.deepEqual(sectionEndNames(source, { ax: 1000, ay: 5300, bx: 1400, by: 5300 }, "other"), ["B′", "B"]);
+  assert.deepEqual(sectionEndNames(source, { ax: 1000, ay: 5300, bx: 1400, by: 5300 }, "other", true), ["B", "B′"]);
   assert.equal(sectionEndNames(source, { ax: 0, ay: 0, bx: 9, by: 9 }, "other"), null);
   assert.deepEqual(endsOf(draw(picOf(sheetOf(LINES[2])), [])), ["SW", "NE"]);
 });

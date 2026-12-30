@@ -133,7 +133,7 @@ function roomForInset(fit, collars, traces, { w, h }) {
 function framedPlan({ format, credit, collars, traces, legendItems, presets, stamp, onlyChecked, layers, results, logo, projectName }) {
   const { drawing } = sheetFrameRects(format, { credit, project: projectName }), fit = fitDrillPlan(collars, drawing.w, drawing.h, presets, traces);
   if (!fit) return null;
-  const plan = { id: `drillplan_${stamp}`, type: "drillplan", x: drawing.x, y: drawing.y, w: Math.round(drawing.w), h: Math.round(drawing.h), labels: "all", letters: "project" /* #6046 */, framed: 2, fontPt: 7, frameWidth: 1, scale: fit.scale, centre: roomForInset(fit, collars, traces, drawing), ...planSettings(onlyChecked, layers, results) };
+  const plan = { id: `drillplan_${stamp}`, type: "drillplan", x: drawing.x, y: drawing.y, w: Math.round(drawing.w), h: Math.round(drawing.h), labels: "all", letters: "project", leftFirst: true /* #6046 */, framed: 2, fontPt: 7, frameWidth: 1, scale: fit.scale, centre: roomForInset(fit, collars, traces, drawing), ...planSettings(onlyChecked, layers, results) };
   const [box, ...items] = sheetBoxElements({ format, credit, stamp, figure: `${sheetText("Drill plan")} {scale}`, project: projectName, notes: true, logo, key: legendItems, keyHeight: 40 + 8 + legendItems.reduce((n, it) => n + legendRowH(it), 0) });
   return { elements: tieStarterFurniture([box, plan, ...items], plan) };
 }
@@ -146,10 +146,11 @@ function framedPlan({ format, credit, collars, traces, legendItems, presets, sta
 // (its 'Looking ...' is the label in the north arrow's place).
 export const SHEET_KEY_MAX = 260; // #4281 — page px
 export const sheetSectionTitle = (label) => String(label || "cross-section").replace(/\s*·\s*Looking [^·]*$/, "");
-// letters: "project" on a new sheet (its ends named as on the plan, its box in the reader's language: #6046); a sheet laid out again keeps its own
-export function sectionSheet({ format = null, credit = "", source, presets, stamp = 0, framed = 0, logo = null, projectName = null, letters = "project" }) {
+// letters: "project" on a new sheet (its ends named as on the plan, its box in the reader's language: #6046); a sheet laid out again keeps its own.
+// leftFirst: the line's A at the end a new sheet has on its left, whichever end it was drawn from (Matt, 2026-12-29); a sheet without it: A where the line starts
+export function sectionSheet({ format = null, credit = "", source, presets, stamp = 0, framed = 0, logo = null, projectName = null, letters = "project", leftFirst = true }) {
   if (!isSectionImage(source)) return null;
-  if (framed === 2) return framedSection({ format, credit, source: { ...source, letters }, presets, stamp, logo, projectName }); // #5705
+  if (framed === 2) return framedSection({ format, credit, source: { ...source, letters, leftFirst }, presets, stamp, logo, projectName }); // #5705
   const title = `{project}: ${sheetSectionTitle(source.label)}`, items = source.legendItems || [], box = items.length ? legendBoxSize(items) : null;
   // a key beside the picture is at most KEY_MAX wide: a long group heading (a layer's file name) wraps in its box instead of taking the picture's room;
   // the box is as tall as the wrapped heading lines need
@@ -286,7 +287,7 @@ export function sheetLayout(sheet, { format, credit = "", elements = [], collars
     const plan = by(`drillplan_${stamp}`);
     return plan ? planSheet({ format, credit, collars, traces, legendItems: by(`legend_${stamp}`)?.items || [], presets, stamp, onlyChecked: !!plan.onlyChecked, framed: sheet.frame, logo, projectName })?.elements || null : null;
   }
-  if (sheet?.kind === "section") { const src = by(`image_${stamp}`); return src ? sectionSheet({ format, credit, source: src, presets, stamp, framed: sheet.frame, logo, projectName, letters: src.letters })?.elements || null : null; }
+  if (sheet?.kind === "section") { const src = by(`image_${stamp}`); return src ? sectionSheet({ format, credit, source: src, presets, stamp, framed: sheet.frame, logo, projectName, letters: src.letters, leftFirst: src.leftFirst ?? false })?.elements || null : null; }
   if (sheet?.kind === "log" && sheet.frame === 2) { // #5705: the page's own picture, words and key, in the new paper's frame
     const pic = by(`image_${stamp}`), key = by(`legend_${stamp}`);
     return pic ? framedLogPage({ format, credit, stamp, logo, projectName, pic, figure: by(`sheetname_${stamp}`)?.text || "", facts: by(`sheetlog_${stamp}`)?.text || "", key: key?.items || [] }).elements : null;
