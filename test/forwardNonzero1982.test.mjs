@@ -8,13 +8,13 @@ import { readFileSync } from "node:fs";
 const py = readFileSync(new URL("../python-sidecar/app/geophys/potential.py", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 
 test("forward runs build the simulation on the cells that are non-zero in some model", () => {
-  assert.match(py, /def _forward_nonzero\(method, mesh, actv, st, field, models\):/);
+  assert.match(py, /def _forward_nonzero\(method, mesh, actv, st, field, models, cut=None\):/);
   assert.match(py, /use = actv & np\.any\(np\.vstack\(\[np\.asarray\(m\) != 0 for m in models\]\), axis=0\)/);
   assert.match(py, /_, sim = _survey_and_sim\(method, mesh, use, st, field, "forward_only"\)/);
 });
 
 test("both forward bodies use it; no forward simulation on every active cell is left", () => {
-  assert.match(py, /pred = _forward_nonzero\(method, mesh, actv, st, field, \[mc\]\)\[0\]/);
-  assert.match(py, /preds = _forward_nonzero\(method, mesh, actv, st, field, \[float\(pl\["contrast"\]\) \* f for pl, f in zip\(plates, fracs\)\]\)/);
+  assert.match(py, /pred = _forward_nonzero\(method, mesh, actv, st, field, \[mc\], cut\)\[0\]/);
+  assert.match(py, /preds = _forward_nonzero\(method, mesh, actv, st, field, \[float\(pl\["contrast"\]\) \* f for pl, f in zip\(plates, fracs\)\], cut\)/);
   assert.ok(!py.includes('_survey_and_sim(method, mesh, actv, st, field, "forward_only")'));
 });
