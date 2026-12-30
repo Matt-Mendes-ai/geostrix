@@ -45,7 +45,7 @@ const ModelCard = ({ m }) => {
       <div style={quiet}>{pieces([...(m.names?.length > 1 ? [m.names.join(", ")] : []), ...madeFrom(m)], " · ")}</div>
       {facts.filter((f) => f.value && f.id !== said).map((f) => <Figure key={f.id} value={f.value} tone={f.warn ? "warn" : null}>{f.label}</Figure>)}
       {m.checks?.length > 0 && <Checks checks={m.checks} />}
-      {m.checks?.length === 0 && <div style={{ ...sm, color: "var(--color-text-muted)" }}>{tr("Not checked")}</div>}
+      {m.checks?.length === 0 && <div style={{ ...sm, color: "var(--color-text-muted)" }}>{m.facts ? tr("Hole-out check: not done") : tr("Not checked")}</div>}
       {scored && <div style={{ ...quiet, marginTop: -4 }}>{tr("Scored on {of}.", { of: scoredText(scored) })}</div>}
       {missing.length > 0 && <div style={{ ...sm, color: "var(--color-text-muted)" }}>{tr("Not recorded: {list}.", { list: missing.map((f) => lower(f.label)).join(", ") })}</div>}
       {limit && <div style={quiet}>{limit}.</div>}

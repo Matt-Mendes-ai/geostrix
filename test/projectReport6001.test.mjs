@@ -72,7 +72,7 @@ test("a drill program's hole says its place, its cut-off and its count; one plan
   assert.equal(W.originText(old, { programs }).line, "Drill program, hole 2 of 2"); assert.equal(W.originText(hole({ programId: "gone" }), { programs }).line, "Drill program");
 });
 
-test("each model's own checks, its limit, and 'Not checked' where none was run; no volume, tonnage or mean grade anywhere", () => {
+test("each model's own checks, its limit, and what was not checked where none was run; no volume, tonnage or mean grade anywhere", () => {
   const { models } = M.reportModels({ generatedSurfaces: [shell(), envelope], voxelModels: [estimate(), { ...estimate({ holeOutCheck: undefined, capAudit: undefined, capValue: null, assayStamp: "1:old" }), id: "v2", name: "Second" }], stamp: "9:aa" });
   assert.deepEqual(models.map((m) => [m.name, T.kindText(m), T.madeFrom(m).join(" · "), T.limitText(m), m.stale]), [
     ["Au > 1 g/t shell", "Grade shell", "Au ≥ 1 g/t · 6,451 composites of 2 m · cap 4.76 g/t · IDW² · cells 20 m", "Kept within 30 m of its composites ≥ 1 g/t", false],
@@ -83,9 +83,11 @@ test("each model's own checks, its limit, and 'Not checked' where none was run; 
     [["Composites ≥ 1 g/t inside it", "156", "285 composites ≥ 1 g/t"], ["Surface with samples on every side", "96 %", "Its surface"], ["Volume that rests on one hole", "22 %", "Its volume"]],
     [["SCH samples inside it", "3,894", "5,258 SCH samples"]],
     [["Hole-out check, typical error", "0.615 g/t", "1,184 of 6,451 composites, 40 of 62 holes"], ["Plain average of the other holes", "0.655 g/t", "The same composites"]],
-    [["Not checked", "", ""]]]);
+    [["Hole-out check: not done", "", ""]]]);
   const html = tab({ tab: "models", facts: { models, earlier: 1, inversions: 3, ctx: { holes: [] } } });
-  assert.ok(html.indexOf("Not a resource estimate") < html.indexOf("Au &gt; 1 g/t shell"), "said at the top"); assert.match(html, /156 of 285/); assert.match(html, /Earlier runs not listed: 1\./); assert.match(html, /Geophysical inversions not listed: 3\./); assert.match(html, /Assays changed since/); assert.match(html, />Not checked</);
+  assert.ok(html.indexOf("Not a resource estimate") < html.indexOf("Au &gt; 1 g/t shell"), "said at the top"); assert.match(html, /156 of 285/); assert.match(html, /Earlier runs not listed: 1\./); assert.match(html, /Geophysical inversions not listed: 3\./); assert.match(html, /Assays changed since/); assert.match(html, />Hole-out check: not done</); assert.doesNotMatch(html, />Not checked</);
+  const bare = M.reportModels({ generatedSurfaces: [shell({ params: { ...shell().params, gradeShellCheck: undefined } }), { id: "h", name: "Horizon", params: { tool: "explicit surface" } }], voxelModels: [{ id: "g", name: "geoML", source: "geoml", params: {} }], stamp: "9:aa" }).models.map((m) => T.checkLines(m)[0]?.check);
+  assert.deepEqual(bare.slice(1), ["Not checked", "Not checked"], "another model has no hole-out check: the general words stay");
   assert.doesNotMatch(html, /1\.66|2,?700,?000|m³|tonnes [^o]/);
 });
 

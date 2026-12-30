@@ -61,7 +61,7 @@ export const missText = (c) => (c.id === "fit" ? named("contactFit") : tr("Typic
 // one model's checks as lines of a table -> [{ check, value, unit, result, of }]: result, the value with its unit; value and unit apart for the CSV
 export function checkLines(m) {
   if (!m.checks) return [];
-  if (!m.checks.length) return [{ check: sheetText("Not checked"), value: "", unit: "", result: "", of: "" }];
+  if (!m.checks.length) return [{ check: m.facts ? sheetText("Hole-out check: not done") /* an estimate has other checks of its own (#6077) */ : sheetText("Not checked"), value: "", unit: "", result: "", of: "" }];
   return m.checks.flatMap((c) => {
     const share = { value: Math.round(100 * c.share), unit: "%", result: pct(c.share || 0) }, grade = { value: figure(c.value), unit: c.unit, result: `${figure(c.value)} ${c.unit}` };
     switch (c.id) {
