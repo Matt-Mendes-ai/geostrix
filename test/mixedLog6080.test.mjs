@@ -9,6 +9,7 @@ import { companionLayers, companionPreset, companionsThere } from "../src/lib/vi
 import { blankShare, skippedRowsText } from "../src/lib/viewer/importHelpers.js";
 import { guessMapping } from "../src/lib/layersImport.js";
 import { parseTableText } from "../src/lib/tabular.js";
+import { buildZip } from "../src/lib/shapefile.js";
 import { dbImportRecord } from "../src/lib/dbImports.js";
 globalThis.window ||= { dispatchEvent() {}, addEventListener() {}, removeEventListener() {} };
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
@@ -54,11 +55,11 @@ test("the same file again: the layers it filled are marked and start unticked; a
     P.openImportModal(file("log.csv", log())); await until(() => S.asked.length === 1);
     await withDialog(S.asked[0]).commitImport();
     assert.deepEqual(filled(S), { magsusc: 18, litho: 24, alt: 24, mnlgy: S.layers.mnlgy.length });
-    const t = parseTableText(log()), list = companionLayers("magsusc", t.headers, t.rows, guessMapping("magsusc", t.headers, t.rows)), at = { layers: S.layers, rows: t.rows, fileName: "log.csv" };
+    const t = parseTableText(log()), list = companionLayers("magsusc", t.headers, t.rows, guessMapping("magsusc", t.headers, t.rows)), at = { layers: S.layers, rows: t.rows };
     assert.deepEqual(companionsThere(list, at), ["litho", "alt", "mnlgy"]);
-    assert.deepEqual(companionsThere(list, { ...at, fileName: "log.csv (2 more queued)" }), ["litho", "alt", "mnlgy"]);
     assert.deepEqual(companionPreset(list, at), { companionsOff: ["litho", "alt", "mnlgy"] });
-    assert.deepEqual(companionsThere(list, { ...at, fileName: "other.csv" }), []);
+    assert.deepEqual(companionsThere(list, at), ["litho", "alt", "mnlgy"], "the rows decide, not the name");
+    assert.deepEqual(companionsThere(list, { ...at, layers: { ...S.layers, litho: [...S.layers.litho, ...S.layers.litho.map((r) => ({ ...r, value: "X", as_logged: undefined, _src: "older.csv" }))] } }), ["litho", "alt", "mnlgy"], "beside another file's rows");
     assert.deepEqual(companionsThere(list, { ...at, layers: { ...S.layers, litho: [] } }), ["alt", "mnlgy"]);
     const fixed = parseTableText(log({ change: (l) => { l[3][3] = "BSLT"; l[4][5] = 2; } }));
     assert.deepEqual(companionsThere(list, { ...at, rows: fixed.rows }), ["alt"], "a corrected code and a corrected amount: both layers stay ticked");
@@ -68,10 +69,38 @@ test("the same file again: the layers it filled are marked and start unticked; a
   });
 });
 
+test("the same rows again, with every layer ticked, are not added twice: under the same name and under another", async () => {
+  await runImport({ collars }, async (P, S, withDialog) => {
+    let before = null;
+    for (const [i, name] of ["log.csv", "log.csv", "log copy.csv"].entries()) {
+      P.openImportModal(file(name, log())); await until(() => S.asked.length === i + 1);
+      await withDialog({ ...S.asked[i], companionsOff: undefined, replaceExisting: true }).commitImport();
+      before ||= filled(S); assert.deepEqual(filled(S), before, `${i + 1}: ${name}`);
+    }
+  });
+});
+
+test("a workbook picked at a tile: one sheet is the tile's layer, several are each what they look like", async () => {
+  const col = (i) => String.fromCharCode(65 + i), cell = (v, i, r) => (typeof v === "number" ? `<c r="${col(i)}${r}"><v>${v}</v></c>` : `<c r="${col(i)}${r}" t="inlineStr"><is><t>${v}</t></is></c>`);
+  const book = (sheets) => new File([buildZip([
+    ["xl/workbook.xml", `<workbook xmlns:r="r"><sheets>${sheets.map(([n], i) => `<sheet name="${n}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join("")}</sheets></workbook>`],
+    ["xl/_rels/workbook.xml.rels", `<Relationships>${sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="ws" Target="worksheets/sheet${i + 1}.xml"/>`).join("")}</Relationships>`],
+    ...sheets.map(([, rows], i) => [`xl/worksheets/sheet${i + 1}.xml`, `<worksheet><sheetData>${rows.map((r, y) => `<row r="${y + 1}">${r.map((v, x) => cell(v, x, y + 1)).join("")}</row>`).join("")}</sheetData></worksheet>`]),
+  ].map(([name, t]) => ({ name, data: new TextEncoder().encode(t) })))], "book.xlsx");
+  const mixed = [HEAD, ...[0, 1, 2, 3].map((i) => ["Q1", i * 5, i * 5 + 5, ROCK[i % 3], "Chl", 1, 1, 2.5])];
+  const one = await runImport({ collars }, async (P, S) => { P.importPicked([book([["Log", mixed]])], "litho", true); await until(() => S.asked.length); });
+  assert.equal(one.asked[0].target, "litho");
+  const two = await runImport({ collars: [], queue: [] }, async (P, S) => {
+    P.importPicked([book([["Collars", [["hole_id", "x", "y", "z", "length"], ["Q1", 500000, 6200000, 100, 60]]], ["Survey", [["hole_id", "depth", "azimuth", "dip"], ["Q1", 0, 10, -60], ["Q1", 30, 11, -60]]]])], "litho", true);
+    await until(() => S.asked.length || S.collars.length);
+  });
+  assert.ok(two.collars.length || two.asked[0]?.target === "collars", "the collars sheet comes in as collars, not as the tile's layer");
+});
+
 test("a log in feet is known again: its depths were stored in metres", () => {
   const rows = [{ h: "Q1", f: "0", t: "10", l: "ANDS" }, { h: "Q1", f: "10", t: "20", l: "RHYL" }], list = [{ target: "litho", column: "l", mapping: { hole_id: "h", from: "f", to: "t", value: "l" } }];
   const layers = { litho: rows.map((r) => ({ hole_id: r.h, from: r.f * 0.3048, to: r.t * 0.3048, value: r.l, _src: "ft.csv" })) };
-  assert.deepEqual(companionsThere(list, { layers, rows, fileName: "ft.csv" }), ["litho"]);
+  assert.deepEqual(companionsThere(list, { layers, rows }), ["litho"]);
 });
 
 test("one closing message for the file: each layer with its column and rows, the lines with no hole ID once and apart", async () => {
@@ -83,6 +112,14 @@ test("one closing message for the file: each layer with its column and rows, the
   assert.equal(said(S).match(/no hole ID/g).length, 1);
   assert.doesNotMatch(said(S), /have a blank LITH CODE|of 224|206 interval/);
   assert.match(loaded[0].text, / 6 interval\(s\) with none of them logged are not in the layer/);
+});
+
+test("behind Details: a blank code and a skipped row are still named, each row once", async () => {
+  const S = await runImport({ collars }, async (P, S, withDialog) => { P.openImportModal(file("log.csv", log({ change: (l) => { l[2][3] = ""; l[3][1] = "x"; } })), "litho"); await until(() => S.asked.length); await withDialog({ ...S.asked[0], companionsOff: ["magsusc", "mnlgy"] }).commitImport(); });
+  const one = S.notices.filter((n) => /Loaded from/.test(n.text ?? n)); assert.equal(one.length, 1);
+  const litho = one[0].text.split("\n").find((t) => /into Lithology/.test(t)), alt = one[0].text.split("\n").find((t) => /into Alteration/.test(t));
+  assert.match(litho, /Skipped 1 of 24 row\(s\): 1 [^;.]*From/); assert.match(litho, /1 of 24 .*blank LITH CODE/); assert.match(alt, /Skipped 1 of 24 row\(s\)/); assert.doesNotMatch(alt, /blank ALTN/);
+  assert.match(one[0].brief, /200 row\(s\) have no hole ID\.$/); assert.doesNotMatch(litho + alt, /no hole ID/);
 });
 
 test("minerals alone: the empty lines are not intervals with nothing logged", async () => {

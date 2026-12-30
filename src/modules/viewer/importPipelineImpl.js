@@ -1578,7 +1578,8 @@ export function makeImportPipeline(ctx, h) {
   const importPicked = (files, as, alone = false) => {
     if (alone) {
       const { files: grouped } = groupShapefileParts(files), name = grouped[0]?.name || "", assays = as === "assays";
-      if (assays && grouped.length === 1 && (DELIMITED.test(name) || isXlsxName(name) || TEXT_FILE.test(name))) return importAsAssays(grouped[0]);
+      if (grouped.length === 1 && isXlsxName(name)) return handleDrop({ preventDefault() {}, dataTransfer: { files } }, as, true); // one sheet is the tile's, several are each what they look like
+      if (assays && grouped.length === 1 && (DELIMITED.test(name) || TEXT_FILE.test(name))) return importAsAssays(grouped[0]);
       if (assays || grouped.length !== 1) return handleDrop({ preventDefault() {}, dataTransfer: { files } });
     }
     if (!files.some((f) => /\.zip$/i.test(f.name))) return pickFiles(files, as);
@@ -1592,7 +1593,7 @@ export function makeImportPipeline(ctx, h) {
     if (grouped.length > 1 || TEXT_FILE.test(grouped[0]?.name || "")) return handleDrop( /* .txt: #5999 */{ preventDefault() {}, dataTransfer: { files } }, as);
     if (grouped[0]) openImportModal(grouped[0], as);
   };
-  const handleDrop = async (e, as) => { // as: #5759, that button's layer
+  const handleDrop = async (e, as, alone = false) => { // as: #5759, that button's layer; alone: #6080, only when it comes to one table
     e.preventDefault(); setDragOver(false);
     // TASKS.csv #5799 — let go on a layer's button: its files are that layer's, as when picked there (they were guessed, two on "+ Add CSV layer" as Lithology)
     const on = e.target?.closest?.("[data-drop-as]")?.dataset.dropAs;
@@ -1733,6 +1734,7 @@ export function makeImportPipeline(ctx, h) {
       if (!files.length) { handOverTabs(later, false); return; }
     }
     if (gone()) return; // #5436
+    if (alone) { if (files.length > 1) as = undefined; else if (as === "assays") { importAsAssays(files[0]); return; } } // #6080
     if (files.length === 1 && !window.gsWatched?.delete(files[0].name) && !later.length /* #5694: the queue says when its window closed */) { openImportModal(files[0], as); return; } // #5232 phase 5: a watched survey file takes the queue's own path (auto-detect, ask only when unsure)
     // TASKS.csv #229 — ignore a second drop-queue start while one is still draining (see
     // importActiveRef's own comment above processImportQueue) instead of stomping the in-flight queue.

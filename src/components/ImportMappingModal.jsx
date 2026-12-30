@@ -82,7 +82,7 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
   const { project: storeProject, layers: storeLayers, goToModule, collars: storeCollars } = useStore(); // #2492; layers: #2893; goToModule: #2848; collars: #2659
   // TASKS.csv #2659 — every id an existing collar at its own position: a per-hole table, whose columns join onto those holes
   const companions = useMemo(() => (modal.logTable ? [] : companionLayers(modal.target, modal.headers || [], modal.allRows || modal.sampleRows || [], modal.mapping)), [modal.target, modal.headers, modal.allRows, modal.sampleRows, modal.mapping, modal.logTable]); // TASKS.csv #5278, #5998 — the file's other columns (Formation beside Lithology, MagSus beside LITH CODE) as those layers too
-  const there = useMemo(() => companionsThere(companions, { layers: storeLayers, rows: modal.allRows || [], fileName: modal.fileName }), [companions, storeLayers, modal.allRows, modal.fileName]); // TASKS.csv #6080
+  const there = useMemo(() => companionsThere(companions, { layers: storeLayers, rows: modal.allRows || [] }), [companions, storeLayers, modal.allRows]); // TASKS.csv #6080
   const perHole = useMemo(() => (modal.target === "collars" ? perHoleJoinOf(modal.allRows || modal.sampleRows || [], modal.mapping, storeCollars) : null), [modal.target, modal.allRows, modal.sampleRows, modal.mapping, storeCollars]);
   const crsUnset = storeProject?.crsSet === false; // TASKS.csv #615
   // TASKS.csv #3302 (from #3209) — true-north azimuths (a gyro survey, or the file says so): the grid convergence at the project's collars, said
