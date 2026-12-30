@@ -80,7 +80,7 @@ export default [
     more: "StrixViewer > Data > Add data, or drop the file on the 3D view. A file name such as litho.csv is a hint; the columns decide. A table that looks like assays opens Geochem's import instead.",
     notFor: [],
     fields: [
-      { name: "What kind of data is this?", gist: "the layer", what: "The layer the rows go to; the dialog pre-selects its best guess.", more: "How to choose: Change it when the guess is wrong." },
+      { name: "What kind of data is this?", gist: "the layer", what: "The layer the rows go to; the dialog pre-selects its best guess.", more: "How to choose: Change it when the guess is wrong. For a log GeoStrix has no layer for, start from Add > Layer > Custom layer (CSV)… in StrixViewer." },
       { name: "Column mapping", gist: "check the highlights", what: "Which column fills each field of the layer; mapped columns are highlighted in the preview.", more: "How to choose: Check them against the preview; pick a column for any required field left empty." },
       { name: "Dip sign", gist: "usually negative", what: "Whether a downward dip is negative (the usual drilling convention) or positive.", more: "How to choose: Import, look at a hole you know: if it points up, choose the other convention." },
       { name: "Azimuths in this file are measured from", gist: "true, grid or magnetic", what: "True, grid or magnetic north; GeoStrix converts them to the project's grid north.", more: "How to choose: Take it from the survey's documentation; give the survey date for magnetic azimuths. Magnetic azimuths are corrected by the declination at the survey date, and every azimuth by the grid convergence at its hole." },

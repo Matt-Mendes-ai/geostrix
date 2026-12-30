@@ -35,7 +35,36 @@ const endsOf = (svg) => ["start", "end"].map((a) => new RegExp(`<text x="[^"]*" 
 
 test("#6046 (2) the letters of the plan at the ends, each at its own end, with the direction", () => {
   const source = planSectionSource(LINES, []);
-  assert.deepEqual(LINES.map((s) => endsOf(draw(picOf(sheetOf(s)), source))), [["A (W)", "A′ (E)"], ["B′ (W)", "B (E)"], ["C (SW)", "C′ (NE)"], ["D′ (S)", "D (N)"]]);
+  assert.deepEqual(LINES.map((s) => endsOf(draw(picOf(sheetOf(s)), source))), [["A (W)", "A′ (E)"], ["B (W)", "B′ (E)"], ["C (SW)", "C′ (NE)"], ["D (S)", "D′ (N)"]]);
+});
+
+// Matt, 2026-12-29: "yes" to A on the left of every new sheet, whichever end the line was drawn from; the plan's A stands at that same end
+test("#6046 a new plan puts the first letter at the end a new section sheet has on its left; a sheet made before keeps its ends", () => {
+  const source = planSectionSource(LINES, []), firstAt = (plan) => planSectionLines(source, plan).map((s) => { const [a, b] = s.letters; return Math.abs(b.x - a.x) >= Math.abs(b.y - a.y) ? (a.x < b.x ? "west" : "east") : a.y > b.y ? "south" : "north"; });
+  const plan = planOf(), { leftFirst, ...before } = plan;
+  assert.ok(leftFirst); assert.deepEqual(firstAt(plan), ["west", "west", "west", "south"]); assert.deepEqual(firstAt(before), ["west", "east", "west", "north"]);
+  const old = sheetOf(LINES[1]).map(({ leftFirst: _, ...e }) => e);
+  assert.deepEqual(endsOf(draw(picOf(old), source)), ["B′ (W)", "B (E)"]);
+  const other = (els) => refitSheet(els, { kind: "section", stamp: 1, frame: 2 }, { size: "a4", orientation: "landscape" }, { size: "a3", orientation: "landscape" }, { presets: PRESETS }).elements;
+  assert.deepEqual([old, sheetOf(LINES[1])].map((els) => endsOf(draw(picOf(other(els)), source))), [["B′ (W)", "B (E)"], ["B (W)", "B′ (E)"]], "each keeps its way on another paper");
+});
+
+test("#6046 whichever end a line starts from, its new sheet reads A ... A′ from the left, and the plan has that A at the same end: east-west, north-south, diagonal, named, fence", () => {
+  const at = [["W", 1000, 5000, 1400, 5000], ["S", 1200, 4900, 1200, 5300], ["SW", 1000, 4900, 1300, 5150], ["NW", 1000, 5200, 1350, 4950], ["SSW", 1050, 4900, 1250, 5290], ["SSE", 1300, 4900, 1100, 5290]];
+  for (const [more, letter] of [[{}, "A"], [{ name: "Section F-F'" }, "F"], [{ groupId: "g" }, "A"]]) for (const [wind, ax, ay, bx, by] of at) for (const back of [false, true]) {
+    const s = back ? line("x", bx, by, ax, ay, more) : line("x", ax, ay, bx, by, more), source = planSectionSource([s], []), what = `${wind} ${JSON.stringify(more)} ${back ? "from the far end" : ""}`;
+    const el = picOf(sheetOf(s)), ends = endsOf(draw(el, source));
+    assert.equal(ends[0], `${letter} (${wind})`, what); assert.ok(ends[1].startsWith(`${letter}′ (`), what);
+    const [a, b] = planSectionLines(source, planOf())[0].letters;
+    assert.deepEqual([a.text, b.text], [letter, `${letter}′`]);
+    assert.ok(Math.hypot(a.x - b.x, a.y - b.y) > 20 && Math.sign(b.x - a.x) === Math.sign(bx - ax) && Math.sign(a.y - b.y) === Math.sign(by - ay), `${what}: the plan's A is at the sheet's left end`);
+  }
+});
+
+test("#6046 two lines on one plan, started from opposite ends: each sheet and the plan agree", () => {
+  const two = [line("e", 1400, 5000, 1000, 5000), line("w", 1000, 5200, 1400, 5200)], source = planSectionSource(two, []);
+  assert.deepEqual(two.map((s) => endsOf(draw(picOf(sheetOf(s)), source))), [["A (W)", "A′ (E)"], ["B (W)", "B′ (E)"]]);
+  assert.deepEqual(planSectionLines(source, planOf()).map((s) => [s.letter, s.letters[0].x < s.letters[1].x]), [["A", true], ["B", true]]);
 });
 
 test("#6046 (2) turned round, the letters stay at their ends of the line", () => {
@@ -65,6 +94,7 @@ test("#6046 (2) a fence: the eight lines a plan shows have the first letters, an
 test("#6046 (2) the line is found by its place when the picture has no section of that name, and a line that is gone has directions only", () => {
   const source = planSectionSource(LINES, []);
   assert.deepEqual(sectionEndNames(source, { ax: 1000, ay: 5300, bx: 1400, by: 5300 }, "other"), ["B′", "B"]);
+  assert.deepEqual(sectionEndNames(source, { ax: 1000, ay: 5300, bx: 1400, by: 5300 }, "other", true), ["B", "B′"]);
   assert.equal(sectionEndNames(source, { ax: 0, ay: 0, bx: 9, by: 9 }, "other"), null);
   assert.deepEqual(endsOf(draw(picOf(sheetOf(LINES[2])), [])), ["SW", "NE"]);
 });

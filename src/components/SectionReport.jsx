@@ -18,6 +18,8 @@ import { wrapText } from "../lib/figureFurniture.js";
 import { compassName, windName, sectionAzimuth, niceStep, ticksIn, topMarks, padGroups, titleCorner, densify, reportIntercepts, placeBoxes, columnBoxes, fillColumn, clearLabels, gridBoxes, leadTo, spreadTies, sheetEndDepths, asideBoxes, sheetBoxes, fillAreas, closedRings, isOverburden, extendToEdges, nameSpot, insidePoints, roomBoxes, apartNames, settleNames, endNames } from "../lib/sectionReport.js";
 import SectionResultTable from "./SectionResultTable.jsx"; // #5790
 import { tableForm } from "../lib/sectionResultTable.js";
+import { calloutEdits, removeCallout, editCallout, editBlock, blockText, plainText, directed } from "../lib/callouts.js"; // #6063
+import { TextEditor, RemoveCross, NowTitle, NowNote } from "./CalloutText.jsx";
 import { measureTableText } from "../lib/collarTable.js";
 import { SHEET_TEXT, SHEET_PAD, gridAligned } from "../lib/sectionSheetData.js"; // #5705
 
@@ -139,11 +141,16 @@ function reopened(lines) {
   });
 }
 
-export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = null, onAutoVE = null, textScale: chosen = 1, textFont, printing = false, printSpanM = null, contacts = [], labels = null, onMoveLabel = null, sheet = null }) {
+export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = null, onAutoVE = null, textScale: chosen = 1, textFont, printing = false, printSpanM = null, contacts = [], labels = null, onMoveLabel = null, onCallouts = null, sheet = null }) {
   const { holes = [], section, elevationProfile: ownGround = null, surfaceTraces = [], plannedHoles = [], title = "", rlOffset = 0, project = null } = data;
   const uid = React.useId().replace(/\W/g, "");
   const autoRef = React.useRef(null), dragRef = React.useRef(null);
   const [drag, setDrag] = React.useState(null); // a box or the title block being dragged: { key, off }
+  // TASKS.csv #6063 — call-outs taken off, and text typed over: kept with the labels (lib/callouts.js), changed on the section window's own screen only
+  const [typing, setTyping] = React.useState(null); // the text being typed: { box: key } or { block: paragraph }
+  const rootRef = React.useRef(null), backRef = React.useRef(null); // after typing closed with the keys, the focus goes back to what was typed in
+  useEffect(() => { if (typing || !backRef.current) return; const all = [...(rootRef.current?.ownerSVGElement?.querySelectorAll("[data-focus]") || [])]; all.find((el) => el.getAttribute("data-focus") === backRef.current)?.focus({ preventScroll: true }); backRef.current = null; });
+  const live = !!onCallouts && !printing && !sheet, edited = (sheet ? data.callouts : labels) || null;
   useEffect(() => { if (autoRef.current != null && vExagIn == null) onAutoVE?.(autoRef.current); });
   // TASKS.csv #5705 — sheet { w, h, fit, colour, marks, rocks, results }: the drawing alone, filling a sheet's frame at its round scale (the sheet has the title block and key)
   const results = React.useMemo(() => (sheet ? sheet.results : reportIntercepts(data.points ? sectionAssayRows(data) : [], data.bestRule, data.holes)), [sheet?.results, data.points, data.assayBelow, data.assayWhole, data.holes, data.bestRule]);
@@ -182,6 +189,9 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   const side = fs(48); // the elevation marks' width
   // the title block: project, the side looked from, projection and VE, key, scale bar
   const best = (results?.rows || []).filter((r) => holes.some((h) => h.hole_id === r.hole_id));
+  // #6063: each paragraph of the title block by its name, as typed where it was; those whose own text reads otherwise now are kept to say so
+  const own = {}, stale = {}, lang = currentLanguage();
+  const para = (id, text) => { own[id] = text; const b = sheet ? { text } : blockText(edited, id, text, lang); if (b.changed) stale[id] = text; return b.edited ? plainText(b.text).split("\n").map(directed).join("\n") : b.text; };
   const keys = [
     ["hole", tr("Drill hole")],
     holes.some((h) => h.runs) && ["projected", tr("Projected")],
@@ -192,14 +202,16 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
     results?.includeCutoff != null && best.some((r) => r.including.length) && ["high", `≥ ${+results.includeCutoff.toPrecision(3)} ${results.unit} ${results.sym}`],
     ...[...new Map(surfaceTraces.map((s) => [s.name, ["line", s.name, s.color]])).values()],
     ...[...new Map(contacts.map((c) => [c.unit, [c.kind === "outline" ? "body" : (c.kind || "contact") === "contact" ? "fill" : "line", c.unit, c.color]])).values()],
-  ].filter(Boolean).slice(0, 14);
+  ].filter(Boolean).slice(0, 14).map(([kind, label, color]) => { const id = `key:${kind}${color ? `:${label}` : ""}`; return [kind, para(id, label), color, id]; }).filter(([, label]) => label);
   const logoH = project?.logo ? fs(40) : 0;
   const look = sectionAzimuth(section) - 90;
   const corridor = section.corridor ? tr("±{corridor} m from the line", { corridor: Math.round(section.corridor * unitM) }) : null;
-  const facts = [project?.crsSet === false ? "" : crsName(project?.epsg), vExag * unitM !== 1 ? `VE ${+(vExag * unitM).toPrecision(2)}×` : tr("no vertical exaggeration"), ...(corridor ? [corridor] : [])];
-  const heading = (project?.name || title || tr("Cross-section")).slice(0, 60), looking = tr("Section looking {look} ({az}°)", { look: bearingText(look), az: Math.round(((look % 360) + 360) % 360) });
+  const autoFacts = [project?.crsSet === false ? "" : crsName(project?.epsg), vExag * unitM !== 1 ? `VE ${+(vExag * unitM).toPrecision(2)}×` : tr("no vertical exaggeration"), ...(corridor ? [corridor] : [])];
+  // the projection, then the rest on one line; in a column each on its own, until typed over
+  const rest = autoFacts.slice(1).join(" · "), restTyped = para("rest", rest), facts = [para("crs", autoFacts[0] || ""), ...(restTyped === rest ? autoFacts.slice(1) : [restTyped])];
+  const heading = para("heading", (project?.name || title || tr("Cross-section")).slice(0, 60)), looking = para("looking", tr("Section looking {look} ({az}°)", { look: bearingText(look), az: Math.round(((look % 360) + 360) % 360) }));
   // #5714: with no element ticked there is no result to show, and the block says why
-  const dilutionText = best.length > 0 ? tr("≤ {d} m dilution · downhole lengths", { d: +results.dilution.toPrecision(3) }) : data.noElement ? tr("No assay element ticked.") : "";
+  const dilutionText = para("dilution", best.length > 0 ? tr("≤ {d} m dilution · downhole lengths", { d: +results.dilution.toPrecision(3) }) : data.noElement ? tr("No assay element ticked.") : "");
   // TASKS.csv #5714 — results with no box are listed in the block: about how many, for its height (the boxes are placed after it)
   const asTable = sheet ? !!sheet.table : labels?.results === "table"; // #5790: no boxes, so no list of what has none
   const cap = asTable ? 0 : labels?.boxes ?? (holes.length > 8 && data.points?.length ? 6 : 8);
@@ -209,7 +221,7 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   const say = (key, vars) => (RTL.has(currentLanguage()) ? `\u2067${tr(key, Object.fromEntries(Object.entries(vars).map(([k, v]) => [k, `\u2066${v}\u2069`])))}\u2069` : tr(key, vars));
   // #5848: the plane the true widths come from, written wherever one shows (a result table shows none)
   const plane = results?.trueWidth || null, degrees = (v, pad) => `${String(+v.toFixed(1)).replace(/^\d+/, (n) => n.padStart(pad, "0"))}°`;
-  const planeText = plane && !asTable && cap > 0 && best.length ? say("true width: dip {dip}, dip direction {dir}", { dip: degrees(plane.dip, 1), dir: degrees(plane.dipDir, 3) }) : "";
+  const planeText = para("plane", plane && !asTable && cap > 0 && best.length ? say("true width: dip {dip}, dip direction {dir}", { dip: degrees(plane.dip, 1), dir: degrees(plane.dipDir, 3) }) : "");
   // #5829: a listed result is not wrapped between its grade and its element ("g/t | Au"): each side of the "@" holds together, TIE standing for its spaces
   const tie = (s) => s.split(" @ ").map((p) => p.replace(/ /g, TIE)).join(" @ ");
   const listLine = (r) => `${r.hole_id}: ${say("{v} from {m}", { v: tie(r.text), m: tie(`${r.from.toFixed(2)} m`) })}`;
@@ -219,14 +231,16 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
     const headW = strip ? Math.min(bf(230), w - 28 /* #5855: text so large that the name is as wide as the strip */) : w - 20, sideW = headW;
     // a strip with no room for two key columns beside the name (large print text) carries the key on a second row
     const beside = Math.floor((w - headW - 28) / bf(112)), stacked = strip && beside < 2;
-    const cols = strip ? Math.max(1, stacked ? Math.min(4, Math.floor((w - 28) / bf(132))) : Math.max(2, Math.min(beside, Math.ceil(keys.length / 5)))) /* about as tall as the name and scale bar beside it */ : kind === "column" ? 1 : 2;
+    const mostCols = strip ? Math.max(1, stacked ? Math.min(4, Math.floor((w - 28) / bf(132))) : Math.max(2, Math.min(beside, Math.ceil(keys.length / 5)))) /* about as tall as the name and scale bar beside it */ : kind === "column" ? 1 : 2;
+    const colOf = (n) => (strip ? (stacked ? w - 28 : w - headW - 28) / n : (w - 20) / n);
+    let cols = mostCols; while (cols > 1 && keys.some(([, label, , id]) => label !== own[id] && String(label).length > Math.floor((colOf(cols) - bf(29)) / bf(5.2)))) cols--; // #6063: a typed name is not cut while fewer columns hold it
     const colW = strip ? (stacked ? w - 28 : w - headW - 28) / cols : (w - 20) / cols, rows = Math.ceil(keys.length / cols);
     const head = [];
     let y = logoH + bf(19);
-    const say = (text, size, char, width, step, more_) => { if (!text) return; for (const line of wrapText(text, Math.max(8, Math.floor(width / (bf(char) * wide))))) { head.push({ text: line, y, size, ...more_ }); y += bf(step); } };
-    say(heading, 15, 8.4, headW, 16, { bold: true });
-    say(looking, 12, 6, headW, 14);
-    for (const fact of kind !== "column" ? [facts[0], facts.slice(1).join(" · ")] : facts) say(fact, 10.5, 5.2, headW, 12, { quiet: true });
+    const say = (id, text, size, char, width, step, more_) => { if (!text) return; for (const line of reopened(wrapText(text, Math.max(8, Math.floor(width / (bf(char) * wide)))))) { head.push({ text: line, y, size, id, step, ...more_ }); y += bf(step); } };
+    say("heading", heading, 15, 8.4, headW, 16, { bold: true });
+    say("looking", looking, 12, 6, headW, 14);
+    for (const [i, fact] of (kind !== "column" ? [facts[0], facts.slice(1).join(" · ")] : facts).entries()) say(i ? "rest" : "crs", fact, 10.5, 5.2, headW, 12, { quiet: true });
     const noteLines = (width) => [dilutionText, planeText].reduce((n, t) => n + (t ? wrapText(t, Math.floor(width / (bf(5) * wide))).length : 0), 0) + (best.length ? (width < bf(230) ? 2 : 1) : 0)
       + (unboxed ? Math.min(unboxed, LISTED) * wrapText(listLine(best[best.length - 1]), Math.floor(width / (bf(5) * wide))).length : 0);
     const keyH = rows * bf(15);
@@ -379,6 +393,7 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
     const inside = (c) => (c.pieces || [[c.from, c.to]]).map(([f, t]) => stretch(h, f, t));
     return { ...r, key: `box:${r.hole_id}|${r.from}`, paths: inside(r), highs: r.including.flatMap(inside), mid: h.at(((r.shownFrom ?? r.from) + (r.shownTo ?? r.to)) / 2) };
   }).filter((r) => inFrame(r.mid));
+  const edits = calloutEdits(edited, bars); // #6063
   const best1 = bars.filter((r, i) => bars.findIndex((o) => o.hole_id === r.hole_id) === i); // one a hole
   const picked = asTable ? [] : crowded ? spreadTies(best1, labels?.boxes ?? 6, (r) => r.mid[0]) : bars.slice(0, labels?.boxes ?? 8);
   // #5714: at print size (brief) a box is its shortest form: metres @ grade, from, each richer part on one line
@@ -395,6 +410,19 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
     const far = d < 1 ? tr("on the section") : at.off > 0 ? say("{d} m behind the section", { d }) : say("{d} m in front of the section", { d });
     return { notes: [...width, far], edge: at.edge, tw };
   };
+  // #5827 / #5828: a box is never narrower than its words
+  const sizeOf = (first, ls, quiet = ls.length, edgeAt = -1) => {
+    const counted = Math.round(arrMax([first.length + 2, ...ls.map((l, i) => l.replace(/[\u2066-\u2069]/g, "").length * (i < quiet ? 1 : 0.9 /* #5805: words, narrower than figures */))]) * fs(6) + 16);
+    const real = face ? arrMax([face(first, fs(12), true), ...ls.map((l, i) => face(l.replace(/[\u2066-\u2069]/g, ""), fs(12), i === edgeAt) * (/[\u0600-\u06ff]/.test(l) ? 1.1 /* Arabic is drawn up to 8 % wider than the canvas measures it */ : 1))]) + 13 : 0;
+    return { w: Math.max(counted, Math.ceil(real)), h: Math.round(fs(20) + ls.length * fs(15)) };
+  };
+  // #6063: a box as typed. A line that is still the box's own keeps its look (autos: the forms it could be from)
+  const typedForm = (text, autos) => {
+    const [first = "", ...rest_] = plainText(text).split("\n").flatMap((l) => wrapText(l, Math.max(12, Math.floor((0.6 * frame.w) / (fs(6) * wide)))));
+    const ls = rest_.map((l) => { for (const a of autos) { const i = a.lines.findIndex((o) => plainText(o) === l); if (i >= 0) return [a.lines[i], i === a.edgeAt ? "edge" : i >= a.quiet ? "quiet" : ""]; } return [directed(l), ""]; });
+    const lines = ls.map((l) => l[0]), looks = ls.map((l) => l[1]);
+    return { ...sizeOf(first, lines), first: directed(first), lines, looks, typed: true };
+  };
   const wantedOf = (result, brief, plain = false /* as before #5805: where a box placed by hand is measured from */) => {
     const r = plain ? result : downhole(result), { notes, edge, tw } = plain ? { notes: [], edge: false } : placeLines(result);
     const fromAt = (i) => say("{v} from {m}", { v: i.text, m: `${i.from.toFixed(2)} m` });
@@ -409,10 +437,10 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
       const quiet = ls.length, edgeAt = edge ? quiet + notes.length - 1 : -1;
       ls.push(...notes);
       if (r.outside) ls.push(tr("part outside the section")); // #5691
-      const counted = Math.round(arrMax([r.hole_id.length + 2, ...ls.map((l, i) => l.replace(/[\u2066-\u2069]/g, "").length * (i < quiet ? 1 : 0.9 /* #5805: words, narrower than figures */))]) * fs(6) + 16);
-      const real = face ? arrMax([face(r.hole_id, fs(12), true), ...ls.map((l, i) => face(l.replace(/[\u2066-\u2069]/g, ""), fs(12), i === edgeAt) * (/[\u0600-\u06ff]/.test(l) ? 1.1 /* Arabic is drawn up to 8 % wider than the canvas measures it */ : 1))]) + 13 : 0; // #5827 / #5828: never narrower than its words
-      return { w: Math.max(counted, Math.ceil(real)), h: Math.round(fs(20) + ls.length * fs(15)), lines: ls, quiet, edgeAt };
+      return { ...sizeOf(r.hole_id, ls, quiet, edgeAt), lines: ls, quiet, edgeAt };
     };
+    const typed = !plain && edits.texts.get(r.key);
+    if (typed && sheet) return { key: r.key, x: r.mid[0], y: r.mid[1], ...typedForm(typed.text, [shape(lines)]), bar: r.paths.flatMap((p) => densify(p, 6)), outside: r.outside, id: r.hole_id }; // a sheet places its boxes anew: at the size typed
     return { key: r.key, x: r.mid[0], y: r.mid[1], ...shape(lines), ...(two ? { two: shape(two) } : {}), bar: r.paths.flatMap((p) => densify(p, 6)), outside: r.outside, id: r.hole_id, ...(tw ? { tw } : {}) };
   };
   let wanted = picked.map((r) => wantedOf(r, printing));
@@ -429,7 +457,24 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   const shapes = [...filled.areas.map((a) => ({ key: a.id, unit: a.unit, rings: a.rings.map((r) => r.map(([l, zz]) => [sx(l), sz(zz)])) })), ...outlines.map((c) => ({ key: c.id, unit: c.unit, rings: [c.points.map(P)] }))];
   const clipGround = elevationProfile?.length > 1 ? str([[frame.x, frame.y + frame.h], [frame.x, sz(ground(minL))], ...elevationProfile.filter((p) => p.d > minL && p.d < maxL).map((p) => [sx(p.d), sz(p.z)]), [frame.x + frame.w, sz(ground(maxL))], [frame.x + frame.w, frame.y + frame.h]]) : null;
 
-  const depthAt = (h) => { const e = h.pts[h.pts.length - 1], f = h.pts[h.pts.length - 2], d = Math.hypot(e[0] - f[0], e[1] - f[1]) || 1, u = [(e[0] - f[0]) / d, (e[1] - f[1]) / d]; return { u, e, x: e[0] + u[0] * fs(20), y: e[1] + u[1] * fs(20) + fs(4) }; };
+  // the depth at a hole's end, ahead of it. #6063: beside the frame's edge it was cut off there, so it stands at the nearest place that is whole in the
+  // frame: there, else under or over the end, clear of the holes and the elevations where one is
+  const placedDepths = new Map();
+  const depthAt = (h) => {
+    if (placedDepths.has(h.id)) return placedDepths.get(h.id);
+    const e = h.pts[h.pts.length - 1], f = h.pts[h.pts.length - 2], d = Math.hypot(e[0] - f[0], e[1] - f[1]) || 1, u = [(e[0] - f[0]) / d, (e[1] - f[1]) / d];
+    const text = `${num(h.eoh)} m`, half = Math.max(text.length * fs(7), face ? face(text, fs(13)) : 0) / 2, up = fs(11), right = frame.x + frame.w, foot = frame.y + frame.h - 3;
+    let at = { x: e[0] + u[0] * fs(20), y: e[1] + u[1] * fs(20) + fs(4) };
+    if (!sheet && inFrame(e) && (at.x - half < frame.x || at.x + half > right || at.y > foot)) {
+      const x = Math.max(frame.x + half + 1, Math.min(right - half - 1, at.x)), low = (y) => Math.min(foot, y), beside = e[0] > frame.x + frame.w / 2 ? e[0] - half - fs(9) : e[0] + half + fs(9);
+      const spots = [[x, low(at.y)], [x, low(e[1] + fs(18))], [x, e[1] - fs(9)], [beside, low(e[1] + fs(18))], [beside, low(e[1] + fs(5))], [beside, e[1] - fs(9)], ...[18, 28, 40, 54].map((n) => [x, e[1] - fs(n)])].map(([sX, y]) => ({ x: sX, y }));
+      const clear = ({ x: cx, y }) => { const box = { x: cx - half, y: y - up, w: 2 * half, h: up + 2 }; return y - up > frame.y && !elevations.some((o) => touch(box, o)) && !drawn.some((o) => densify(o.pts, 3).some(([px, py]) => px > box.x - 2 && px < box.x + box.w + 2 && py > box.y - 1 && py < box.y + box.h)) && Math.hypot(Math.max(box.x - e[0], 0, e[0] - box.x - box.w), Math.max(box.y - e[1], 0, e[1] - box.y - box.h)) > 4; };
+      at = spots.find(clear) || spots[0];
+    }
+    const placed = { u, e, ...at };
+    placedDepths.set(h.id, placed);
+    return placed;
+  };
   const snug = sheet ? 1 /* #5705: its names are already set apart */ : holes.length > 30 ? 2.2 : holes.length > 8 ? 1 : 0.7; // many holes: fewer names, none in a heap
   const traces = crowded ? drawn.map((h) => ({ id: h.id, pts: densify(h.pts, 5) })) : [];
   const alongNames = () => names.map((n) => {
@@ -597,15 +642,24 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   };
   const byHand = (key) => !!(drag?.key === key || labels?.offsets?.[key]);
   const spotOf = (key) => (byHand(key) && classic().get(key)) || spots.get(key);
+  // #6063: a call-out typed over is as large as its words, at the place its own text has: it keeps the side its hole is on, so it grows away from it
+  const typedAt = new Map(), formAt = (b) => {
+    const at = spotOf(b.key), auto = (at.two && b.two) || b, typed = !sheet && edits.texts.get(b.key);
+    if (!typed) return { form: auto, ox: 0, oy: 0 };
+    if (!typedAt.has(b.key)) typedAt.set(b.key, typedForm(typed.text, [b, b.two].filter(Boolean)));
+    const form = typedAt.get(b.key);
+    return { form, ox: at.x + auto.w / 2 < b.x ? auto.w - form.w : 0, oy: at.y + auto.h / 2 < b.y ? auto.h - form.h : 0 };
+  };
   const onSheet = (b) => { const at = spots.get(b.key), f = (at.two && b.two) || b; return at.x >= frame.x && at.y >= frame.y && at.x + f.w <= frame.x + frame.w && at.y + f.h <= frame.y + frame.h; };
   // #5845: a box one placed by hand covers moves aside (none does with no box moved). In the Report the figure may grow past the section for it
-  const hands = wanted.filter((b) => byHand(b.key) && spotOf(b.key)).map((b) => {
-    const at = spotOf(b.key), f = (at.two && b.two) || b, [ox, oy] = offsetOf(b.key), held = (v, most) => (sheet ? Math.max(0, Math.min(most, v)) : v);
+  const firm = (b) => byHand(b.key) || (!sheet && edits.texts.has(b.key)); // #6063: and one a typed text made larger
+  const hands = wanted.filter((b) => firm(b) && spotOf(b.key)).map((b) => {
+    const at = spotOf(b.key), { form: f, ox: gx, oy: gy } = formAt(b), [dragX, dragY] = offsetOf(b.key), ox = dragX + gx, oy = dragY + gy, held = (v, most) => (sheet ? Math.max(0, Math.min(most, v)) : v);
     const r = { x: held(at.x + ox, W - f.w), y: held(at.y + oy, sheet?.h - f.h), w: f.w, h: f.h };
     return { ...r, lead: [...leadTo(r, b.x, b.y), b.x, b.y] };
   });
   if (hands.length) {
-    const auto = wanted.filter((b) => !byHand(b.key) && spots.has(b.key) && (!sheet || onSheet(b)));
+    const auto = wanted.filter((b) => !firm(b) && spots.has(b.key) && (!sheet || onSheet(b)));
     if (sheet) spots = asideBoxes(auto, spots, { hands, areas: [frame], ...sheetRoom(), lines });
     else {
       const all = [frame, ...auto.map((b) => { const at = spots.get(b.key), f = (at.two && b.two) || b; return { x: at.x, y: at.y, w: f.w, h: f.h }; })];
@@ -619,22 +673,24 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   }
   const shown = wanted.filter((b) => spotOf(b.key) && (!sheet || byHand(b.key) || onSheet(b))); // #5705: on a sheet a box stands in the frame, or is counted
   // the boxes may reach past the section: the figure grows by that much, the section itself unmoved and at the same scale
-  const reach = shown.map((b) => { const at = spotOf(b.key), f = (at.two && b.two) || b, [ox, oy] = labels?.offsets?.[b.key] || [0, 0]; return { x: at.x + ox, y: at.y + oy, w: f.w, h: f.h }; }); // a drag under way does not resize the figure
+  const reach = shown.map((b) => { const at = spotOf(b.key), { form: f, ox: gx, oy: gy } = formAt(b), [ox, oy] = labels?.offsets?.[b.key] || [0, 0]; return { x: at.x + ox + gx, y: at.y + oy + gy, w: f.w, h: f.h }; }); // a drag under way does not resize the figure
   const past = (by) => sheet ? 0 : Math.ceil(arrMax(reach.map((r) => (by(r) > 0 ? by(r) + 6 : 0)).concat(0)));
   const bandT = past((r) => frame.y - r.y), bandL = past((r) => frame.x - r.x), bandR = past((r) => r.x + r.w - frame.x - frame.w);
-  const boxed = new Set(shown.map((b) => b.key));
-  const planeNote = planeText && shown.some((b) => b.tw) ? planeText : "";
-  const left = asTable ? [] : bars.filter((r) => !boxed.has(r.key)); // in the order of the results: the best grade × length first
+  // #6063: a removed call-out leaves its place empty: all is placed as if it stood there, it is only not drawn, and counted with the others that have none
+  const seen = shown.filter((b) => !edits.removed.has(b.key));
+  const boxed = new Set(seen.map((b) => b.key));
+  const planeNote = planeText && seen.some((b) => b.tw) ? planeText : "";
+  const unshown = asTable ? [] : bars.filter((r) => !boxed.has(r.key)), left = unshown.filter((r) => !edits.removed.has(r.key)); // in the order of the results: the best grade × length first
   // on the section: a lower corner of it, or below when a typed Bottom leaves none. Beside or above, the drawing is moved over to make room
   // the block laid for a corner of the section (none: it goes below), or in the place chosen: its shape and its lines
   const blockAt = (corner) => {
     const place = onSection ? (corner ? "section" : "below") : where, aside = place === "left" || place === "right";
     let form = place === "section" ? (columned ? blockForm("block") : onBlock) : blockForm(aside ? "column" : "strip");
     const notesOf = (count) => {
-      const listed = left.slice(0, count), omitted = left.length - listed.length;
-      const rest = omitted > 0 && (count ? tr("+{n} more, lower grade × length", { n: omitted }) : tr("+{n} more", { n: omitted }));
-      return [dilutionText, planeNote, ...listed.map(listLine), [rest, unwritten > 0 && (unwritten === 1 ? tr("1 label not written") : tr("{n} labels not written", { n: unwritten }))].filter(Boolean).join(" · ")].filter(Boolean)
-        .flatMap((t) => reopened(wrapText(t, Math.floor(form.notes.width / (bf(5) * wide)))).map((l) => l.replaceAll(TIE, " ")));
+      const listed = left.slice(0, count), omitted = unshown.length - listed.length;
+      const rest = omitted > 0 && (count && unshown.length === left.length ? tr("+{n} more, lower grade × length", { n: omitted }) : tr("+{n} more", { n: omitted }));
+      return [[dilutionText, "dilution"], [planeNote, "plane"], ...listed.map((r) => [listLine(r)]), [[rest, unwritten > 0 && (unwritten === 1 ? tr("1 label not written") : tr("{n} labels not written", { n: unwritten }))].filter(Boolean).join(" · ")]].filter(([t]) => t)
+        .flatMap(([t, id]) => reopened(wrapText(t, Math.floor(form.notes.width / (bf(5) * wide)))).map((l) => ({ text: l.replaceAll(TIE, " "), id })));
     };
     const heightWith = (lines) => Math.round(form.notes.y + (lines.length - 1) * bf(12) + bf(13) + form.creditH);
     // #5714: below or beside the section there is only margin under the block; on it, a longer block must cover no hole and no box
@@ -659,7 +715,7 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
     const rects = [...depthRects, ...names2.map((n) => ({ x: n.x - n.tw / 2, y: n.y - n.th / 2, w: n.tw, h: n.th }))];
     const points = [...marks, ...lines.flatMap(([, pts]) => densify(pts, 3)), ...pads.map((p) => [p.x, p.y]), ...drawn.map((h) => h.pts[h.pts.length - 1])].filter(inFrame);
     for (const b of shown) {
-      const at = spots.get(b.key), f = (at.two && b.two) || b, box = { x: at.x, y: at.y, w: f.w, h: f.h };
+      const at = spots.get(b.key), { form: f, ox, oy } = formAt(b), box = { x: at.x + ox, y: at.y + oy, w: f.w, h: f.h };
       rects.push(box);
       points.push(...densify(at.via ? [at.lead, ...at.via, [b.x, b.y]] : [leadTo(box, b.x, b.y), [b.x, b.y]], 3));
     }
@@ -681,10 +737,38 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   const bpos = { x: home.x + offsetOf(blockKey)[0], y: home.y + offsetOf(blockKey)[1] };
   const dragProps = (key, start = () => offsetOf(key)) => (onMoveLabel && !printing ? {
     style: { cursor: "move", touchAction: "none" },
-    onPointerDown: (e) => { e.preventDefault(); /* #5701 — or the drag selects the text of the boxes it passes */ const m = e.currentTarget.ownerSVGElement.getScreenCTM(); if (!m) return; e.currentTarget.setPointerCapture(e.pointerId); dragRef.current = { x: e.clientX, y: e.clientY, k: m.a || 1, from: start() }; },
-    onPointerMove: (e) => { const d = dragRef.current; if (d) setDrag({ key, off: [d.from[0] + (e.clientX - d.x) / d.k, d.from[1] + (e.clientY - d.y) / d.k] }); },
-    onPointerUp: () => { if (dragRef.current && drag) onMoveLabel(key, drag.off.map(Math.round)); dragRef.current = null; setDrag(null); },
+    onPointerDown: (e) => { e.preventDefault(); /* #5701 — or the drag selects the text of the boxes it passes */ if (live) e.currentTarget.focus({ preventScroll: true }); /* #6063: and ends the typing elsewhere */ const m = e.currentTarget.ownerSVGElement.getScreenCTM(); if (!m) return; e.currentTarget.setPointerCapture(e.pointerId); dragRef.current = { x: e.clientX, y: e.clientY, k: m.a || 1, from: start() }; },
+    onPointerMove: (e) => { const d = dragRef.current; if (d && (d.off || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 3 /* #6063: a double-click moves nothing */)) { d.off = [d.from[0] + (e.clientX - d.x) / d.k, d.from[1] + (e.clientY - d.y) / d.k]; setDrag({ key, off: d.off }); } },
+    onPointerUp: () => { const off = dragRef.current?.off; /* #6063: not the one last drawn, which can be a step behind */ if (off) onMoveLabel(key, off.map(Math.round)); dragRef.current = null; setDrag(null); },
   } : {});
+  // #6063 — the text being typed. A call-out's is all of it, its hole's name on the first line; the title block's is one paragraph
+  const autoText = (b) => { const at = spotOf(b.key), f = (at.two && b.two) || b; return [b.id, ...f.lines].map(plainText).join("\n"); };
+  const resultOf = (key) => bars.find((r) => r.key === key);
+  const typeBox = (b) => { setTyping({ box: b.key }); };
+  const takeOff = (e, b) => {
+    const all = [...e.currentTarget.ownerSVGElement.querySelectorAll("[data-result-box]")], i = all.indexOf(e.currentTarget.closest("[data-result-box]"));
+    all[i + 1 < all.length ? i + 1 : i - 1]?.focus({ preventScroll: true }); // the keys go on from the next one
+    onCallouts(removeCallout(edited, resultOf(b.key), bars));
+  };
+  const boxDone = (b, was, text, meant) => {
+    if (meant) backRef.current = b.key;
+    setTyping(null);
+    if (text == null) return;
+    const now = text.trimEnd(), r = resultOf(b.key);
+    if (!now) onCallouts(removeCallout(edited, r, bars)); // nothing left in it: taken off, its words kept
+    else if (now !== was || (meant && edits.texts.get(b.key)?.changed)) onCallouts(editCallout(edited, r, bars, now, autoText(b)));
+  };
+  const blockDone = (id, was, text, meant) => {
+    if (meant) backRef.current = "titleblock";
+    setTyping((t) => (t?.block === id ? null : t));
+    if (text == null) return;
+    const now = text.trimEnd();
+    if (now !== was || (meant && id in stale)) onCallouts(editBlock(edited, id, now, own[id], lang));
+  };
+  const boxKeys = (b) => (e) => {
+    if (e.target !== e.currentTarget) return;
+    if (e.key === "Enter" || e.key === "F2") { e.preventDefault(); typeBox(b); } else if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); takeOff(e, b); }
+  };
   const barT = form.bar.len / hScale * unitM, barP = 10 ** Math.floor(Math.log10(barT)), barM = [5, 2, 1].map((k) => k * barP).find((v) => v <= barT), barPx = (barM / unitM) * hScale;
   const width = sheet ? sheet.w : W + (aside ? form.w + 10 : 0) + bandL + bandR;
   // #5790: the table stands under the section, and under the title block where that is below too
@@ -699,10 +783,22 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   });
   unwritten -= lastNames.filter((n) => n.written).length - placedNames.filter((n) => written.has(nameKey(n))).length;
   const notes = laid.recount();
+  // #6063: where each paragraph of the title block stands in it, for the box it is typed in
+  const paragraphs = new Map();
+  if (live) {
+    const take = (id, x, y, size, step, w) => { const p = paragraphs.get(id); if (!p) paragraphs.set(id, { x, y: y - bf(size), w, h: bf(size + 4), size: bf(size) }); else p.h += bf(step); };
+    form.head.forEach((l) => take(l.id, 14, l.y, l.size, l.step, form.notes.width));
+    keys.forEach(([, , , id], i) => take(id, form.key.x + (i % form.cols) * form.colW + bf(29), form.key.y + Math.floor(i / form.cols) * bf(15), 10.5, 15, form.colW - bf(31)));
+    notes.forEach((l, i) => l.id && take(l.id, form.notes.x, form.notes.y + i * bf(12), 10, 12, form.notes.width));
+  }
+  const paraText = (id) => plainText(edited?.blockText?.[id]?.text ?? own[id]);
+  const startBlock = (e) => { const id = document.elementFromPoint(e.clientX, e.clientY)?.closest?.("[data-block-text]")?.getAttribute("data-block-text"); if (paragraphs.has(id)) setTyping({ block: id }); };
+  const nextBlock = (id) => (step) => { const ids = [...paragraphs.keys()], to = ids[ids.indexOf(id) + step]; if (to) setTyping({ block: to }); };
+  const told = (id) => (live && id in stale ? { fill: EDGE, "data-changed": "" } : {}), said = (id) => live && id in stale && <NowTitle text={plainText(stale[id])} />;
   const nameTexts = lastNames.filter((n) => n.written).map((n) => <text key={nameKey(n)} transform={`rotate(${n.ang.toFixed(1)} ${n.x} ${n.y})`} x={n.x} y={n.y - fs(6)} textAnchor="middle" fontSize={fs(13)} fontWeight="700" fill={INK} data-hole-name="" {...HALO}>{n.id}</text>);
   const clip = `sectionReport${uid}`;
   // #5705 — what has no box or label on a sheet is said on the drawing
-  const leftOut = sheet ? [!asTable && bars.length > shown.length && `${bars.length - shown.length} more ${bars.length - shown.length === 1 ? "intercept" : "intercepts"} not boxed`, unwritten > 0 && `${unwritten} ${unwritten === 1 ? "label" : "labels"} not written`].filter(Boolean).join(" · ") : "";
+  const leftOut = sheet ? [!asTable && bars.length > seen.length && `${bars.length - seen.length} more ${bars.length - seen.length === 1 ? "intercept" : "intercepts"} not boxed`, unwritten > 0 && `${unwritten} ${unwritten === 1 ? "label" : "labels"} not written`].filter(Boolean).join(" · ") : "";
 
   const keyMark = (kind, x, y, color) => {
     const line = (stroke, width, dash) => <line x1={x} y1={y - bf(4)} x2={x + bf(24)} y2={y - bf(4)} stroke={stroke} strokeWidth={width} strokeDasharray={dash} />;
@@ -719,7 +815,7 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
         {clipGround && <clipPath id={`${clip}Ground`}><polygon points={clipGround} /></clipPath>}
         <pattern id={`${clip}Hatch`} width="12" height="12" patternUnits="userSpaceOnUse"><path d="M0 0L12 12M12 0L0 12" stroke="#5a4a2a" strokeOpacity="0.45" strokeWidth="1" fill="none" /></pattern>
       </defs>
-      <g data-drawing="" transform={dx || dy ? `translate(${dx} ${dy})` : undefined}>
+      <g ref={rootRef} data-drawing="" transform={dx || dy ? `translate(${dx} ${dy})` : undefined}>
       {clipGround && <polygon data-ground="" points={clipGround} fill={PAPER} />}
       {top.marks.filter((m) => sx(m.l) > frame.x + fs(50) && sx(m.l) < frame.x + frame.w - fs(50)).map((m) => (
         <g key={m.value}>
@@ -785,49 +881,66 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
         </g>
       ))}
       {!sheet && nameMode === "along" && <g clipPath={`url(#${clip})`}>{nameTexts}</g>}{/* #5858: over the bars, for a name with no place clear of them */}
-      {(sheet || nameMode === "along" ? ["all"] : ["leader", "names", "box"]).map((part) => part === "names" ? <g key={part} clipPath={`url(#${clip})`}>{nameTexts}</g> /* #5858: at the ends, over the boxes' leaders too */ : shown.map((b) => {
-        const at = spotOf(b.key), form = (at.two && b.two) || b, [dx, dy] = offsetOf(b.key), held = (v, most) => (sheet ? Math.max(0, Math.min(most, v)) : v), x = held(at.x + dx, W - form.w), y = held(at.y + dy, H - form.h);
+      {(sheet || nameMode === "along" ? ["all"] : ["leader", "names", "box"]).map((part) => part === "names" ? <g key={part} clipPath={`url(#${clip})`}>{nameTexts}</g> /* #5858: at the ends, over the boxes' leaders too */ : seen.map((b) => {
+        const at = spotOf(b.key), { form, ox, oy } = formAt(b), [dx, dy] = offsetOf(b.key), held = (v, most) => (sheet ? Math.max(0, Math.min(most, v)) : v), x = held(at.x + dx + ox, W - form.w), y = held(at.y + dy + oy, H - form.h);
+        const typed = edits.texts.get(b.key), changed = live && typed?.changed;
         // #5714: a first drag is kept as an offset from the place a hand-placed box is measured from, so it does not jump
         const from = () => { const c = !byHand(b.key) && classic().get(b.key); return c ? [at.x - c.x, at.y - c.y] : offsetOf(b.key); };
-        const [lx, ly] = at.via ? [x + form.w / 2 > b.x ? x : x + form.w, dx || dy ? Math.max(y + 6, Math.min(y + form.h - 6, b.y)) : at.lead[1]] : leadTo({ x, y, w: form.w, h: form.h }, b.x, b.y);
-        const leader = at.via && !dx && !dy ? <polyline points={str([at.lead, ...at.via, [b.x, b.y]])} fill="none" stroke={QUIET} strokeWidth="1" />
+        const [lx, ly] = at.via ? [x + form.w / 2 > b.x ? x : x + form.w, dx || dy ? Math.max(y + 6, Math.min(y + form.h - 6, b.y)) : Math.max(y + 6, Math.min(y + form.h - 6, at.lead[1]))] : leadTo({ x, y, w: form.w, h: form.h }, b.x, b.y);
+        const leader = at.via && !dx && !dy ? <polyline points={str([typed ? [lx, ly] : at.lead, ...at.via, [b.x, b.y]])} fill="none" stroke={QUIET} strokeWidth="1" />
           : <line x1={lx} y1={ly} x2={b.x} y2={b.y} stroke={QUIET} strokeWidth="1" />;
         if (part === "leader") return <g key={`l${b.key}`} data-box-leader="">{leader}</g>;
         return (
-          <g key={b.key} data-result-box="" {...dragProps(b.key, from)}>
+          <g key={b.key} data-result-box="" {...dragProps(b.key, from)} {...(live ? { className: "sr-box", "data-focus": b.key, tabIndex: 0, role: "button", "aria-label": [form.first ?? b.id, ...form.lines].map(plainText).join(", "), "aria-keyshortcuts": "Enter Delete", onKeyDown: boxKeys(b), onDoubleClick: (e) => { e.stopPropagation(); typeBox(b); } } : {})}>
             {part === "all" && leader}
             <circle cx={b.x} cy={b.y} r="2.6" fill={INK} />
-            <rect x={x} y={y} width={form.w} height={form.h} rx="3" fill={PAPER} stroke={QUIET} strokeWidth="1" />
+            <rect x={x} y={y} width={form.w} height={form.h} rx="3" fill={PAPER} stroke={changed ? EDGE : QUIET} strokeWidth={changed ? 2 : 1} />
             <rect x={x} y={y} width="3.5" height={form.h} fill={PAY} />
-            <text x={x + 8} y={y + fs(15)} fontSize={fs(12)} fontWeight="700" fill={INK}>{b.id}</text>
-            {form.lines.map((l, i) => <text key={i} x={x + 8} y={y + fs(31) + i * fs(15)} fontSize={fs(12)} fill={i === form.edgeAt ? EDGE : i >= form.quiet ? QUIET : INK} fontWeight={i === form.edgeAt ? "600" : undefined}>{l}</text>)}
+            <text x={x + 8} y={y + fs(15)} fontSize={fs(12)} fontWeight="700" fill={INK}>{form.first ?? b.id}</text>
+            {form.lines.map((l, i) => { const look = form.looks ? form.looks[i] : i === form.edgeAt ? "edge" : i >= form.quiet ? "quiet" : ""; return <text key={i} x={x + 8} y={y + fs(31) + i * fs(15)} fontSize={fs(12)} fill={look === "edge" ? EDGE : look === "quiet" ? QUIET : INK} fontWeight={look === "edge" ? "600" : undefined}>{l}</text>; })}
+            {live && <RemoveCross x={x + form.w} y={y} r={fs(8)} onClick={(e) => takeOff(e, b)} />}
           </g>
         );
       }))}
+      {/* #6063: a typed call-out's result is another than when it was typed: what it is now, on the screen only */}
+      {live && seen.filter((b) => edits.texts.get(b.key)?.changed).map((b) => {
+        const r = resultOf(b.key), from = (i) => say("{v} from {m}", { v: i.text, m: `${i.from.toFixed(2)} m` }), at = (o) => { const p = spotOf(o.key), { form: f, ox, oy } = formAt(o), [mx, my] = offsetOf(o.key); return { x: p.x + mx + ox, y: p.y + my + oy, w: f.w, h: f.h }; };
+        return <NowNote key={`now${b.key}`} box={at(b)} others={[...seen.filter((o) => o !== b).map(at), { x: bpos.x - dx, y: bpos.y - dy, w: form.w, h: form.h }]} fs={fs} colour={EDGE} paper={PAPER} lines={[from(r), ...r.including.slice(0, 2).map((i) => say("including {v}", { v: from(i) }))]} bounds={{ x: -dx, y: -dy, w: width, h: H }} />;
+      })}
+      {live && typing?.box && (() => {
+        const b = seen.find((o) => o.key === typing.box);
+        if (!b) return null;
+        const at = spotOf(b.key), { form: f, ox, oy } = formAt(b), [mx, my] = offsetOf(b.key), was = edits.texts.has(b.key) ? plainText(edits.texts.get(b.key).text) : autoText(b), w = Math.max(f.w + 12, fs(200)), h = fs(15) * (was.split("\n").length + 1) + 12;
+        return <TextEditor key={b.key} x={Math.max(-dx, Math.min(at.x + mx + ox, width - dx - w))} y={Math.max(-dy, Math.min(at.y + my + oy, H - dy - h))} w={w} h={h} size={fs(12)} text={was} onDone={(text, meant) => boxDone(b, was, text, meant)} />;
+      })()}
       {columned && drawn.filter((h) => written.has(`d${h.id}`)).map((h) => { const p = depthAt(h); return <text key={`d${h.id}`} x={p.x} y={p.y} textAnchor="middle" fontSize={fs(13)} fill={INK} {...HALO}>{`${num(h.eoh)} m`}</text>; })}
       {pads.map((p) => { const k = collarHalf(p); return <path data-collar="" key={p.ids[0]} d={`M${p.x} ${p.y}l${-k} ${-k * 1.5}h${2 * k}z`} fill={INK} stroke={PAPER} strokeWidth="1.5" strokeLinejoin="round"><title>{p.ids.join(", ")}</title></path>; })}
       </g>
       {table && <SectionResultTable form={table} noteSize={printing ? 11 : 10 /* #5855 */} x={frame.x + dx} y={tableY} fs={fs} bars={!sheet} element={`${results.sym} (${results.unit})`} colours={{ INK, QUIET, PAY, HIGH }} />}
       {sheet && planeNote && <text data-plane="" x={frame.x + frame.w - 6} y={frame.y + frame.h - 6 - (leftOut ? fs(14) : 0)} textAnchor="end" fontSize={fs(11)} fill={QUIET} {...HALO}>{planeNote}</text>}
       {leftOut && <text data-left-out="" x={frame.x + frame.w - 6} y={frame.y + frame.h - 6} textAnchor="end" fontSize={fs(11)} fill={QUIET} {...HALO}>{leftOut}</text>}
-      {!sheet && <g data-title-block="" data-shape={form.kind} {...dragProps(blockKey)}>
+      {!sheet && <g data-title-block="" data-shape={form.kind} {...dragProps(blockKey)} {...(live ? { className: "sr-box", "data-focus": "titleblock", tabIndex: 0, role: "button", "aria-label": plainText(heading), "aria-keyshortcuts": "Enter", onKeyDown: (e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === "F2")) { e.preventDefault(); setTyping({ block: [...paragraphs.keys()][0] }); } }, onDoubleClick: (e) => { e.stopPropagation(); startBlock(e); } } : {})}>
         <rect x={bpos.x} y={bpos.y} width={form.w} height={form.h} rx="3" fill={PAPER} stroke={QUIET} strokeWidth="1" />
         <rect x={bpos.x} y={bpos.y} width="4" height={form.h} fill={PAY} />
         {project?.logo && <image href={project.logo} x={bpos.x + 14} y={bpos.y + 4} width={(form.kind === "strip" ? bf(230) : form.w - 28)} height={logoH - 4} preserveAspectRatio="xMinYMid meet" />}
-        {form.head.map((l, i) => <text key={i} x={bpos.x + 14} y={bpos.y + l.y} fontSize={bf(l.size)} fontWeight={l.bold ? "700" : undefined} fill={l.quiet ? QUIET : INK}>{l.text}</text>)}
+        {form.head.map((l, i) => <text key={i} x={bpos.x + 14} y={bpos.y + l.y} fontSize={bf(l.size)} fontWeight={l.bold ? "700" : undefined} fill={l.quiet ? QUIET : INK} data-block-text={l.id} {...told(l.id)}>{said(l.id)}{l.text}</text>)}
         {form.rules.map(([x1, y1, x2, y2], i) => <line key={i} x1={bpos.x + x1} y1={bpos.y + y1} x2={bpos.x + x2} y2={bpos.y + y2} stroke={QUIET} strokeWidth="1" />)}
-        {keys.map(([kind, label, color], i) => {
+        {keys.map(([kind, label, color, id], i) => {
           const x = bpos.x + form.key.x + (i % form.cols) * form.colW, y = bpos.y + form.key.y + Math.floor(i / form.cols) * bf(15);
-          return <g key={`${kind}${label}`}>{keyMark(kind, x, y, color)}<text x={x + bf(29)} y={y} fontSize={bf(10.5)} fill={INK}>{String(label).slice(0, Math.max(10, Math.floor((form.colW - bf(29)) / bf(5.2))))}</text></g>;
+          return <g key={id}>{keyMark(kind, x, y, color)}<text x={x + bf(29)} y={y} fontSize={bf(10.5)} fill={INK} data-block-text={id} {...told(id)}>{said(id)}{String(label).slice(0, Math.max(10, Math.floor((form.colW - bf(29)) / bf(5.2))))}</text></g>;
         })}
         <g>
           {[0, 1, 2, 3].map((i) => <rect key={i} x={bpos.x + form.bar.x + (i * barPx) / 4} y={bpos.y + form.bar.y} width={barPx / 4} height={bf(5)} fill={i % 2 ? PAPER : INK} stroke={INK} />)}
           <text x={bpos.x + form.bar.x - bf(4)} y={bpos.y + form.bar.y + bf(6)} textAnchor="end" fontSize={bf(10.5)} fill={INK}>0</text>
           <text x={bpos.x + form.bar.x + barPx + bf(4)} y={bpos.y + form.bar.y + bf(6)} fontSize={bf(10.5)} fill={INK}>{`${barM} m`}</text>
         </g>
-        {notes.map((t, i) => <text key={i} x={bpos.x + form.notes.x} y={bpos.y + form.notes.y + i * bf(12)} fontSize={bf(10)} fill={QUIET}>{t}</text>)}
+        {notes.map((l, i) => <text key={i} x={bpos.x + form.notes.x} y={bpos.y + form.notes.y + i * bf(12)} fontSize={bf(10)} fill={QUIET} data-block-text={l.id} {...told(l.id)}>{said(l.id)}{l.text}</text>)}
         {form.credit.map((line, n) => <text key={`credit${n}`} data-credit="" x={bpos.x + 14} y={bpos.y + form.h - bf(5) - (form.credit.length - 1 - n) * bf(11)} fontSize={bf(9.5)} fill={QUIET}>{line}</text>)}
       </g>}
+      {live && paragraphs.has(typing?.block) && (() => {
+        const id = typing.block, p = paragraphs.get(id), was = paraText(id), one = p.h < p.size * 2;
+        return <TextEditor key={id} x={bpos.x + p.x - 4} y={bpos.y + p.y - 2} w={Math.max(p.w + 8, bf(120))} h={p.h + (one ? 14 : p.size * 1.4 + 12)} size={p.size} text={was} oneLine most={id.startsWith("key:") ? Math.max(was.length, Math.floor((form.colW * form.cols - bf(29)) / bf(5.2))) : undefined} onDone={(text, meant) => blockDone(id, was, text, meant)} onNext={nextBlock(id)} />;
+      })()}
     </svg>
   );
 }

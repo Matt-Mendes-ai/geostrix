@@ -9,6 +9,7 @@ import { colors } from "./theme.js";
 import { sheetEnglish } from "./sheetText.js"; // #6046
 import { rgbToLab, hexToRgb, labToRgb, rgbToHex } from "./colorRamp.js";
 import { rampColour } from "./gradeRamp.js";
+import { savedEdits } from "./callouts.js"; // #6063
 
 export const SHEET_TEXT = 0.72; // SectionReport's text size on a sheet: its figures print at about 7 pt
 export const SHEET_PAD = { x: 4, top: 30, bottom: 6 }; // round the plot, in the figure's px: the marks along the top stand above it
@@ -46,7 +47,8 @@ const merged = (rows) => {
 };
 
 // what the sheet draws from, out of the section window's own data: a plain object, saved with the sheet's picture
-export function sectionSheetData(shown, { contacts = [], textFont, asTable = false, noDistance = false, names } = {}) {
+export function sectionSheetData(shown, { contacts = [], textFont, asTable = false, noDistance = false, names, callouts = null /* #6063: the section's labels */ } = {}) {
+  const edits = savedEdits(callouts);
   if (!shown?.section || !shown.holes?.length) return null;
   const data = shown.sheetAssay ? { ...shown, ...shown.sheetAssay, points: [...(shown.points || []), ...(shown.sheetAssay.points || [])] } : shown; // a section that shows no assays still sends them for its sheet
   const results = reportIntercepts(data.points ? sectionAssayRows(data) : [], data.bestRule, data.holes); // the Report look's own rule
@@ -68,6 +70,7 @@ export function sectionSheetData(shown, { contacts = [], textFont, asTable = fal
     plannedHoles: (data.plannedHoles || []).map((h) => ({ name: h.name, trace: h.trace.map(({ x, y, z }) => ({ x, y, z })) })),
     elevationProfile: data.elevationProfile || null, elevationProfileWide: data.elevationProfileWide || null,
     surfaceTraces: data.surfaceTraces || [], contacts, project: { name, epsg, crsSet }, results, marks, rocks, ...(asTable ? { asTable } : {}), /* #5790 */ ...(noDistance ? { noDistance } : {}), /* #5844 */ ...(names ? { names } : {}), // #5858: only once chosen
+    ...(edits ? { callouts: edits } : {}), // #6063: the call-outs taken off, and the typed ones
     classes: present.map((i, k) => [`${items[i][0]} ${group.key.slice("assay_".length)}`, cols[k], ...(i === 0 && items.length > 1 ? [true /* thin */] : [])]), // "1–3 g/t Au"
   };
 }

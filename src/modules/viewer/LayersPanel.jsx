@@ -325,7 +325,8 @@ export default function LayersPanel({ p }) {
         <Squares items={[
           { id: "collars", Icon: MapPin, label: tr("Collars"), title: tr("Import collars — CSV, shapefile (.zip/.shp), or GeoPackage (.gpkg) — right-click for export/inspect"), onClick: pickFile("collar") },
           { id: "survey", Icon: Spline, label: tr("Survey"), title: tr("Import survey — CSV, shapefile (.zip/.shp), or GeoPackage (.gpkg) — right-click for export/inspect") + northText, onClick: pickFile("survey") },
-          emptyLayerKeys.length > 0 && { id: "layer", Icon: Pickaxe, label: tr("Layer"), title: tr("+ Add layer…"), options: emptyLayerKeys.map((key) => [key, tr(LAYER_META[key].label)]), onPick: (key) => (key === "geophys_pts" ? goToModule("geophysics") : fileInputs.current[key]?.click()) },
+          // #6064: last, a log with no layer of its own here: the CSV square's import, in the list people look for it in (and with Basic tools, which has no CSV square)
+          { id: "layer", Icon: Pickaxe, label: tr("Layer"), title: tr("+ Add layer…"), options: [...emptyLayerKeys.map((key) => [key, tr(LAYER_META[key].label)]), ["customCsv", tr("Custom layer (CSV)…")]], onPick: (key) => (key === "geophys_pts" ? goToModule("geophysics") : fileInputs.current[key]?.click()) },
         ]} />
         <Squares items={[
           custom && { id: "csv", dropAs: "custom", Icon: FileSpreadsheet, label: "CSV", title: tr("+ Add CSV layer"), onClick: pickFile("customCsv") },

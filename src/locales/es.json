@@ -3862,9 +3862,6 @@
   "A numeric log of this hole beside the tadpoles (RQD %, recovery, a custom layer): structure density read against it.": "Un registro numérico de este sondaje junto a los renacuajos (RQD %, recuperación, una capa personalizada): la densidad de estructuras leída contra él.",
   "Numeric track": "Pista numérica",
   "An assay element or a numeric log beside each column, on the hole's own depth: bars for intervals, a line for point readings. One scale for the whole panel.": "Un elemento de ensaye o un registro numérico junto a cada columna, en la profundidad del propio sondaje: barras para intervalos, una línea para lecturas puntuales. Una sola escala para todo el panel.",
-  "Track: {name}, the full width is {hi} (the 98th percentile of the panel's values)": "Pista: {name}, el ancho completo es {hi} (el percentil 98 de los valores del panel)",
-  "Track: {name}, the full width is {hi} (the 98th percentile of the panel's values); {n} higher value is drawn at full width": "Pista: {name}, el ancho completo es {hi} (el percentil 98 de los valores del panel); {n} valor más alto se dibuja con el ancho completo",
-  "Track: {name}, the full width is {hi} (the 98th percentile of the panel's values); {n} higher values are drawn at full width": "Pista: {name}, el ancho completo es {hi} (el percentil 98 de los valores del panel); {n} valores más altos se dibujan con el ancho completo",
   "Track: {name}, log scale from {lo} to {hi}": "Pista: {name}, escala logarítmica de {lo} a {hi}",
   "Track: {name}, log scale from {lo} to {hi}; {n} value at or under {lo} is drawn at zero width": "Pista: {name}, escala logarítmica de {lo} a {hi}; {n} valor igual o menor que {lo} se dibuja con ancho cero",
   "Track: {name}, log scale from {lo} to {hi}; {n} values at or under {lo} are drawn at zero width": "Pista: {name}, escala logarítmica de {lo} a {hi}; {n} valores iguales o menores que {lo} se dibujan con ancho cero",
@@ -19058,5 +19055,13 @@
   "The surface used every hole: the error reads low.": "La superficie usó todos los sondajes: el error sale bajo.",
   "Along the plane of the {n} samples ≥ {cutoff} {unit} ({dip}° towards {dir}°, {holes} holes), their 90th percentile, as the grade shell searches.": "A lo largo del plano de las {n} muestras ≥ {cutoff} {unit} ({dip}° hacia {dir}°, {holes} sondajes), su percentil 90, como busca la envolvente de ley.",
   "Choose a cap near the break in this table; report capped and uncapped models side by side.": "Elija un tope cerca del quiebre de esta tabla; informe juntos los modelos con y sin tope.",
-  "{pct} % of blocks lie beyond holes, where MLS can overstate.": "El {pct} % de los bloques está más allá de los sondajes, donde MLS puede sobrestimar."
+  "{pct} % of blocks lie beyond holes, where MLS can overstate.": "El {pct} % de los bloques está más allá de los sondajes, donde MLS puede sobrestimar.",
+  "Track: {name}, the full width is {hi} (the panel's 98th percentile)": "Pista: {name}, el ancho completo es {hi} (el percentil 98 de los valores del panel)",
+  "Track: {name}, the full width is {hi} (the panel's 98th percentile); {n} higher value is drawn at full width": "Pista: {name}, el ancho completo es {hi} (el percentil 98 de los valores del panel); {n} valor más alto se dibuja con el ancho completo",
+  "Track: {name}, the full width is {hi} (the panel's 98th percentile); {n} higher values are drawn at full width": "Pista: {name}, el ancho completo es {hi} (el percentil 98 de los valores del panel); {n} valores más altos se dibujan con el ancho completo",
+  "Now: {v}": "Ahora: {v}",
+  "Restore call-outs": "Restablecer recuadros",
+  "Original text": "Texto original",
+  "Double-click a text to edit it.": "Doble clic en un texto para editarlo.",
+  "Custom layer (CSV)…": "Capa personalizada (CSV)…"
 }

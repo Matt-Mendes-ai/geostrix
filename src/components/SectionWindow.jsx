@@ -42,6 +42,7 @@ import { FIT, windowOf, normalize as normalizeZoom, zoomBy, panBy, plotFraction,
 import { lazyPart } from "../lib/lazyModal.jsx";
 import SectionMapBands from "./SectionMapBands.jsx"; // TASKS.csv #4041
 import SectionReport from "./SectionReport.jsx"; // TASKS.csv #5668 — the Report look
+import { LABEL_EDITS, labelEdits } from "../lib/callouts.js"; // TASKS.csv #6063
 import SectionToolbarGroup from "./SectionToolbarGroup.jsx"; // TASKS.csv #4070 — a folded group (Export here; the others are in SectionControls)
 import { SectionCards, LookSwitch, PlanLine, DrawnLines } from "./SectionControls.jsx"; // TASKS.csv #5950
 import { chosenMapIds, shownMapLayers, mapKeyRows, overviewWithMaps } from "../lib/sectionMaps.js"; // TASKS.csv #4041
@@ -221,11 +222,36 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
   const [dxfNo, setDxfNo] = useState(""); // TASKS.csv #5393
   const holeCount = (data?.holes || []).length, labelsShown = labelShow(labels, holeCount); // TASKS.csv #3968
   const inBoxes = (k) => report && k === "offsets"; // TASKS.csv #5844: in the Report the offset is the result boxes' line
-  const changeLabels = (patch) => setLabels((p) => {
-    const next = { ...p, ...patch };
-    if (data?.id) sendSectionContacts({ id: data.id, labels: next });
-    return next;
-  });
+  const changeLabels = (patch, { undo = true } = {}) => {
+    if (undo && Object.keys(patch).some((k) => LABEL_EDITS.includes(k))) labelPast.current = { done: [...labelPast.current.done.slice(-99), labelEdits(labels)], undone: [] };
+    setLabels((p) => {
+      const next = { ...p, ...patch };
+      if (data?.id) sendSectionContacts({ id: data.id, labels: next });
+      return next;
+    });
+  };
+  // TASKS.csv #6063 — Ctrl+Z takes back what was done to the figure's labels (dragged, removed, typed over), Ctrl+Y or Ctrl+Shift+Z does it again. Not
+  // while a text is typed (the box has its own undo) or a line drawn
+  const labelPast = useRef({ done: [], undone: [] }), undoRef = useRef(null);
+  useEffect(() => { labelPast.current = { done: [], undone: [] }; }, [data?.id]);
+  undoRef.current = (again) => {
+    const { done, undone } = labelPast.current, from = again ? undone : done;
+    if (!from.length || drawing || planning || editingId) return false;
+    const now = labelEdits(labels), to = from[from.length - 1];
+    labelPast.current = again ? { done: [...done, now], undone: undone.slice(0, -1) } : { done: done.slice(0, -1), undone: [...undone, now] };
+    changeLabels(to, { undo: false });
+    return true;
+  };
+  useEffect(() => {
+    const onKey = (e) => {
+      const k = e.key.toLowerCase();
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || (k !== "z" && k !== "y") || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName || "") || e.target?.isContentEditable) return;
+      if (!bodyRef.current?.getClientRects().length) return; // another tab's section is in front
+      if (undoRef.current?.(k === "y" || e.shiftKey)) e.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   // #5356 — a log moved on or off a side: the main window saves it with the section and sends the values
   const numbers = numberChoice(labels);
@@ -346,7 +372,7 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
       naturalW: figW, naturalH: dims.h, // figW: #3977, widened by the overview beside it
       plotW: hScale > 0 && fig.span > 0 ? hScale * fig.span : null, // #5710: the plot's width in the figure; Layout sizes the text from it
       barDrawn: report || undefined, // #5668 — the Report figure has its own scale bar: Layout adds none
-      sheetData: sectionSheetData(data, { contacts, textFont, asTable: labels.results === "table", noDistance: labels.distance === false /* #5844 */, names: labels.names /* #5858 */ }), // TASKS.csv #5705 — a Cross-section sheet draws the section itself from this
+      sheetData: sectionSheetData(data, { contacts, textFont, asTable: labels.results === "table", noDistance: labels.distance === false /* #5844 */, names: labels.names /* #5858 */, callouts: labels /* #6063 */ }), // TASKS.csv #5705 — a Cross-section sheet draws the section itself from this
       sectionTabId: tabId, textFactor: Number(textFactor) > 0 ? Number(textFactor) : 1, replaceElementId: replaceElementId || null, resnapRound: round, // #1485 — so Layout can ask for the text at its print size
       // TASKS.csv — Layout scale-bar assignment for cross-sections: the real-world horizontal span
       // this snapshot represents at its native (naturalW) pixel width, so Layout can derive a scale
@@ -720,7 +746,7 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
         )}
         {editingId && <div style={{ fontSize: "var(--font-size-sm)", color: "#b06a1f", marginBottom: 6 }}>{tr("Editing \"{v}\": drag a vertex, Alt-click deletes it, click the line to add one{v2}. Save contacts keeps it.", { v: editing?.unit, v2: snapOn ? tr(" (snapping to holes)") : "" })}{editing?.kind === "outline" ? ` ${tr("Shift-click a vertex to make it the tie point: it is linked to the tie point of the outline on the next section.")}` : ""}</div>}
         {data.compare && <div style={{ fontSize: "var(--font-size-sm)", fontWeight: 600, margin: "4px 0 2px" }}>{data.compare[0].name}</div>}
-        {report ? <SectionReport data={data} svgRef={svgRef} geomRef={geomRef} vExag={vExag} onAutoVE={setVExag} contacts={contacts} labels={labels} onMoveLabel={(key, off) => changeLabels({ offsets: { ...labels.offsets, [key]: off } })} textFont={textFont} textScale={printScale ?? textScale} printing={printScale != null} printSpanM={printSpan} /> : <SectionSVG wrongPaths={data.wrongPaths} numberKeep={numberKeepRef} numberScale={exportScale} onNumbersOut={printScale == null ? setNumbersLeftOut : null} /* #5356 */ gradeLabels={{ mode: gradeLabelMode, cutoffs: interceptCutoffs }} /* #3860 */ patterns={patternsOn && Object.keys(patternTiles).length ? patternTiles : null} onLeftOut={printScale == null ? noteLeftOut : null} printing={printScale != null} printSpanM={printSpan} /* #2761 */ textFont={textFont} textScale={printScale ?? textScale * autoText} /* #1090 — the print size while an export is drawn; #3574 — the grown size of a fitted tall section on screen */ holeWidth={holeWidth} structOpacity={structOpacity} showSectionImages={showSectionImages} showModel={showModel} data={{ ...(planAdded.length ? { ...data, plannedHoles: [...(data.plannedHoles || []), ...planAdded] } : data), ...data.compare?.[0].draw }} svgRef={svgRef} zoom={zoom} onWindow={onZoomWindow} /* #4009 */ contacts={contacts} drawing={drawing || planning} drawPoints={drawPoints} onAddPoint={(pt) => (planning ? addPlanPoint(pt) : setDrawPoints((p) => [...p, pt]))} vExag={vExag} onAutoVE={(v) => setVExag((cur) => cur ?? v)} geomRef={geomRef} planPts={planning ? planPts : []}
+        {report ? <SectionReport data={data} svgRef={svgRef} geomRef={geomRef} vExag={vExag} onAutoVE={setVExag} contacts={contacts} labels={labels} onMoveLabel={(key, off) => changeLabels({ offsets: { ...labels.offsets, [key]: off } })} onCallouts={drawing || planning ? null : changeLabels /* #6063 */} textFont={textFont} textScale={printScale ?? textScale} printing={printScale != null} printSpanM={printSpan} /> : <SectionSVG wrongPaths={data.wrongPaths} numberKeep={numberKeepRef} numberScale={exportScale} onNumbersOut={printScale == null ? setNumbersLeftOut : null} /* #5356 */ gradeLabels={{ mode: gradeLabelMode, cutoffs: interceptCutoffs }} /* #3860 */ patterns={patternsOn && Object.keys(patternTiles).length ? patternTiles : null} onLeftOut={printScale == null ? noteLeftOut : null} printing={printScale != null} printSpanM={printSpan} /* #2761 */ textFont={textFont} textScale={printScale ?? textScale * autoText} /* #1090 — the print size while an export is drawn; #3574 — the grown size of a fitted tall section on screen */ holeWidth={holeWidth} structOpacity={structOpacity} showSectionImages={showSectionImages} showModel={showModel} data={{ ...(planAdded.length ? { ...data, plannedHoles: [...(data.plannedHoles || []), ...planAdded] } : data), ...data.compare?.[0].draw }} svgRef={svgRef} zoom={zoom} onWindow={onZoomWindow} /* #4009 */ contacts={contacts} drawing={drawing || planning} drawPoints={drawPoints} onAddPoint={(pt) => (planning ? addPlanPoint(pt) : setDrawPoints((p) => [...p, pt]))} vExag={vExag} onAutoVE={(v) => setVExag((cur) => cur ?? v)} geomRef={geomRef} planPts={planning ? planPts : []}
           snap={snapOn && !planning ? targets : null} projectSnaps={projectSnaps || outlineOnPlane} editingId={editingId} onEditPoints={editPoints} onCopyGhost={drawing || planning ? null : copyGhost}
           labels={labels} onMoveLabel={(key, off) => changeLabels({ offsets: { ...labels.offsets, [key]: off } })} /* #823 */ />}
         {data.compare && <div style={{ fontSize: "var(--font-size-sm)", fontWeight: 600, margin: "4px 0 2px" }}>{data.compare[1].name}</div>}

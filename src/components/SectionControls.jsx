@@ -6,6 +6,7 @@ import { Pencil, Check, Undo2, X, Save, Crosshair } from "./icons.js";
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 — '0,05' and '0.05' both read
 import SectionToolbarGroup from "./SectionToolbarGroup.jsx"; // TASKS.csv #4070
 import { PickBox, StepBox } from "./tileParts.jsx";
+import CalloutButtons from "./CalloutButtons.jsx"; // TASKS.csv #6063
 import { colors } from "../lib/theme.js";
 import { activateOnKey } from "../lib/a11y.js";
 import { t as tr } from "../lib/i18n.js";
@@ -155,6 +156,7 @@ function LabelsCard({ s }) {
       {/* TASKS.csv #5704 — where the Report look puts it; each place keeps where the block was dragged to in it */}
       {report && <PickBox label={tr("Title block")} value={labels.block || "section"} onChange={(v) => changeLabels({ block: v })} options={[["section", tr("On the section")], ["below", tr("Below")], ["above", tr("Above")], ["left", tr("Left")], ["right", tr("Right")]]} />}
       <button type="button" onClick={() => changeLabels({ offsets: {} })} disabled={!Object.keys(labels.offsets).length} className="gs-btn gs-btn--sm" title={tr("Put dragged labels back. Drag a label to move it.")}><Undo2 size={14} />{" "}{tr("Reset labels")}</button>
+      {report && <CalloutButtons labels={labels} changeLabels={changeLabels} />}{/* TASKS.csv #6063 */}
     </div>
   );
 }
