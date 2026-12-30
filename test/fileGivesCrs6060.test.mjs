@@ -41,6 +41,16 @@ test("another CRS chosen in the window is the project's data's own: the files ar
   w = await open(t, B, dcip, { answer: 32609, setup: collar(X, Y - 400000) }); await w.pick(/\.con/, [...UBC(), file("stations.txt", gps())], 700);
   const v = w.v.root.findAll((n) => n.type === "input").map((n) => Number(n.props.value)); assert.ok(v.some((x) => Math.abs(x - q.x) < 1), "the section's stations too");
 });
+test("#6061 a UBC section's station file in another zone goes into the project's CRS, as an ordinary line's, and the section says so; a file that names none is as before", async (t) => {
+  const q = reprojectXY(X, Y, 32610, 32609), xs = (w) => w.v.root.findAll((n) => n.type === "input").map((n) => Number(n.props.value));
+  let w = await open(t, B, dcip, { setup: (s) => s.setEpsg(32609) }); await w.pick(/\.con/, [...UBC(), file("stations.txt", gps())], 700);
+  assert.ok(xs(w).some((x) => Math.abs(x - q.x) < 1), "converted"); assert.ok(!xs(w).includes(X)); assert.match(w.text(), /Placed from 4 stations .*reprojected EPSG:32610 → EPSG:32609/); assert.doesNotMatch(w.text(), /taken as the project's CRS/);
+  assert.equal(w.v.s.project.epsg, 32609);
+  w = await open(t, B, dcip, { setup: (s) => s.setEpsg(32610) }); await w.pick(/\.con/, [...UBC(), file("stations.txt", gps())], 700);
+  assert.ok(xs(w).includes(X)); assert.match(w.text(), /Placed from 4 stations .*\(UTM zone 10, WGS 84\)/);
+  w = await open(t, B, dcip, { setup: (s) => s.setEpsg(32609) }); await w.pick(/\.con/, [...UBC(), file("l.csv", `line,station,x,y\nL1,0,${X},${Y}\nL1,150,${X + 150},${Y}\n`)], 700);
+  assert.ok(xs(w).includes(X)); assert.match(w.text(), /taken as the project's CRS/);
+});
 test("near data, a project with a CRS and a local grid: never asked; a CRS already set stays", async (t) => {
   const run = async (setup, epsg) => { const w = await open(t, B, pane("boundaries"), { setup }); await w.pick(/dxf/, [await zip("a.zip")], 700); assert.equal(w.asked.length, 0); if (epsg) assert.equal(w.v.s.project.epsg, epsg); return w; };
   await run(collar(X + 9000, Y), 32610);

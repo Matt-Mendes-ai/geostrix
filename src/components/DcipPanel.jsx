@@ -104,19 +104,28 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
   // TASKS.csv #1348 — a contractor's UBC-GIF DCIP2D inversion read as a section: { name, result, thick, sEnd, topElevation, pts, summary, placeNote }
   const ubcRef = useRef(null);
   const [ubc, setUbc] = useState(null);
+  // a station file's rows in the project's coordinates, and what was done with their CRS; a UBC section's as an ordinary line's (TASKS.csv #6061: they went in unconverted). took: the CRS just given
+  const stationsInProject = async (list, { epsg, crsNote }, took) => {
+    const dst = took || Number(projectTargetEpsg(project)); // #2242 — no reprojection INTO the placeholder while the CRS is not set (#2287's rule)
+    const onto = await rowsOntoGrid(project, list, epsg), as = crsNote ? ` (${crsNote})` : ""; // #5304
+    if (onto) return { list: onto.rows, crsText: as, note: onto.note || "" };
+    if (!epsg || !dst || epsg === dst) return { list, crsText: as, note: "" };
+    if (!getProj4DefSync(epsg) || !getProj4DefSync(dst)) return { list, crsText: tr(" (EPSG:{epsg} could not be reprojected — taken as EPSG:{dst})", { epsg, dst }), note: "" };
+    return { list: list.map((p) => { const q = reprojectXY(p.x, p.y, epsg, dst); return q ? { ...p, x: q.x, y: q.y } : p; }), crsText: tr(" (reprojected EPSG:{epsg} → EPSG:{dst})", { epsg, dst }), note: "" };
+  };
   const onUbcFiles = async (fileList) => {
-    const ask = asking(); let took = null;
+    const ask = asking(); let took = null, placed = null;
     try {
       const files = [...(fileList || [])];
       const texts = await Promise.all(files.map((f) => f.text()));
-      let meshText = null, conText = null, chgText = null, topo = null, stations = null, inEpsg = null, stationName = "", nameHint = "";
+      let meshText = null, conText = null, chgText = null, topo = null, stations = null, inEpsg = null, stationName = "", crsNote = "", nameHint = "";
       files.forEach((f, i) => {
         const t = texts[i], n = f.name.toLowerCase();
         if (isDcip2dMeshText(t)) { meshText = t; return; }
         if (looksLikeDcip2dModel(t)) { if (/\.chg$/.test(n) || /ip/.test(n) && !/\.con$/.test(n)) chgText = t; else conText = t; return; }
         const tp = parseDcip2dTopo(t);
         if (tp) { topo = tp; nameHint = nameHint || f.name.replace(/[_ -]?topo.*$/i, "").replace(/\.[a-z0-9]+$/i, ""); return; }
-        try { const sf = parseStationFile(t, f.name); const key = Object.keys(sf.lines)[0]; if (key != null && sf.lines[key].length >= 2) { stations = sf.lines[key]; inEpsg = sf.epsg || null; stationName = f.name; nameHint = nameHint || f.name.replace(/[_ -]?survey.*$/i, "").replace(/\.[a-z0-9]+$/i, ""); } } catch { /* not a station file */ }
+        try { const sf = parseStationFile(t, f.name); const key = Object.keys(sf.lines)[0]; if (key != null && sf.lines[key].length >= 2) { stations = sf.lines[key]; inEpsg = sf.epsg || null; stationName = f.name; crsNote = sf.crsNote; nameHint = nameHint || f.name.replace(/[_ -]?survey.*$/i, "").replace(/\.[a-z0-9]+$/i, ""); } } catch { /* not a station file */ }
       });
       if (!meshText) { // TASKS.csv #3812 — a 3D UBC mesh (nx ny nz, then the origin) is a block model, not a line: said where it goes
         const k = texts.findIndex((t) => isUBCMeshText(t));
@@ -132,9 +141,9 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
       let pts = { x0: "", y0: "", x1: "", y1: "" }, placeNote = tr("Type the line's coordinates at distance 0 and at {sEnd} m (project CRS), or add the line's station file to the selection.", { sEnd });
       if (inEpsg && stations) { // #6060
         if ((took = await giveCrs({ src: inEpsg, points: stations, fileName: stationName })) === undefined) return;
-        if (took && took !== inEpsg) stations = stations.map((p) => { const q = reprojectXY(p.x, p.y, inEpsg, took); return q ? { ...p, x: q.x, y: q.y } : p; });
+        placed = await stationsInProject(stations, { epsg: inEpsg, crsNote }, took); stations = placed.list; // #6061
       }
-      if (stations) { const fit = fitStationLine(stations); if (fit) { const r1 = (v) => String(+v.toFixed(1)); const at = (s) => [fit.start[0] + fit.u[0] * s * fit.scale, fit.start[1] + fit.u[1] * s * fit.scale]; const a = at(0), b = at(sEnd); pts = { x0: r1(a[0]), y0: r1(a[1]), x1: r1(b[0]), y1: r1(b[1]) }; placeNote = tr("Placed from {n} stations (azimuth {az}°, chaining scale {scale}); the coordinates are taken as the project's CRS.", { n: stations.length, az: fit.azimuth.toFixed(1), scale: fit.scale.toFixed(4) }); } }
+      if (stations) { const fit = fitStationLine(stations); if (fit) { const r1 = (v) => String(+v.toFixed(1)); const at = (s) => [fit.start[0] + fit.u[0] * s * fit.scale, fit.start[1] + fit.u[1] * s * fit.scale]; const a = at(0), b = at(sEnd); pts = { x0: r1(a[0]), y0: r1(a[1]), x1: r1(b[0]), y1: r1(b[1]) }; placeNote = tr("Placed from {n} stations (azimuth {az}°, chaining scale {scale}){crsText}.", { n: stations.length, az: fit.azimuth.toFixed(1), scale: fit.scale.toFixed(4), crsText: placed ? placed.crsText : tr("; the coordinates are taken as the project's CRS") }) + (placed?.note || ""); } }
       const name = (nameHint || files.find((f) => !/^dcinv2d|^ipinv2d/i.test(f.name) && /\.msh$/i.test(f.name))?.name.replace(/\.msh$/i, "") || tr("DCIP2D section {n}", { n: dcipLines.length + 1 })).trim();
       const rho = result.cells.resistivity.filter(Number.isFinite);
       const summary = tr("{nx} x {nz} mesh: {cells} cells kept ({air} air and {padding} padding cells left out), {x0}–{x1} m along the line, mesh {depth} m deep{rho}{ip}{topo}.", { nx: mesh.nx, nz: mesh.nz, cells: result.counts.cells.toLocaleString(), air: result.counts.air.toLocaleString(), padding: result.counts.padding.toLocaleString(), x0: core[0], x1: core[1], depth: Math.round(mesh.z[mesh.nz]), rho: rho.length ? tr("; resistivity {lo}–{hi} ohm·m", { lo: sig3(arrMin(rho)), hi: sig3(arrMax(rho)) }) : "", ip: chg ? tr("; with chargeability") : "", topo: topo ? tr("; mesh top at {z} m from the topography file", { z: topo.topElevation }) : tr("; no topography file: enter the mesh top elevation") });
@@ -431,17 +440,7 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
     if (!sf.epsg && await asking()(sf.name, sf.lines[lineKey]) === undefined) return; // #6051
     const took = await giveCrs({ src: sf.epsg, points: sf.lines[lineKey], fileName: sf.name }); // #6060
     if (took === undefined) return;
-    let list = sf.lines[lineKey].map((p) => ({ s: p.s, x: p.x, y: p.y, z: p.z }));
-    let crsText = sf.crsNote ? ` (${sf.crsNote})` : "";
-    const dst = took || Number(projectTargetEpsg(project)); // #2242 — no reprojection INTO the placeholder while the CRS is not set (#2287's rule)
-    const onto = await rowsOntoGrid(project, list, sf.epsg); // #5304
-    if (onto) list = onto.rows;
-    else if (sf.epsg && dst && sf.epsg !== dst) {
-      if (getProj4DefSync(sf.epsg) && getProj4DefSync(dst)) {
-        list = list.map((p) => { const q = reprojectXY(p.x, p.y, sf.epsg, dst); return q ? { ...p, x: q.x, y: q.y } : p; });
-        crsText = tr(" (reprojected EPSG:{epsg} → EPSG:{dst})", { epsg: sf.epsg, dst });
-      } else crsText = tr(" (EPSG:{epsg} could not be reprojected — taken as EPSG:{dst})", { epsg: sf.epsg, dst });
-    }
+    const { list, crsText, note } = await stationsInProject(sf.lines[lineKey].map((p) => ({ s: p.s, x: p.x, y: p.y, z: p.z })), sf, took);
     const fit = fitStationLine(list);
     if (!fit) { setMsg({ ok: false, text: tr("{name}: line {lineKey} needs at least two stations at different distances to place it.", { name: sf.name, lineKey }) }); return; }
     const r1 = (v) => String(+v.toFixed(1));
@@ -451,7 +450,7 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
     const scaleText = scale ? tr(fit.scale < 1 ? " Chaining scale {scale}: the file's distances are {v}% longer than the ground between the stations (slope chaining?) — applied to the 3D placement only." : " Chaining scale {scale}: the file's distances are {v}% shorter than the ground between the stations (slope chaining?) — applied to the 3D placement only.", { scale, v: Math.abs((1 / fit.scale - 1) * 100).toFixed(1) }) : "";
     const sp = parsed?.span;
     const reach = sp && (sp[0] < list[0].s || sp[1] > list[list.length - 1].s) ? ` Electrodes ${sp[0]}–${sp[1]} m reach past the stations (${list[0].s}–${list[list.length - 1].s} m).` : "";
-    setMsg({ ok: true, text: tr("{name}: line {lineKey}, {list} stations {s}–{s2} m{crsText}. Placed by a best fit, azimuth {azimuth}°; stations sit within {maxAcross} m of the line.{scaleText}{v}{reach}{v2}", { name: sf.name, lineKey, list: list.length, s: list[0].s, s2: list[list.length - 1].s, crsText, azimuth: fit.azimuth.toFixed(1), maxAcross: fit.maxAcross.toFixed(1), scaleText, v: zs.length >= 2 ? tr(" Ground profile from {zs} station elevations ({v}–{v2} m).", { zs: zs.length, v: arrMin(zs).toFixed(1), v2: arrMax(zs).toFixed(1) }) : tr(" The file has no elevations — terrain or the flat ground is used."), reach, v2: sf.other?.length ? tr(" Not stations: {v}.", { v: sf.other.map((o) => (/infin/i.test(o.name) ? tr("{name} (the remote \"infinite\" current electrode, for pole arrays)", { name: o.name }) : o.name)).join(", ") }) : "" }) + (onto?.note || "") + (took ? ` ${crsSetText(took)}` : "") });
+    setMsg({ ok: true, text: tr("{name}: line {lineKey}, {list} stations {s}–{s2} m{crsText}. Placed by a best fit, azimuth {azimuth}°; stations sit within {maxAcross} m of the line.{scaleText}{v}{reach}{v2}", { name: sf.name, lineKey, list: list.length, s: list[0].s, s2: list[list.length - 1].s, crsText, azimuth: fit.azimuth.toFixed(1), maxAcross: fit.maxAcross.toFixed(1), scaleText, v: zs.length >= 2 ? tr(" Ground profile from {zs} station elevations ({v}–{v2} m).", { zs: zs.length, v: arrMin(zs).toFixed(1), v2: arrMax(zs).toFixed(1) }) : tr(" The file has no elevations — terrain or the flat ground is used."), reach, v2: sf.other?.length ? tr(" Not stations: {v}.", { v: sf.other.map((o) => (/infin/i.test(o.name) ? tr("{name} (the remote \"infinite\" current electrode, for pole arrays)", { name: o.name }) : o.name)).join(", ") }) : "" }) + note + (took ? ` ${crsSetText(took)}` : "") });
   };
   const onStationFile = async (f) => {
     if (!f) return;

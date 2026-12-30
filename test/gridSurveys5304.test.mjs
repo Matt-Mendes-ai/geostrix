@@ -56,7 +56,7 @@ test("the panes and the surface samples use it", () => {
   assert.match(f, /await xyOntoGrid\(project, o\.stations\.x, o\.stations\.y, o\.epsg\)/); assert.match(f, /await xyOntoGrid\(project, r\.lon, r\.lat, 4326\)/);
   assert.match(f, /if \(onto && !onto\.placed\) throw new Error\(untiedPlace\(\)\)/, "degrees are not averaged along the path as if they were metres");
   const d = rd("components/DcipPanel.jsx");
-  assert.match(d, /await stationFilesOntoGrid\(project, read\)/); assert.match(d, /await rowsOntoGrid\(project, list, sf\.epsg\)/);
+  assert.match(d, /await stationFilesOntoGrid\(project, read\)/); assert.match(d, /await rowsOntoGrid\(project, list, epsg\)/);
   assert.match(rd("components/MtSoundingsPane.jsx"), /first \? await gridPlacer\(project, 4326\) : null/);
   const g = rd("modules/GeochemModule.jsx");
   assert.match(g, /const onto = fromEpsg \? await gridPlacer\(project, fromEpsg\) : null;/);
