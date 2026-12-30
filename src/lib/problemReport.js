@@ -2,6 +2,7 @@
 // gathers the inputs; this decides what goes in. Only what the user can see listed in the dialog is included: no
 // passwords, no account details, the project only when they tick it.
 import { buildZip } from "./shapefile.js";
+import { MAIL_LINK } from "./reportLinks.js";
 import { localStamp } from "./localDate.js"; // TASKS.csv #5871
 
 export function buildProblemReport({ what, steps = "", crashed = false, info = {}, screenshot = null, includeShot = true, includeLog = true, includeProject = false, projectPayload = null, files = [], errors = [], project = null, userAgent = "" }) {
@@ -34,9 +35,8 @@ export function buildProblemReport({ what, steps = "", crashed = false, info = {
   return { bytes: buildZip(zipFiles), names: zipFiles.map((f) => f.name), version };
 }
 
-// TASKS.csv #6044, #6062 — the emails. Windows opens a link of at most 2,081 characters, and a letter outside A to Z takes 6 of them or more; a text that does not fit is never cut (long: true): the
-// window copies it and the email holds the sentence `paste` in its place.
-export const MAIL_LINK = 2000;
+// TASKS.csv #6044, #6062 — the emails; the limit and what happens past it: reportLinks.js
+export { MAIL_LINK };
 const fits = (subject, body) => `mailto:support@geostrix.com?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`.length <= MAIL_LINK;
 
 // an idea or a comment: the text alone, no .zip and nothing about the computer

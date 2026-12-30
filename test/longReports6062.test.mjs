@@ -40,7 +40,7 @@ test("main.js cuts nothing: it opens the whole email, or says that it does not",
 // ---- the window
 const open = async (props = {}) => { Object.assign(globalThis, { __mails: [], __reports: [], __copies: [], __copyFails: false, __mailFails: false }); const w = await openWindow(React.createElement(ReportProblemModal, { screenshot: null, onClose: () => {}, ...props }), { getProjectPayload: () => ({}), project: {} });
   const box = (i) => w.host((n) => n.type === "textarea")[i]; return Object.assign(w, { box, write: (i, value) => w.act(() => box(i).props.onChange({ target: { value } })), make: async () => { await w.click("Next: contents"); await w.click("Create report & open email"); await w.act(() => {}); } }); };
-const SAID = /Too long for an email link: your message is copied\. Paste it into the email\./, ATTACH = /---\nPlease attach GeoStrix-report-[\d-]+\.zip \(in your Downloads folder\)/;
+const SAID = /Too long for a link: your message is copied\. Paste it where asked\./, ATTACH = /---\nPlease attach GeoStrix-report-[\d-]+\.zip \(in your Downloads folder\)/;
 
 test("a long problem: copied whole with what was being done, the .zip made, the email asks for both, the window says so", async () => {
   for (const s of [ENGLISH, ARABIC]) {

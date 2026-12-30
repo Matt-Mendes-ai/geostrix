@@ -17,7 +17,7 @@ const D = {
   TableColumnsModal: { steps: ["columns", "rows", "read"], reach: ["setQ(", "setKeep((s) => new Set([...s, ...shown]))", "toggle(h)", "setRowsBy(", "setHoleCol(", "on: e.target.checked", "lengthM:", "from: e.target.value",
     "to: e.target.value", "onDone(true)", "onDone({ keep:"], seen: [] },
   ReportProblemModal: { steps: ["describe", "include", "send"], reach: ["setWhat(", "setSteps(", "setIncludeShot(", "setIncludeLog(", "setIncludeProject(", "setFiles(", "onClick: build", "showReportFile(done.path)",
-    "emailSupport(", "github.com/Matt-Mendes-ai/geostrix/issues/new"], seen: ["The current project", "Nothing is sent without you."] },
+    "emailSupport(", "githubIssue({ what, steps, version, paste })" /* #6065 */], seen: ["The current project", "Nothing is sent without you."] },
   DatabaseConnectModal: { steps: ["connect", "data"], reach: ["loadSaved(", 'set("name"', "setEngine(", 'set("host"', 'set("port"', 'set("database"', 'set("user"', 'set("password"', "forgetPassword",
     'set("rememberPassword"', 'set("ssl"', 'set("sslInsecure"', "onClick: connect", "pickTable(t)", "setSql(", "onPick={setSql}", "setLogin(true)", "onRemove={removeQuery}", "onClick={run}", "setSavePromptOpen(true)", "onClick: useResults"],
     seen: ["Read-only guard, not a security boundary", "Trust a self-signed / unverified certificate (insecure", "never in the project file"] },

@@ -18919,7 +18919,7 @@
   "It goes into a .zip you attach to an email.": "Il va dans un .zip que vous joignez à un courriel.",
   "Nothing is sent without you.": "Rien n'est envoyé sans vous.",
   "Paste your message here.": "Collez votre message ici.",
-  "Too long for an email link: your message is copied. Paste it into the email.": "Votre message était trop long pour un lien de courriel. Il a été copié : collez-le dans le courriel.",
+  "Too long for a link: your message is copied. Paste it where asked.": "Votre message est trop long pour un lien. Il a été copié : collez-le à l'endroit demandé.",
   "Your email app should have opened a message to {SUPPORT_EMAIL}.": "Votre application de courriel devrait avoir ouvert un message à {SUPPORT_EMAIL}.",
   "No email app? Write to {SUPPORT_EMAIL} from your webmail.": "Pas d'application de courriel ? Écrivez à {SUPPORT_EMAIL} depuis votre webmail.",
   "({v}) in your Downloads folder.": "({v}) dans votre dossier Téléchargements.",
