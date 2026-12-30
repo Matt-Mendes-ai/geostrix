@@ -4219,7 +4219,7 @@
   "The current project": "المشروع الحالي",
   "— off by default: it contains your data (holes, assays, locations). Only tick it if you're happy to share them.": "— معطّل افتراضيًا: يحتوي بياناتك (الثقوب، التحاليل، المواقع). حدده فقط إن كنت راضيًا عن مشاركتها.",
   "Add screenshots or videos…": "إضافة لقطات شاشة أو فيديوهات…",
-  "Record the screen with Win + Alt + R or the Snipping Tool.": "سجّل الشاشة بـ Win + Alt + R أو أداة القص.",
+  "Or paste or drop them here. Video: Win + Alt + R.": "أو الصقها أو أفلتها هنا. فيديو: Win + Alt + R.",
   "Remove {name}": "إزالة {name}",
   "remove": "إزالة",
   "Always included: system details and recent errors": "مضمّن دائمًا: تفاصيل النظام والأخطاء الأخيرة",

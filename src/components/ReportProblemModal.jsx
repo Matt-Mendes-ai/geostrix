@@ -7,7 +7,7 @@
 // TASKS.csv #6044 — also Feedback in the menu bar: Problem (all of the above, chosen first), Idea or Comment. Those two are one box and an email with that text: no .zip, nothing about the computer.
 // TASKS.csv #6062 — whatever the way in, a text too long for the email link is copied whole and the email asks for it; if it cannot be copied, no .zip is made and no email opens.
 // TASKS.csv #6065 — the same for the public GitHub page: copied first, then the page opens and asks for it.
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Paperclip, FolderOpen, Mail } from "./icons.js";
 import StepDialog from "./StepDialog.jsx"; // TASKS.csv #4073 — the shared step shell
 import { useStore } from "../lib/store.jsx";
@@ -19,6 +19,7 @@ const EMAIL_LIMIT = 20 * 1e6; // most mail services refuse attachments above ~20
 const MAX_ATTACH = 100 * 1e6;
 const stamp = () => { const d = new Date(), p = (n) => String(n).padStart(2, "0"); return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`; };
 const intoView = (node) => node?.scrollIntoView?.({ block: "nearest" }); // the step may scroll
+const freeName = (files) => { let name = "screenshot.png"; for (let n = 2; files.some((f) => f.name === name); n++) name = `screenshot (${n}).png`; return name; }; // the clipboard calls every picture image.png
 const fmtMB = (b) => `${(b / 1e6).toFixed(b < 1e7 ? 1 : 0)} MB`;
 
 export default function ReportProblemModal({ screenshot, crashed = false, onClose }) {
@@ -97,6 +98,25 @@ export default function ReportProblemModal({ screenshot, crashed = false, onClos
     </details>
   );
   const picture = tr("A picture of the GeoStrix window{v}", { v: screenshot ? "" : tr(" (not available here)") }), addFiles = tr("Add screenshots or videos…"), close = { label: tr("Done"), onClick: onClose };
+  // TASKS.csv #6076 — a picture or file pasted or dropped anywhere in the window is one more file. Not while the report is made or once it is (Email): the email is the place then
+  const takes = useRef(false); takes.current = !busy && !(problem && at === 2);
+  useEffect(() => {
+    const take = (e) => {
+      const data = e.clipboardData || e.dataTransfer, given = Array.from(data?.files || []);
+      if (!given.length || !takes.current) return;
+      const pasted = e.type === "paste", text = pasted && /^(TEXTAREA|INPUT)$/.test(e.target?.tagName) && data.getData("text/plain");
+      if (!text) e.preventDefault(); // text with a picture (Word, a browser, Excel): the text goes to its box as well
+      setFiles((p) => given.reduce((l, f) => [...l, pasted && f.name === "image.png" ? new File([f], freeName(l), { type: f.type }) : f], p));
+    };
+    for (const type of ["paste", "drop"]) window.addEventListener(type, take);
+    return () => { for (const type of ["paste", "drop"]) window.removeEventListener(type, take); };
+  }, []);
+  const fileList = files.length > 0 && (
+    <ul style={{ margin: "6px 0 0", paddingLeft: 18, fontSize: "var(--font-size-sm)" }}>
+      {files.map((f, i) => <li key={`${f.name}-${i}`}>{f.name} ({fmtMB(f.size)}) <button data-btn-own="" type="button" onClick={() => setFiles((p) => p.filter((_, k) => k !== i))} aria-label={tr("Remove {name}", { name: f.name })} style={{ background: "none", border: "none", cursor: "pointer", color: "var(--color-danger-icon)" }}>{tr("remove")}</button></li>)}
+    </ul>
+  );
+  const byHand = <strong>{tr("Attach the file to that email before you send it")}</strong>;
   const kinds = { problem: tr("Problem"), idea: tr("Idea"), comment: tr("Comment") };
   const opened = tr("Your email app should have opened a message to {SUPPORT_EMAIL}.", { SUPPORT_EMAIL }), noApp = <p style={{ color: "var(--color-text-muted)", fontSize: "var(--font-size-sm)" }}>{tr("No email app? Write to {SUPPORT_EMAIL} from your webmail.", { SUPPORT_EMAIL })}</p>;
   const pasteIt = <p><strong>{tr("Too long for a link: your message is copied. Paste it where asked.")}</strong></p>;
@@ -111,6 +131,7 @@ export default function ReportProblemModal({ screenshot, crashed = false, onClos
             <textarea id="rp-what" rows={problem ? 3 : 6} value={message} onChange={(e) => { setWhat(e.target.value); setCopied(false); setPosted(false); }} style={area} placeholder={problem ? tr("e.g. The grade shell never finishes; the window can't be clicked after an import") : undefined} autoFocus />
             {problem && <><label style={{ ...lbl, marginTop: 10 }} htmlFor="rp-steps">{tr("What were you doing just before? (steps help a lot)")}</label>
             <textarea id="rp-steps" rows={3} value={steps} onChange={(e) => { setSteps(e.target.value); setPosted(false); }} style={area} placeholder={tr("1. Imported collars.csv 2. Opened Grade shell 3. Clicked Generate…")} /></>}
+            {fileList && <div role="status" key={files.length} ref={intoView}>{fileList}{!problem && byHand}</div>}
       </div>
     ) };
   const flow = problem ? [describe,
@@ -128,13 +149,9 @@ export default function ReportProblemModal({ screenshot, crashed = false, onClos
                 <label style={{ ...btn(false), position: "relative" }}>
                   <Paperclip size={14} />{" "}{addFiles}<input type="file" multiple accept="image/*,video/*,.txt,.log,.csv" onChange={(e) => { const chosen = Array.from(e.target.files || []); e.target.value = ""; setFiles((p) => [...p, ...chosen]); }} /* #6070: read before the box is cleared */ style={{ position: "absolute", inset: 0, opacity: 0, cursor: "pointer" }} aria-label={addFiles} />
                 </label>
-                <span style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{tr("Record the screen with Win + Alt + R or the Snipping Tool.")}</span>
+                <span style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{tr("Or paste or drop them here. Video: Win + Alt + R.")}</span>
               </div>
-              {files.length > 0 && (
-                <ul style={{ margin: "6px 0 0", paddingLeft: 18, fontSize: "var(--font-size-sm)" }}>
-                  {files.map((f, i) => <li key={`${f.name}-${i}`}>{f.name} ({fmtMB(f.size)}) <button data-btn-own="" type="button" onClick={() => setFiles((p) => p.filter((_, k) => k !== i))} aria-label={tr("Remove {name}", { name: f.name })} style={{ background: "none", border: "none", cursor: "pointer", color: "var(--color-danger-icon)" }}>{tr("remove")}</button></li>)}
-                </ul>
-              )}
+              {fileList}
               {attachBytes > EMAIL_LIMIT && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", marginTop: 6 }}>{tr("Attachments add up to {v}, over most email limits (≈ 20 MB): a cloud link may be needed.", { v: fmtMB(attachBytes) })}</div>}
               <details style={{ marginTop: 8, fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)" }}>
                 <summary style={{ cursor: "pointer" }}>{tr("Always included: system details and recent errors")}</summary>
@@ -150,7 +167,7 @@ export default function ReportProblemModal({ screenshot, crashed = false, onClos
         {done && (<>
             <p style={{ marginTop: 0 }}><strong>{tr("Saved {name}", { name: done.name })}</strong>{" "}{tr("({v}) in your Downloads folder.", { v: fmtMB(done.size) })}{" "}{opened}</p>
             {sent?.long && pasteIt}
-            <p><strong>{tr("Attach the file to that email before you send it")}</strong>{" "}{tr("— GeoStrix can't attach it for you.{v}", { v: done.size > EMAIL_LIMIT ? tr(" It is too big for most email services: upload it to a cloud drive and paste the link into the email instead.") : "" })}</p>
+            <p>{byHand}{" "}{tr("— GeoStrix can't attach it for you.{v}", { v: done.size > EMAIL_LIMIT ? tr(" It is too big for most email services: upload it to a cloud drive and paste the link into the email instead.") : "" })}</p>
             {noApp}
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
               {done.path && <button type="button" className="gs-btn" onClick={() => showReportFile(done.path)}><FolderOpen size={14} />{" "}{tr("Show the file")}</button>}
@@ -162,7 +179,7 @@ export default function ReportProblemModal({ screenshot, crashed = false, onClos
   ] : [describe, { key: "sent", label: tr("Email"), hint: "", primary: close, render: () => (
       <div style={{ flex: 1, minWidth: 0, fontSize: "var(--font-size-base)", lineHeight: 1.5 }}>
         <p style={{ marginTop: 0 }}>{opened}</p>
-        {sent?.long && pasteIt}
+        {sent?.long && pasteIt}{fileList && <p>{byHand}</p>}
         {noApp}
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <button type="button" className="gs-btn" onClick={() => copy(message.trim()).then(() => setCopied(true), (err) => setError(err.message))}>{copied ? tr("Copied") : tr("Copy")}</button>
