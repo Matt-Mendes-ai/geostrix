@@ -864,6 +864,7 @@ ipcMain.handle("export-pdf-data", async (ev, { preferCSSPageSize } = {}) => {
 const userChosenPaths = new Set();
 const pathKey = (p) => path.normalize(String(p || "")).toLowerCase();
 const seenFiles = createSeenFiles(undefined, { leftOutFile: () => path.join(app.getPath("userData"), "left-out-files.json") /* #6056 */ }); // #5319 — per window: each compares a save with what it opened or wrote itself
+const keptCopies = new Set(); // #6056 — made in this run: the window reads them to say which is the good one
 const seenKey = (ev, filePath) => `${ev.sender.id}|${pathKey(filePath)}`;
 // TASKS.csv #5730 — the chosen project files, noted beside the recovery copy and taken back when it is read: "Save over it" after a restart
 const recoveryIndex = createRecoveryIndex({ file: () => path.join(app.getPath("userData"), "recovery-paths.json"), chosen: userChosenPaths, seen: seenFiles, pathKey, write: (f, text) => writeReplacing(f, text) });
@@ -876,7 +877,7 @@ async function writeChosenFile(filePath, content, encoding, project, seenAs, che
     // TASKS.csv #6003 — writeFileAtomic asks for `ready` when the new copy is whole on the disk: the check and the backup used to come before it was written, and what another program wrote
     // meanwhile was in neither file. Here the file is compared with what this window knows, copied to the .bak, and must then still have the same times and size, else once more. A save that
     // does not ask (Overwrite, Save As) takes the newer version as its .bak. What is left is the moment between the last look and the rename: Windows has no call that does both
-    let backup, seen, kept, before = null; // before (#6058): the file's last version, as just copied; null: no file
+    let backup, seen, kept, keptBackup, before = null; // before (#6058): the file's last version, as just copied; null: no file
     const look = () => fs.promises.stat(filePath).then((s) => [s.mtimeMs, s.ctimeMs, s.size, s.ino].join(), () => null);
     const ready = async () => {
       for (let i = 0; ; i++) {
@@ -888,7 +889,7 @@ async function writeChosenFile(filePath, content, encoding, project, seenAs, che
         const whole = !!check && seenFiles.known(seenAs), still = async () => enough || await look() === now; // whole: #5631 — just found to be what was read or written
         const keep = !!project && (reduced || await seenFiles.wasLeftOut(filePath)); // #6056
         before = null;
-        try { copied = await backupBeforeOverwrite(filePath, { project, whole, still, keep, copied: (p) => { before = p; } }); } catch (err) { throw Object.assign(err, { backupFailed: true }); }
+        try { copied = await backupBeforeOverwrite(filePath, { project, whole, still, keep, copied: (p, b) => { before = p; keptBackup = b; } }); } catch (err) { throw Object.assign(err, { backupFailed: true }); }
         if (keep && copied) kept = copied;
         if (copied === undefined) continue;
         backup = copied; seen = now;
@@ -903,7 +904,9 @@ async function writeChosenFile(filePath, content, encoding, project, seenAs, che
     else if (encoding === "base64") await write(Buffer.from(content, "base64"));
     else await write(content, "utf8");
     if (project && ArrayBuffer.isView(content)) await seenFiles.note(seenAs, filePath, content);
-    return { backup, ...(kept ? { kept } : {}) };
+    if (!kept) return { backup };
+    for (const p of [kept, keptBackup]) if (p) keptCopies.add(p);
+    return { backup, kept, ...(keptBackup ? { keptBackup } : {}) };
   });
 }
 const MAX_OPEN_BYTES = 512 * 1024 * 1024;
@@ -1962,10 +1965,10 @@ app.on("second-instance", (_e, argv) => {
 // TASKS.csv #5763 — the .bak beside a project this window opened, for the one check an open makes (src/lib/openFindings.js). Read only; a very
 // large one is left alone
 const MAX_BACKUP_BYTES = 128 * 1024 * 1024;
-ipcMain.handle("read-project-backup", async (ev, { filePath }) => {
+ipcMain.handle("read-project-backup", async (ev, { filePath, kept }) => { // kept: filePath is a copy a save just kept (#6056)
   try {
-    if (!seenFiles.known(seenKey(ev, filePath))) return { ok: false };
-    const bak = `${filePath}.bak`;
+    if (kept ? !keptCopies.has(filePath) : !seenFiles.known(seenKey(ev, filePath))) return { ok: false };
+    const bak = kept ? filePath : `${filePath}.bak`;
     if ((await fs.promises.stat(bak)).size > MAX_BACKUP_BYTES) return { ok: false };
     return { ok: true, content: await fs.promises.readFile(bak, "utf8") };
   } catch (_) { return { ok: false }; }

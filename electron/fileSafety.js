@@ -221,7 +221,7 @@ async function setAsideIfCut(filePath, fsp) {
   return aside;
 }
 // TASKS.csv #6056 — before a project with parts left out replaces a file, or any project a file that was opened so: the file and its .bak each get a copy under a name of its own, which no save
-// writes to again (the .bak is replaced at every save), and which Open can show. A copy that cannot be made stops the save. -> the file's copy
+// writes to again (the .bak is replaced at every save), and which Open can show. A copy that cannot be made stops the save. -> [the .bak's copy, when there was one, the file's copy]
 async function keepBoth(filePath, fsp) {
   const end = `${fileStamp()}-${++tmpCount}.json`, made = [];
   const copy = async (from, to) => { await fsp.copyFile(from, to, fs.constants.COPYFILE_EXCL); made.push(to); };
@@ -229,7 +229,7 @@ async function keepBoth(filePath, fsp) {
     await copy(`${filePath}.bak`, `${filePath}.bak-${end}`).catch((err) => { if (err.code !== "ENOENT") throw err; });
     await copy(filePath, `${filePath}.kept-${end}`);
   } catch (err) { for (const p of made) await fsp.unlink(p).catch(() => {}); throw err; }
-  return made.at(-1);
+  return made;
 }
 // TASKS.csv #6003 — `still`: asked once the copy is made; when the file changed under it the .bak stays as it was -> undefined
 async function backupBeforeOverwrite(filePath, { project = false, whole = false, still, keep = false, copied = () => {} } = {}, fsp = fs.promises) {
@@ -237,9 +237,9 @@ async function backupBeforeOverwrite(filePath, { project = false, whole = false,
   try { await fsp.stat(filePath); }
   catch (err) { if (err.code === "ENOENT") return null; throw err; }
   const bak = `${filePath}.bak`, tmp = `${bak}.${process.pid}.${Date.now()}.${++tmpCount}.tmp`;
-  const aside = keep ? await keepBoth(filePath, fsp) : !whole && await setAsideIfCut(filePath, fsp);
+  const both = keep && await keepBoth(filePath, fsp), aside = both ? both.at(-1) : !whole && await setAsideIfCut(filePath, fsp);
   if (aside && still && !await still()) return undefined;
-  if (aside) { copied(aside); return keep ? aside : bak; }
+  if (aside) { copied(aside, both && both.length > 1 ? both[0] : null); return keep ? aside : bak; }
   try {
     await fsp.copyFile(filePath, tmp);
     if (still && !await still()) return undefined;
