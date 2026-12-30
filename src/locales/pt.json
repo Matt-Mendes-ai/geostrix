@@ -9788,7 +9788,7 @@
   "loaded": "carregado",
   "Terrain: none yet. Fetch one, import a DEM, or make one from the samples and collars, so the inversion knows which cells are underground.": "Terreno: nenhum ainda. Obtenha um, importe um MDE ou crie um a partir das amostras e bocas de furo, para que a inversão saiba quais células estão no subsolo.",
   "Go to Maps › Terrain": "Ir para Mapas › Terreno",
-  "Saved the template \"{name}\", without this project's results ({n} left out).": "O modelo \"{name}\" foi salvo sem os resultados deste projeto ({n} deixado(s) de fora).",
+  "Saved the template \"{name}\" without {n} project result(s).": "O modelo \"{name}\" foi salvo sem {n} resultado(s) do projeto.",
   "See individual frames": "Ver cada moldura",
   "Check {n} text(s): they name holes or models of this project.": "Confira {n} texto(s): citam furos ou modelos deste projeto.",
   "Left out {n} result(s) of the project it was saved in.": "{n} resultado(s) do projeto em que foi salvo ficaram de fora.",

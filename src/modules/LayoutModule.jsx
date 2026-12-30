@@ -1143,7 +1143,7 @@ export default function LayoutModule() {
       const t = templateElements(elements);
       addLayoutTemplate(name.trim(), t.elements, pageFormat);
       setPanelTab("templates");
-      setTemplateMsg([t.held ? tr("Saved the template \"{name}\", without this project's results ({n} left out).", { name: name.trim(), n: t.held }) /* #6089 */ : tr("Saved the template \"{name}\" in this project.", { name: name.trim() }), checkText(t.elements)].filter(Boolean).join(" "));
+      setTemplateMsg([t.held ? tr("Saved the template \"{name}\" without {n} project result(s).", { name: name.trim(), n: t.held }) /* #6089 */ : tr("Saved the template \"{name}\" in this project.", { name: name.trim() }), checkText(t.elements)].filter(Boolean).join(" "));
     });
   };
   // TASKS.csv #1487 — a project template kept on this computer, for every project

@@ -9788,7 +9788,7 @@
   "loaded": "chargé",
   "Terrain: none yet. Fetch one, import a DEM, or make one from the samples and collars, so the inversion knows which cells are underground.": "Terrain : aucun pour l'instant. Récupérez-en un, importez un MNT ou créez-en un à partir des échantillons et collets, pour que l'inversion sache quelles cellules sont sous terre.",
   "Go to Maps › Terrain": "Aller à Cartes › Terrain",
-  "Saved the template \"{name}\", without this project's results ({n} left out).": "Modèle « {name} » enregistré sans les résultats de ce projet ({n} laissé(s) de côté).",
+  "Saved the template \"{name}\" without {n} project result(s).": "Modèle « {name} » enregistré sans {n} résultat(s) du projet.",
   "See individual frames": "Voir chaque cadre",
   "Check {n} text(s): they name holes or models of this project.": "Vérifiez {n} texte(s) : ils nomment des sondages ou des modèles de ce projet.",
   "Left out {n} result(s) of the project it was saved in.": "{n} résultat(s) du projet d’origine laissé(s) de côté.",
