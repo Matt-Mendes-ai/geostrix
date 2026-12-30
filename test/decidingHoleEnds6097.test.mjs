@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { decide, scoreHole, blockSampler, cellsSampler, entropyScoreHole, profileHole, unitColumn, columnText } from "../src/lib/drillPlanner/decidingHole.js";
+import { decide, decideJob, scoreHole, blockSampler, cellsSampler, entropyScoreHole, profileHole, unitColumn, columnText } from "../src/lib/drillPlanner/decidingHole.js";
 
 const N = 101, hole = (length, id = "t") => ({ id, length, trace: [{ md: 0, x: 0, y: 0, z: 200 }, { md: length, x: 0, y: 0, z: 200 - length }] });
 // f(depth of the cell) -> 0 none, 1 Host, 2 Sheet; the cells' middles at 0, 2, 4 ... m down, where the hole is read
@@ -48,4 +48,21 @@ test("#6098 a run at the toe is cut to the hole first, then held to the limit; t
 test("#6099 one bit everywhere is one bit per metre, at any length", () => {
   const H = cellsSampler(Array.from({ length: N }, (_, i) => ({ x: 0, y: 0, z: 2 * i, dx: 2, dy: 2, dz: 2, value: 1 })), null);
   for (const L of [1, 2, 99, 100, 101, 147, 149, 150, 150.5]) { const r = entropyScoreHole(hole(L), H); assert.ok(Math.abs(r.metres - L) < 1e-9 && Math.abs(r.score - 1) < 1e-12, `${L} m: ${r.metres}`); }
+});
+
+test("#6100 nothing found: the models agree, or they do not cover the holes", () => {
+  const job = (a, b, more = {}) => decideJob({ mode: "pair", a: spec(a), b: spec(b), candidates: [hole(150)], ...more });
+  assert.deepEqual(job(host, host), { rows: [], none: "same" }); assert.equal(job(host, sheetIn(60, 66)).none, "same", "a shift too small to log");
+  assert.equal(job(() => 0, host).none, "uncovered"); assert.equal(job((d) => (d < 40 ? 1 : 0), (d) => (d >= 40 ? 1 : 0)).none, "uncovered", "never both at one depth");
+  assert.equal(job((d) => (d < 8 ? 1 : 0), sheetIn(0)).none, "uncovered", "8 m in both: too little to compare"); assert.equal(job((d) => (d >= 100 ? 1 : 0), host).none, "same", "50 m in both");
+  const found = job(host, () => 2); assert.equal(found.none, null); assert.equal(found.rows.length, 1);
+  const cells = [{ x: 0, y: 0, z: 100, dx: 2, dy: 2, dz: 2, value: 0 }]; assert.deepEqual(decideJob({ mode: "entropy", a: { type: "cells", cells }, candidates: [hole(150)] }), { rows: [], none: "certain" });
+});
+test("#6100 the pane says which, and no longer 'None decides.', in five languages; both paths of the client answer alike", () => {
+  const read = (p) => fs.readFileSync(new URL(p, import.meta.url), "utf8"), pane = read("../src/components/PlannedHoleDeciding.jsx");
+  assert.doesNotMatch(pane, /None decides/);
+  for (const k of ["No hole tells these two models apart.", "The models do not cover these holes: nothing was compared.", "The model shows no uncertainty along these holes, or does not reach them.", "not modelled"]) {
+    assert.ok(pane.includes(`tr("${k}")`), k); for (const l of ["es", "pt", "fr", "ar"]) { const d = JSON.parse(read(`../src/locales/${l}.json`)); assert.ok(d[k] && d[k] !== k, `${l}: ${k}`); assert.equal(d["None decides."], undefined); }
+  }
+  assert.match(read("../src/lib/drillPlanner/drillPlanner.worker.js"), /result: decideJob\(d\)/); assert.match(read("../src/lib/drillPlanner/drillPlannerClient.js"), /\.decideJob\(job\)/);
 });

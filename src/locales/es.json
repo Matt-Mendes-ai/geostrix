@@ -16286,7 +16286,6 @@
   "{p} % decides": "{p} % decide",
   "Peak at {m} m": "Pico a {m} m",
   "Decides by {m} m": "Decide a los {m} m",
-  "None decides.": "Ninguno decide.",
   "Send to Planned holes": "Enviar a Sondajes planificados",
   "Added {name}.": "Se agregó {name}.",
   "Run the model for {name} first.": "Ejecute primero el modelo de {name}.",
@@ -19074,5 +19073,8 @@
   "Loaded {fileName}: {list}.": "Se cargó desde {fileName}: {list}.",
   "{layer} from {col} ({n} rows)": "{layer} de {col} ({n} filas)",
   "No hole ID: {n}.": "{n} fila(s) no tienen ID de sondaje.",
-  "not modelled": "no modelado"
+  "not modelled": "no modelado",
+  "The models do not cover these holes: nothing was compared.": "Los modelos no cubren estos sondajes: no se comparó nada.",
+  "The model shows no uncertainty along these holes, or does not reach them.": "El modelo no muestra incertidumbre a lo largo de estos sondajes, o no llega a ellos.",
+  "No hole tells these two models apart.": "Ningún sondaje distingue estos dos modelos."
 }

@@ -6,7 +6,7 @@
 //   { kind: "score", model, candidates, rules, opts }          -> scoreCandidates: the first pass for a share of the candidates (speed)
 import { fitGradeModel, predictForHole } from "./holePrediction.js";
 import { selectProgram, scoreCandidates } from "./program.js"; // #3962 P2
-import { decide } from "./decidingHole.js"; // #5303 — the deciding hole joins the worker chunk (never the startup)
+import { decideJob } from "./decidingHole.js"; // #5303 — the deciding hole joins the worker chunk (never the startup)
 
 self.onmessage = (e) => {
   const d = e.data || {};
@@ -18,7 +18,7 @@ self.onmessage = (e) => {
       self.postMessage({ type: "done", result: out });
       return;
     }
-    if (d.kind === "decide") { self.postMessage({ type: "done", result: decide(d) }); return; } // #5303
+    if (d.kind === "decide") { self.postMessage({ type: "done", result: decideJob(d) }); return; } // #5303
     if (d.kind === "score") { self.postMessage({ type: "done", result: scoreCandidates(d.model, d.candidates, d.rules, { ...d.opts, onProgress: (f) => self.postMessage({ type: "progress", fraction: f }) }) }); return; }
     if (d.kind === "program") { self.postMessage({ type: "done", result: selectProgram(d.model, d.candidates, d.rules, { ...d.opts, onProgress: (f) => self.postMessage({ type: "progress", fraction: f }) }) }); return; }
     self.postMessage({ type: "error", message: `unknown job ${d.kind}` });

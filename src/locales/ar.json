@@ -16286,7 +16286,6 @@
   "{p} % decides": "{p} % يحسم",
   "Peak at {m} m": "الذروة عند {m} م",
   "Decides by {m} m": "يحسم عند {m} م",
-  "None decides.": "لا شيء يحسم.",
   "Send to Planned holes": "إرسال إلى الثقوب المخططة",
   "Added {name}.": "أُضيف {name}.",
   "Run the model for {name} first.": "شغّل نموذج {name} أولًا.",
@@ -19074,5 +19073,8 @@
   "Loaded {fileName}: {list}.": "حُمّل من {fileName}: {list}.",
   "{layer} from {col} ({n} rows)": "{layer} من {col} ({n} صف)",
   "No hole ID: {n}.": "{n} صف بلا معرّف ثقب.",
-  "not modelled": "غير منمذج"
+  "not modelled": "غير منمذج",
+  "The models do not cover these holes: nothing was compared.": "لا يغطي النموذجان هذه الثقوب: لم يُقارَن شيء.",
+  "The model shows no uncertainty along these holes, or does not reach them.": "لا يُظهر النموذج أي عدم يقين على امتداد هذه الثقوب، أو لا يصل إليها.",
+  "No hole tells these two models apart.": "لا يوجد ثقب يميّز بين هذين النموذجين."
 }

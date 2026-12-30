@@ -59,9 +59,9 @@ export default function DecidingHolePane({ collars }) {
       const job = basis.model
         ? { kind: "decide", mode: "entropy", a: { type: "cells", cells: basis.model.cells, origin: { x: 0, y: 0, z: 0 } }, candidates, opts: { top: 5, rates } }
         : { kind: "decide", mode: "pair", a: { type: "block", block: unitBlockOf(basis.a) }, b: { type: "block", block: unitBlockOf(basis.b) }, candidates, opts: { top: 5, rates } };
-      const rows = await runPlanner(job, { signal: ac.signal });
+      const { rows, none } = await runPlanner(job, { signal: ac.signal });
       const byId = new Map(candidates.map((c) => [c.id, c])), from = new Map(pads.map((p) => [p.id, p.holes[0]]));
-      setResult({ basis, rows: rows.map((r) => ({ ...r, c: byId.get(r.id), from: from.get(byId.get(r.id).pad) })) });
+      setResult({ basis, none, rows: rows.map((r) => ({ ...r, c: byId.get(r.id), from: from.get(byId.get(r.id).pad) })) });
     } catch (e) {
       if (!e?.cancelled) setError(e?.message || String(e));
     } finally { setBusy(false); abort.current = null; }
@@ -86,7 +86,7 @@ export default function DecidingHolePane({ collars }) {
       {busy ? <button type="button" className="gs-btn gs-btn--block" style={{ justifyContent: "center", marginBottom: 0 }} onClick={() => abort.current?.abort()}>{tr("Cancel")}</button>
         : <button type="button" className="gs-btn gs-btn--block" style={{ justifyContent: "center", marginBottom: 0 }} onClick={run}>{tr("Find")}</button>}
       {error && <div role="alert" className="tl-fails">{error}</div>}
-      {result && !result.rows.length && <Note role="status">{tr("None decides.")}</Note>}
+      {result && !result.rows.length && <Note role="status">{result.none === "uncovered" ? tr("The models do not cover these holes: nothing was compared.") : result.none === "certain" ? tr("The model shows no uncertainty along these holes, or does not reach them.") : tr("No hole tells these two models apart.")}</Note>}
       {result && result.rows.length > 0 && <ol className="tl-holes" style={{ margin: 0, padding: 0, listStyle: "none" }}>
         {result.rows.map((r, i) => (
           <li key={r.id} className="tl-result" data-deciding-row="">

@@ -16286,7 +16286,6 @@
   "{p} % decides": "{p} % decide",
   "Peak at {m} m": "Pico a {m} m",
   "Decides by {m} m": "Decide aos {m} m",
-  "None decides.": "Nenhum decide.",
   "Send to Planned holes": "Enviar para Furos planejados",
   "Added {name}.": "{name} adicionado.",
   "Run the model for {name} first.": "Execute primeiro o modelo de {name}.",
@@ -19074,5 +19073,8 @@
   "Loaded {fileName}: {list}.": "Carregado de {fileName}: {list}.",
   "{layer} from {col} ({n} rows)": "{layer} de {col} ({n} linhas)",
   "No hole ID: {n}.": "{n} linha(s) não têm ID de furo.",
-  "not modelled": "não modelado"
+  "not modelled": "não modelado",
+  "The models do not cover these holes: nothing was compared.": "Os modelos não cobrem estes furos: nada foi comparado.",
+  "The model shows no uncertainty along these holes, or does not reach them.": "O modelo não mostra incerteza ao longo destes furos, ou não chega até eles.",
+  "No hole tells these two models apart.": "Nenhum furo distingue estes dois modelos."
 }

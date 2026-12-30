@@ -90,11 +90,11 @@ test("the deciding hole's result is there after a remount, in its own project", 
   assert.equal(find().length, 0, "still running");
   assert.equal(buttons(t.v, "Cancel").length, 1);
   await t.away();
-  runs[0].done([]);
+  runs[0].done({ rows: [], none: "same" });
   await wait();
   await t.back();
   assert.equal(find().length, 1);
-  assert.match(said(t.v), /None decides/, "its result");
+  assert.match(said(t.v), /No hole tells these two models apart/, "its result");
 });
 
 test("the merge, the offline tiles and the picked columns are kept, and a Layout export is a named task", () => {

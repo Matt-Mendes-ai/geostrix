@@ -115,10 +115,10 @@ export function countedRuns(prof, minRun) {
   return runs;
 }
 
+const minRunOf = (A, B) => Math.max(MIN_RUN_M, 2 * Math.max(A.cell || 0, B.cell || 0));
 // -> { id, score, metres, cost, money, runs, decidesBy (null when nothing counts), length }
 export function scoreHole(hole, A, B, { step = STEP_M, rates = null, type = "" } = {}) {
-  const prof = profileHole(hole, A, B, { step }), minRun = Math.max(MIN_RUN_M, 2 * Math.max(A.cell || 0, B.cell || 0));
-  const runs = countedRuns(prof, minRun);
+  const prof = profileHole(hole, A, B, { step }), runs = countedRuns(prof, minRunOf(A, B));
   const inRun = (md) => runs.some((r) => md >= r.from - 1e-9 && md < r.to - 1e-9);
   let metres = 0;
   for (const s of prof.samples) if (inRun(s.md)) metres += s.d * metresAt(s.md, step, prof.length);
@@ -175,6 +175,16 @@ export function rankEntropy(candidates, H, { top = 5, step = STEP_M, rates = nul
 // the worker's job { kind: "decide", mode: "pair" | "entropy", a, b, candidates, opts: { top, step, rates, type } }; a and b are sampler specs (plain data):
 //   { type: "block", block }  a stored unit block, unpacked      { type: "ensemble", models: [{ label, cells }] }  the P(unit) block models      { type: "cells", cells }  the entropy model
 const samplerOf = (s) => (s.type === "block" ? blockSampler(s.block) : s.type === "ensemble" ? ensembleSampler(s.models, s.origin) : cellsSampler(s.cells, s.origin));
+// nothing found: "same" (the models agree wherever both reach), "uncovered" (no hole has a run long enough to count where both reach, so nothing was compared) or,
+// for one model, "certain" (its cells at 0 bits are not stored, so a hole outside its box looks the same). TASKS.csv #6100 — "None decides." read as if the ground were known.
+export function decideJob(job) {
+  const rows = decide(job);
+  if (rows.length) return { rows, none: null };
+  if (job.mode === "entropy") return { rows, none: "certain" };
+  const A = samplerOf(job.a), B = samplerOf(job.b), step = job.opts?.step || STEP_M, both = { cell: 0, dist: (x, y, z) => (A.dist(x, y, z)?.length && B.dist(x, y, z)?.length ? [["both", 1]] : null) }, any = { cell: 0, dist: () => [["any", 1]] };
+  const reached = job.candidates.some((c) => countedRuns(profileHole(c, both, any, { step }), minRunOf(A, B)).length > 0);
+  return { rows, none: reached ? "same" : "uncovered" };
+}
 export function decide(job) {
   const o = job.opts || {};
   if (job.mode === "entropy") return rankEntropy(job.candidates, samplerOf(job.a), o);
