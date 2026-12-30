@@ -12,6 +12,7 @@ import { assayStamps } from "../assayStamp.js"; // TASKS.csv #6087 — in slices
 import { rowsOf } from "../rowTable.js";
 import { programNames } from "../holeSeries.js";
 import { drilledCollars } from "../collarStatus.js";
+import { padsFromCollars, padZSource } from "./program.js"; // TASKS.csv #6078
 import { t as tr } from "../i18n.js"; // the toast in GeoStrix (the answer to the app stays English)
 import { metresBlock } from "../metresBlock.js"; // TASKS.csv #5362
 import { mapUnitMetres } from "../metreUnits.js"; // TASKS.csv #5362
@@ -152,9 +153,10 @@ export function add_program_holes(a, s) {
   const want = pick === "above_line" ? v.holes.filter((h) => v.line == null || h.order <= v.line) : pick === "all" || !pick ? v.holes : v.holes.filter((h) => orders.includes(h.order));
   if (!want.length) return { ok: false, error: "No hole of the program matches 'holes' ('all', 'above_line', or order numbers such as '1,2,5')." };
   const names = programNames(want, s.collars, s.plannedHoles);
+  const pads = [...(p.inputs?.newPads || []), ...padsFromCollars(drilledCollars(s.collars || []).collars)]; // #6078 — a drilled pad says its collar
   const added = want.map((h, k) => {
-    const np = (p.inputs?.newPads || []).find((q) => q.zSource && Math.hypot(q.x - h.x, q.y - h.y) < 1e-6); // TASKS.csv #4274 — a hole from a new pad carries how the pad's Elev was found (z_source)
-    const hole = { name: names[k], x: h.x, y: h.y, z: h.z, azimuth: h.azimuth, dip: h.dip, length: h.length, type: p.inputs?.type || "", programId: p.id, status: "proposed", ...(np ? { zSource: np.zSource } : {}), notes: `Suggested by the drill program (${p.rule}, #${h.order}, via ${p.by || "an AI app"}): ${h.why}`,
+    const at = pads.find((q) => Math.hypot(q.x - h.x, q.y - h.y) < 1e-6 && Math.abs(q.z - h.z) < 1e-6), zSource = at && padZSource(at); // TASKS.csv #4274 — a hole from a new pad carries how the pad's Elev was found (z_source)
+    const hole = { name: names[k], x: h.x, y: h.y, z: h.z, azimuth: h.azimuth, dip: h.dip, length: h.length, type: p.inputs?.type || "", programId: p.id, status: "proposed", ...(zSource ? { zSource } : {}), notes: `Suggested by the drill program (${p.rule}, #${h.order}, via ${p.by || "an AI app"}): ${h.why}`,
       origin: programOrigin({ name: h.prediction?.source, element: p.element, cutoff: p.inputs?.rules?.cutoff ?? h.prediction?.rules?.cutoff, unit: p.unit, number: h.order, count: v.holes.length }) }; // #6001
     // the prediction made with the suggestion, for this geometry (frozen with it)
     const pred = h.prediction ? { ...h.prediction, geometry: holeGeometryKey(hole) } : null;

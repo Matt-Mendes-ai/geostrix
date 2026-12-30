@@ -78,7 +78,7 @@ test("#4274 the drill program's New pad goes through the rule, shows its Elev, a
   }
   assert.deepEqual(bad, [], "a route that adds a planned hole from the collars' ground without the one rule");
   // the routes, by name (the finding listed six and the program's new pad was the seventh)
-  assert.match(read("src/lib/drillPlanner/mcpPlanner.js"), /\.\.\.\(np \? \{ zSource: np\.zSource \} : \{\}\)/, "the AI app's add_program_holes carries the new pad's z_source too");
+  assert.match(read("src/lib/drillPlanner/mcpPlanner.js"), /zSource = at && padZSource\(at\);[\s\S]*\.\.\.\(zSource \? \{ zSource \} : \{\}\)/, "the AI app's add_program_holes carries the new pad's z_source too");
   const ph = read("src/components/PlannedHoleParts.jsx");
   for (const re of [/collarFillAt\(collarZ, siteSpacing, x, y\)/, /collarFillAt\(collarZ, siteSpacing, pickedPoint\.x, pickedPoint\.y\)/, /judgedCollarZ\(null, collarZ, siteSpacing, r\.x, r\.y\)/, /judgedCollarZ\(groundAt, collarZ, siteSpacing, Number\(target\.x\), Number\(target\.y\)\)/, /collarFillGround\(collarZ, siteSpacing\)/])
     assert.match(ph, re, String(re));

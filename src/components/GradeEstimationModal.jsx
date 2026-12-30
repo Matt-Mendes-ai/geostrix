@@ -28,7 +28,7 @@ import { MAX_BLOCKS, ESTIMATION_METHODS, summarizeSupport, supportBeyondReach, r
 import { BLOCK_MODEL_BUDGETS, MAX_BLOCK_MODEL_BUDGET, blockModelBudgetNote, cellToFit, blockModelLattice, snapBoundsToLattice, overlapBox, blockModelExtent /* #2729 */, krigingVarianceLabel } from "../lib/estimationMeta.js"; // TASKS.csv #626; block-model budgets: #661
 import { runEstimation } from "../lib/estimationClient.js"; // TASKS.csv #520 — off the UI thread
 import { memberCapProposal } from "../lib/memberCaps.js"; // TASKS.csv #3271
-import { setChoices, setOthers, newSetId, setRecord, memberName, domainNameSuffix, trimLikeSliced, isAir, filterSliced, memberSummary, MAX_SET_ELEMENTS, MEMBER_OWN_KEYS, memberMethodFor, sharesPrimarySearch } from "../lib/estimateSet.js"; // TASKS.csv #3014 — several elements in one run
+import { setChoices, setOthers, newSetId, setRecord, memberName, domainNameSuffix, trimLikeSliced, isAir, filterSliced, memberSummary, MAX_SET_ELEMENTS, MEMBER_OWN_KEYS, memberMethodFor, sharesPrimarySearch, drilledRecord, meanRecord } from "../lib/estimateSet.js"; // TASKS.csv #3014 — several elements in one run
 import { makeReachClient } from "../lib/blockReachClient.js"; // TASKS.csv #1416; in a worker: #1579
 import { preferredElement, rememberElement } from "../lib/preferredElement.js"; // TASKS.csv #2552
 import { useLeadCommodity } from "../lib/useLeadCommodity.js"; // TASKS.csv #2552
@@ -53,7 +53,7 @@ import { Tick, amber, muted, num } from "../modules/viewer/panes/paneParts.jsx";
 import UnsampledColumn from "../modules/viewer/panes/UnsampledColumn.jsx"; // the choice as the Grade shell pane draws it
 import { usePrompt } from "./usePrompt.jsx";
 import { volumeLines } from "./GradeEstimationVolumes.jsx";
-import { volumeAbove, farShare } from "../lib/estimateVolumes.js"; // TASKS.csv #5613
+import { volumeAbove, farShare, farShares, farRecord } from "../lib/estimateVolumes.js"; // TASKS.csv #5613, #6077
 import { withheldText } from "../lib/shellWithheld.js"; // TASKS.csv #5720
 import { withheldSolid } from "../lib/withoutFigures.js";
 import ShellNotLimiting from "./ShellNotLimiting.jsx"; // TASKS.csv #5618, #5614
@@ -886,7 +886,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
         if (est.mlsCounts) params.mlsBlocks = est.mlsCounts; // #516 — how the linear trend was fitted
         if (est.variogram) { params.variogram = { ...est.variogram, frame: (alongRun ? `along the surface "${along.name}": the range is along it, across it 1/${+alongRun.surface.across.toFixed(1)} of that` : trend ? `in the trend "${trend.name}" frame: the range is along its major axis` : "isotropic") + (onHeights ? `, heights from "${heights.name}"${vgNugget !== "" && vgSill !== "" && vgRange !== "" && !vgFromSaved ? " (typed: not checked against them)" : ""}` : "") }; params.krigingBlocks = est.okCounts; } // #709
         if (est.dominatedCells) params.effectivelyOneHoleBlocks = est.dominatedCells; // #676 — 2+ holes, one with >= 95 % of the weight
-        if (est.piercedBlocks) params.drilledBlocks = { blocks: est.piercedBlocks.blocks, estimated: est.piercedBlocks.estimated, holes: est.piercedBlocks.holes, holesWithNone: est.piercedBlocks.holesEmpty.length }; // #3255
+        if (est.piercedBlocks) params.drilledBlocks = drilledRecord(est.piercedBlocks); // #3255
         est.blocksBeforeTrims = est.cells.length; // #2106
         // TASKS.csv #5728 — what these cuts drop had an estimate: it is not added to blocksSkipped, whose line says too few samples (1,578 blocks above the ground read so)
         if (inShell) { // #517
@@ -949,8 +949,9 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
             }
             volumes = { cutoff, name: gradeShell.name, insideM3, wholeM3: volumeAbove(est.cells, cutoff) };
           }
-          const far = inShell ? null : farShare(est.cells, beforeShell, spacingM, gradeShell ? cutoff : -Infinity);
+          const shares = farShares(est.cells, beforeShell, spacingM, gradeShell ? cutoff : -Infinity), far = inShell ? null : shares?.above;
           if (far != null) volumes = { ...volumes, farShare: far, spacingM };
+          Object.assign(params, farRecord(shares?.all, spacingM)); // #6077 — of ALL blocks, for the project report
         }
         // TASKS.csv #2106 — every trim above (volume, area, terrain) drops blocks: recount the one-hole / dominated / support tallies from
         // the blocks kept, or the one-hole share read 102 % on Woodjam after the terrain cut
@@ -976,7 +977,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
         // TASKS.csv #3784 — what qualifies the tonnage, kept on the model for Grade-tonnage: the check against the NN model, the composites' grades,
         // and how few composites carry the metal (project data: English)
         { const ck = estimateCheck(est.cells, nnCheck, points);
-          if (ck?.estimate?.mean != null && ck.nn?.mean != null) params.estimateCheck = { estimateMean: +ck.estimate.mean.toPrecision(4), nearestNeighbourMean: +ck.nn.mean.toPrecision(4), departPct: ck.departPct != null ? +ck.departPct.toFixed(1) : null, blocks: ck.estimate.n };
+          const mean = meanRecord(ck); if (mean) params.estimateCheck = mean;
           const q = gradeQuantiles(estPts); if (q) params.compositeGrades = { quantiles: q, n: estPts.length, note: "length-weighted grades of the composites that informed the estimate, at 200 evenly spaced shares" };
           const mc = est.carry ? metalCarriers(est.carry) : null; if (mc) params.metalCarriers = { ...mc, composites: estPts.length, ...(carryInside ? { inside: shellInfo?.name } : {}) }; }
         await new Promise((r) => setTimeout(r, 0)); swath(est.cells, nnCheck, points, "x");
@@ -1012,12 +1013,15 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
           const mNn = mMethod === "nn" /* #3164 */ ? null : j >= 0 ? { checkColumns: nnEst.memberCheckColumns[j] } /* #3163 */ : await runEstimation("block", mp, nnOpts, { signal: ac.signal, checkOnly: true });
           await new Promise((r) => setTimeout(r, 0));
           const mCheck = t.cells.length ? estimateCheck(t.cells, mNn ? mNn.checkColumns : t.cells, mp) : null;
+          await new Promise((r) => setTimeout(r, 0));
+          const mFar = j >= 0 && !msh?.own ? params.farShare : farRecord(farShares(t.cells, mp, searchFrom?.medianM)?.all, searchFrom?.medianM).farShare, mPierced = j >= 0 ? params.drilledBlocks : me.piercedBlocks && drilledRecord(me.piercedBlocks); // #6077 — in the primary's search: the same samples and blocks
           const mAudit = mCap != null ? capAudit(srcAssays, el, u, elementUnits, mCap) : null;
           let supportCounts = me.supportCounts, dominated = me.dominatedCells;
           if (t.dropped) { const rt = retallyKeptCells(t.cells, { method: mMethod /* #3164 */, supportCounts, dropUnsupported: !!inShell }); if (rt.supportCounts) supportCounts = rt.supportCounts; dominated = rt.dominatedCells; }
           const mParams = { ...params };
           for (const key of MEMBER_OWN_KEYS) delete mParams[key];
           Object.assign(mParams, {
+            ...(mFar ? { farShare: mFar } : {}), ...(mPierced ? { drilledBlocks: mPierced } : {}), ...(meanRecord(mCheck) ? { estimateCheck: meanRecord(mCheck) } : {}), ownChecks: true, // #6077 — its own, not the primary's
             element: el, unit: u, method: mMethod /* #3164 */, capValue: mCap, capUnit: mCap != null ? u : null, ...(mAudit ? { capAudit: mAudit } : {}), samplePoints: mp.length, ...unsM.params(fm), unsampledDrillPoints: mUns.length, ...limitRecord(el) /* #5582 */, // cap: #3271
             ...(me.variogram ? { variogram: { ...me.variogram, frame: params.variogram?.frame || (trend ? `in the trend "${trend.name}" frame: the range is along its major axis` : "isotropic") /* #3164: a kriged member of a non-kriged run */ }, krigingBlocks: me.okCounts } : {}), ...(me.mlsCounts ? { mlsBlocks: me.mlsCounts } : {}),
             ...(dominated ? { effectivelyOneHoleBlocks: dominated } : {}),

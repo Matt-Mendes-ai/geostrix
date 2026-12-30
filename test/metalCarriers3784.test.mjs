@@ -65,7 +65,7 @@ test("#3784 — the wiring: the dialog records the checks, the worker sends the 
   const m = readFileSync(new URL("../src/components/GradeEstimationModal.jsx", import.meta.url), "utf8");
   assert.match(m, /carry: true, \.\.\.\(carryInside \? \{ carryInside \} : \{\}\), \/\/ #3784/);
   assert.match(m, /params\.metalCarriers = \{ \.\.\.mc, composites: estPts\.length/);
-  assert.match(m, /params\.estimateCheck = \{ estimateMean:/);
+  assert.match(m, /const mean = meanRecord\(ck\); if \(mean\) params\.estimateCheck = mean;/);
   assert.match(m, /params\.compositeGrades = \{ quantiles: q/);
   const w = readFileSync(new URL("../src/lib/estimation.worker.js", import.meta.url), "utf8");
   assert.match(w, /result\.carry \? \[result\.carry\.buffer\] : \[\]/);

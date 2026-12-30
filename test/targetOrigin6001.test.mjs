@@ -36,7 +36,8 @@ test("what the overlay hands over: the block model by its id, its unit and date 
   list().props.onClick(evt(`vox:max:${id}`)); await wait(300); await v.press(/^Compute/); await until(() => v.host((p) => p.className === "tl-places").length, "the places");
   const plans = () => v.host((p, n) => n.type === "button" && /^Plan a hole to here: \d/.test(p["aria-label"] || "")), n = plans().length; assert.ok(n >= 1);
   plans()[0].props.onClick(evt()); const [c] = sent, o = c.origin;
-  assert.deepEqual({ ...o, score: null }, { kind: "overlay", modelId: id, name: "IP", unit: "mV/V", modelDate: O.modelDate, number: 1, count: n, date: o.date, score: null, backed: "1 of 1" });
+  assert.deepEqual({ ...o, score: null }, { kind: "overlay", modelId: id, name: "IP", unit: "mV/V", modelDate: O.modelDate, number: 1, count: n, date: o.date, score: null, backed: "1 of 1", tied: o.tied, scoredShare: o.scoredShare });
+  assert.deepEqual(o.tied, Array.from({ length: n - 1 }, (_, i) => i + 2), "the other places with the same score (#6079)"); assert.ok(o.scoredShare > 0 && o.scoredShare < 1); assert.equal("drilledM" in o, false, "a block model reaches past the holes");
   assert.match(o.date, /^\d{4}-\d\d-\d\d$/); assert.ok(o.score > 0 && o.score <= 1); assert.equal(c.z, 262.5, "the highest block's centre");
 });
 

@@ -822,7 +822,7 @@ export default function EvidenceOverlayPane({ onClose, onPlanTo = null, solids =
           </>), after: result && (<>
             {result.nValid > 0 && <div className="tl-card">
               {result.wofe && <div className="tl-seg" role="group" aria-label={tr("Score")}>{[["fuzzy", tr("Fuzzy score")], ["posterior", tr("Posterior")]].map(([k, name]) => <button key={k} type="button" data-btn-own="" aria-pressed={which === k} onClick={() => setShown(k)}>{name}</button>)}</div>}
-              <TopPlaces score={which === "posterior" ? result.wofe.post.prob : result.fuzzy} posterior={which === "posterior"} grid={grid} onPlanTo={onPlanTo} cards={result.depthCards} about={aboutCard} originCard={originCard} depths={depths} setDepths={setDepths} level={result.level} levelUsed={result.levelUsed} /* #1456; level: #2326; levelUsed: #3333; cards, depths: #6006 */ />
+              <TopPlaces score={which === "posterior" ? result.wofe.post.prob : result.fuzzy} posterior={which === "posterior"} grid={grid} onPlanTo={onPlanTo} cards={result.depthCards} about={aboutCard} originCard={originCard} depths={depths} setDepths={setDepths} level={result.level} levelUsed={result.levelUsed} scored={{ scoredShare: +(result.nValid / result.n).toPrecision(3), ...(drillOnly ? { drilledM: Math.round(drillPad) } : {}) } /* #6079 */} /* #1456; level: #2326; levelUsed: #3333; cards, depths: #6006 */ />
             </div>}
             <Squares items={[
               { id: "map", Icon: MapIcon, label: tr("On map"), title: which === "posterior" ? tr("Posterior → map") : tr("Fuzzy score → map"), onClick: () => toMap(which), disabled: !result.nValid },
@@ -901,7 +901,7 @@ export default function EvidenceOverlayPane({ onClose, onPlanTo = null, solids =
 
 // TASKS.csv #1456 (review #1352, Silvertip) — the overlay's best places as a short list, each one a click from a planned hole: the
 // target's easting / northing go to Planned holes; a plan-view score has no depth, so the target elevation is left for the geologist
-function TopPlaces({ score, grid, onPlanTo, posterior = false, cards, about, originCard, depths, setDepths /* #6006 */, level = null /* #2326 */, levelUsed = false /* #3333 */ }) {
+function TopPlaces({ score, grid, onPlanTo, posterior = false, cards, about, originCard, depths, setDepths /* #6006 */, level = null /* #2326 */, levelUsed = false /* #3333 */, scored = {} /* #6079 */ }) {
   const flat = useMemo(() => flatScore(score), [score]); // #6008 — no places, so no button either
   const top = useMemo(() => (flat != null ? [] : topCells(score, grid, { n: 5 })), [score, grid, flat]);
   const read = useMemo(() => top.map((c) => placeDepth(c, cards, grid, level, depths)), [top, cards, grid, level, depths]); // #6006 — where each place's depth comes from
@@ -909,7 +909,7 @@ function TopPlaces({ score, grid, onPlanTo, posterior = false, cards, about, ori
   if (!top.length && flat == null) return null;
   const most = top.reduce((m, c) => Math.max(m, c.score), 0), apart = { d: Math.round(5 * Math.max(grid.dx, grid.dy)) }, inLevel = levelSet(level), show = (c) => setOpen((o) => (o === c ? null : c));
   const choose = (k) => (card, all) => setDepths((D) => chooseDepth(D, top.flatMap((c, i) => { const r = (all || i === k) && read[i].cards.find((x) => x.id === card && x.at); return r ? [{ x: c.x, y: c.y, z: r.at.z }] : []; }), card, grid));
-  const from = (k) => { const d = read[k]; return originOf(d.by ? originCard(d.by.id) : d.state === "level" ? { name: "Level" } : null, { number: k + 1, count: top.length, score: top[k].score, backs: d.backs, of: d.order.length }); }; // #6001
+  const from = (k) => { const d = read[k]; return originOf(d.by ? originCard(d.by.id) : d.state === "level" ? { name: "Level" } : null, { number: k + 1, count: top.length, score: top[k].score, backs: d.backs, of: d.order.length, ...scored, tied: top.flatMap((c, i) => (i !== k && Math.abs(c.score - top[k].score) <= 1e-6 ? [i + 1] : [])) /* #6079, as topCells' own mark */ }); }; // #6001
   return (<>
       {flat != null ? <div style={warnNote}>{tr("Every scored cell is at {v}: this map cannot rank places.", { v: fmt(flat, 3) })}</div> : <PlaceRows wide action={onPlanTo && ((r, k) => <PlanButton n={r.n} onClick={() => onPlanTo({ ...r.to, origin: from(k) })} wait={read[k].state === "ask" ? () => setOpen(top[k]) : null} title={read[k].state === "ask" ? tr("Choose a depth first") : depthText(read[k])} />)} label={posterior ? acrossFilled(tr("Highest posterior (at least {d} m apart):"), apart) : acrossFilled(tr("Highest fuzzy scores (at least {d} m apart):"), apart)}
         rows={top.map((c, k) => ({ n: k + 1, figure: fmt(c.score, 3), bar: c.score / (posterior ? most || 1 : 1), place: tr("E {x} N {y}", { x: Math.round(c.x).toLocaleString(), y: Math.round(c.y).toLocaleString() }), to: { x: c.x, y: c.y, z: read[k].z }, open: open === c,
