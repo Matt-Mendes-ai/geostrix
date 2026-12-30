@@ -220,6 +220,7 @@ export function countOk(okCounts, r) {
   if (r.okFar) okCounts.beyondRange++;
   if (r.okLow) okCounts.clampedLow++;
   if (r.okHigh) okCounts.clampedHigh++;
+  if (r.okResidual) okCounts.residualHeld = (okCounts.residualHeld || 0) + 1; // #6052 — likewise
   if (r.okDriftHeld) okCounts.driftHeld = (okCounts.driftHeld || 0) + 1; // #4964 — the key only when a drift was held
 }
 export function estimateBlockModel(samplePoints, opts) {
@@ -228,7 +229,8 @@ export function estimateBlockModel(samplePoints, opts) {
   // (opts.noReach: the whole box, for the tests that hold the two equal)
   const reachInfo = opts.noReach ? null : reachOfComposites(samplePoints, bounds, cellSize, searchRadius, opts.trend, opts.heights); // #2694; heights: #5543
   const { dx, dy, dz, nx, ny, nz, totalBlocks } = gridDims(bounds, cellSize, opts.maxBlocks, reachInfo); // maxBlocks: #626
-  const mask = reachInfo?.mask || null;
+  // TASKS.csv #6055 — opts.only: just these blocks (their numbers, ix + nx * (iy + ny * iz)), each estimated as in the whole run
+  const reachMask = reachInfo?.mask || null, mask = opts.only ? onlyMask(opts.only, reachMask, nx * ny * nz) : reachMask;
   if (!samplePoints.length) return { cells: [], blocksEstimated: 0, blocksSkipped: totalBlocks, singleHoleCells: 0 };
   const doneAfter = opts.onProgress ? reachProgress(mask, nx, ny, nz) : null; // #3938 — the blocks within reach done, not the slices
   // TASKS.csv #3163 (split from #3014) — a set's members on the same sample points as this run: opts.members = { values: [per member, a value per
@@ -240,7 +242,8 @@ export function estimateBlockModel(samplePoints, opts) {
   if (mem) samplePoints = samplePoints.map((p, i) => ({ ...p, _mi: i }));
   // TASKS.csv #3784 — opts.carry: each sample's share of the metal the estimate puts in the blocks (lib/metalCarriers.js), in samplePoints' order;
   // opts.carryInside ({ positions, indices }): only the blocks inside that solid are credited (the dialog keeps those)
-  const carry = opts.carry ? new Float64Array(samplePoints.length) : null;
+  // TASKS.csv #6055 — opts.byHole: instead, block by block, each hole's part of that metal: byHole { holes, start, hole, part }, in the blocks' order
+  const carry = opts.carry || opts.byHole ? new Float64Array(samplePoints.length) : null, holeParts = opts.byHole ? { holes: [], at: new Map(), start: [0], hole: [], part: [] } : null;
   if (carry) samplePoints = samplePoints.map((p, i) => ({ ...p, _ck: i }));
   const carryQ = carry && opts.carryInside?.positions?.length ? buildMeshQuery(opts.carryInside.positions, opts.carryInside.indices) : null;
   const carryState = { open: true };
@@ -248,7 +251,7 @@ export function estimateBlockModel(samplePoints, opts) {
   // TASKS.csv #709 — kriging needs a variogram (resolveVariogram), in the same frame the search works in
   // TASKS.csv #4964 — kriging with a drift: the least-squares drift through the composites (real coordinates) comes off their values here, the
   // variogram (given, or fitted below) is the residuals', and the drift is added back at each block, held at the composites' range along each term
-  const dr = method === "ok" ? driftModel(samplePoints, opts.drift) : null;
+  const dr = method === "ok" ? driftModel(samplePoints, opts.drift, opts) : null; // opts: by domain, #6052
   if (dr) samplePoints = dr.points;
   const tw0 = method === "ok" ? withTrend(samplePoints, opts) : null;
   const variogram = method === "ok" ? resolveVariogram(tw0.pts, opts.variogram, cellSize) : null;
@@ -258,7 +261,7 @@ export function estimateBlockModel(samplePoints, opts) {
   // search and adds per-cell work, so it must never be paid for by a caller that didn't ask. `bracketTol`
   // is half a cell, so bracketing has to be real at the scale the block model is drawn at.
   const tw = tw0 || withTrend(samplePoints, opts); // #650
-  const est0 = makeCellEstimator(tw.pts, { ...estOpts, carry, carryState /* #3784 */, support: !!opts.support, bracketTol: Math.min(dx, dy, dz) / 2, zRange: true, usedPoints: !!opts.unsampledPoints?.length || !!mem?.unsampled?.some((u) => u?.length), logShare: !!opts.logShare, ...(mem ? { memberValues: mem.values } : {}) }); // zRange: #2417; usedPoints: #2596, #2721; memberValues: #3163
+  const est0 = makeCellEstimator(tw.pts, { ...estOpts, carry, carryState /* #3784 */, support: !!opts.support, bracketTol: Math.min(dx, dy, dz) / 2, zRange: true, usedPoints: !!opts.unsampledPoints?.length || !!mem?.unsampled?.some((u) => u?.length), logShare: !!opts.logShare, creditedPoints: !!holeParts, ...(mem ? { memberValues: mem.values } : {}) }); // zRange: #2417; usedPoints: #2596, #2721; memberValues: #3163
   const est = opts.heights ? (x, y, z) => { const c = tw.q(x, y, z); return c ? est0(...c, x, y, z) : null; } /* #5543 */ : tw.q ? (x, y, z) => est0(...tw.q(x, y, z), x, y, z) : est0; // the real position too: #4964
   const wantSupport = !!opts.support;
   // TASKS.csv #2417 / #2542 — a block whose whole height lies above (1) or below (2) every sample informing it: the estimate carried
@@ -290,7 +293,7 @@ export function estimateBlockModel(samplePoints, opts) {
   const asColumns = !!opts.columns;
   const cells = asColumns ? null : [];
   let n = 0;
-  const cap = asColumns ? (mask ? reachInfo.reach : totalBlocks) : 0; // #1416 — sized to the reachable blocks
+  const cap = asColumns ? (opts.only ? opts.only.length : mask ? reachInfo.reach : totalBlocks) : 0; // #1416 — sized to the reachable blocks
   const col = asColumns ? {
     x: new Float64Array(cap), y: new Float64Array(cap), z: new Float64Array(cap), value: new Float64Array(cap),
     nSamples: new Uint16Array(cap), nHoles: new Uint16Array(cap), holeShare: new Float64Array(cap).fill(NaN), // holeShare: #1617 (Float64: the cells built from columns equal the object cells)
@@ -315,6 +318,7 @@ export function estimateBlockModel(samplePoints, opts) {
   }
   const piercedDone = new Set();
   let blocksSkipped = 0;
+  let domainTieBlocks = 0; // #6053
   let noCodeBlocks = 0; // TASKS.csv #2541 — left out because the nearest composite has no domain code
   let singleHoleCells = 0; // TASKS.csv #258 — surfaced in the run summary
   let dominatedCells = 0; // TASKS.csv #676 — 2+ holes, but one carries >= 95 % of the weight
@@ -332,7 +336,7 @@ export function estimateBlockModel(samplePoints, opts) {
         const cx = bounds.xmin + (ix + 0.5) * dx;
         if (carryQ) carryState.open = isPointInsideMesh(carryQ, { x: cx, y: cy, z: cz }); // #3784
         const r = est(cx, cy, cz);
-        if (!r || r.skip) { blocksSkipped++; if (r?.skip === "noCode") noCodeBlocks++; if (wantSupport) supportCounts.unsupported++; continue; } // no estimate IS the unsupported class; skip: #2541
+        if (!r || r.skip) { blocksSkipped++; if (r?.skip === "noCode") noCodeBlocks++; else if (r?.skip) domainTieBlocks++; if (wantSupport) supportCounts.unsupported++; continue; } // no estimate IS the unsupported class; skip: #2541
         if (r.nHoles === 1) singleHoleCells++;
         else if (method !== "nn" && r.domShare >= DOMINANT_SHARE) dominatedCells++; // #676; #1423 — not for NN, one sample always carries it all
         if (r.mlsMode) mlsCounts[r.mlsMode]++; // #516
@@ -349,6 +353,7 @@ export function estimateBlockModel(samplePoints, opts) {
         if (nu) nearUnsampledBlocks++;
         if (r.conflict) conflictBlocks++; // #4704
         const fl = logShareOf(r); // #2721
+        if (holeParts) creditHoles(holeParts, r.credited, carry); // #6055
         if (asColumns) {
           col.beyond[n] = by;
           if (col.nearUnsampled) col.nearUnsampled[n] = nu; // #2596
@@ -386,7 +391,7 @@ export function estimateBlockModel(samplePoints, opts) {
   const holeHit = new Map();
   for (const [k, hs] of pierced) for (const h of hs) holeHit.set(h, (holeHit.get(h) || false) || piercedDone.has(k));
   const piercedBlocks = { blocks: pierced.size, estimated: piercedDone.size, holes: holeHit.size, holesEmpty: [...holeHit].filter(([, v]) => !v).map(([h]) => h) };
-  return { ...(asColumns ? { columns } : { cells }), ...(carry ? { carry } : {}) /* #3784 */, ...(dr ? { drift: dr.info } : {}) /* #4964 */, ...(unsIdx ? { nearUnsampledBlocks } : {}) /* #2596 */, piercedBlocks /* #3255 */, ...(conflictBlocks ? { conflictBlocks } : {}) /* #4704 */, blocksEstimated: asColumns ? n : cells.length, blocksSkipped, noCodeBlocks, singleHoleCells, dominatedCells, grid: { nx, ny, nz }, blocksInReach: mask ? reachInfo.reach : totalBlocks, supportCounts: wantSupport ? supportCounts : null, beyondCounts /* #2417 */, mlsCounts: method === "mls1" ? mlsCounts : null, ...(method === "ok" ? { okCounts, variogram } : {}) };
+  return { ...(asColumns ? { columns } : { cells }), ...(holeParts ? { byHole: { holes: holeParts.holes, start: Uint32Array.from(holeParts.start), hole: Uint32Array.from(holeParts.hole), part: Float64Array.from(holeParts.part) } } /* #6055 */ : carry ? { carry } : {}) /* #3784 */, ...(dr ? { drift: dr.info } : {}) /* #4964 */, ...(unsIdx ? { nearUnsampledBlocks } : {}) /* #2596 */, piercedBlocks /* #3255 */, ...(conflictBlocks ? { conflictBlocks } : {}) /* #4704 */, blocksEstimated: asColumns ? n : cells.length, blocksSkipped, noCodeBlocks, domainTieBlocks, singleHoleCells, dominatedCells, grid: { nx, ny, nz }, blocksInReach: reachMask ? reachInfo.reach : totalBlocks, supportCounts: wantSupport ? supportCounts : null, beyondCounts /* #2417 */, mlsCounts: method === "mls1" ? mlsCounts : null, ...(method === "ok" ? { okCounts, variogram } : {}) };
 }
 
 // TASKS.csv #142 — the grid sizing + per-cell NN/IDW math shared by estimateBlockModel (sparse cell
@@ -545,8 +550,31 @@ export function selectUsed(candidates, maxSamples, minHoles = 1, maxPerHole = 0)
 // the one actually reported, which is precisely the sort of quiet disagreement #257/#258 were about.
 //
 // Returns (cx, cy, cz) => Array<{ d2, value, hole_id, len, domain }> sorted ascending by d2.
+const TIE_M = 1e-6; // #6053 — two distances closer than this are one distance: rounding, not geology
+const tieD2 = (d2) => { const d = Math.sqrt(d2) + TIE_M; return d * d; };
+const byText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+const byPlace = ({ p: a }, { p: b }) => (a.wx ?? a.x) - (b.wx ?? b.x) || (a.wy ?? a.y) - (b.wy ?? b.y) || (a.wz ?? a.z) - (b.wz ?? b.z) || byText(String(a.hole_id), String(b.hole_id)) || a.value - b.value || byText(String(a.domain), String(b.domain));
+// TASKS.csv #6053 — a block's domain: its nearest sample's. Where samples of several codes are equally near, those codes are compared by their second
+// nearest sample, then their third, up to maxSamples. dists: sorted; seen: every sample nearer than this is in the list
+// -> { domain }, DOMAIN_TIE, or null (the samples seen do not settle it)
+function blockDomain(dists, maxSamples, seen = Infinity) {
+  const lim = tieD2(dists[0].d2), first = dists[0].domain ?? null;
+  let k = 1; while (k < dists.length && dists[k].d2 <= lim && (dists[k].domain ?? null) === first) k++;
+  if (k === dists.length || dists[k].d2 > lim) return lim <= seen * seen ? { domain: first } : null;
+  const by = new Map();
+  for (const d of dists) { const c = d.domain ?? null; if (d.d2 <= lim && !by.has(c)) by.set(c, []); by.get(c)?.push(Math.sqrt(d.d2)); }
+  let left = [...by];
+  for (let r = 0; r < maxSamples; r++) {
+    let min = Infinity; for (const [, a] of left) if (a[r] < min) min = a[r];
+    if (min + TIE_M > seen) return null;
+    if (min === Infinity) break;
+    left = left.filter(([, a]) => a[r] <= min + TIE_M);
+    if (left.length === 1) return { domain: left[0][0] };
+  }
+  return DOMAIN_TIE;
+}
 function makeNeighbourGatherer(samplePoints, opts = {}) {
-  const { searchRadius = null, minSamples = 1, maxSamples = 16, minHoles = 1, maxPerHole = 0, lengthWeight = true, restrictToDomain = false } = opts;
+  const { searchRadius = null, minSamples = 1, maxSamples = 16, minHoles = 1, maxPerHole = 0, lengthWeight = true, restrictToDomain = false, noCodeAsDomain = false } = opts;
   const r2 = searchRadius != null ? searchRadius * searchRadius : null;
   // TASKS.csv #3816 (#3784) — a high-grade search restriction: a composite at or above opts.highGrade.min informs only the blocks within `factor` of the search radius
   // (a spike is not spread over the whole neighbourhood). It is simply not a candidate beyond that, so the stopping test of the ring walk stays exact.
@@ -644,7 +672,7 @@ function makeNeighbourGatherer(samplePoints, opts = {}) {
           }
         }
         const safeD2 = (ring * b) * (ring * b);
-        const st = inc ? settledRunning(inc, safeD2, maxSamples, need) : settled(D2, P, n, safeD2, maxSamples, minSamples, minHoles, restrictToDomain, maxPerHole);
+        const st = inc ? settledRunning(inc, safeD2, maxSamples, need) : settled(D2, P, n, safeD2, maxSamples, minSamples, minHoles, restrictToDomain, maxPerHole, noCodeAsDomain);
         if (st) { if (st === SETTLED) keepD2 = safeD2; break; }
       }
     } else {
@@ -660,6 +688,12 @@ function makeNeighbourGatherer(samplePoints, opts = {}) {
       dists.push({ d2: D2[i], value: p.value, hole_id: p.hole_id, len: lenOf(p), domain: p.domain ?? null, p });
     }
     dists.sort((a, b) => a.d2 - b.d2);
+    // TASKS.csv #6053 — samples equally near stand in the order of their places, not of the rows, so no limit and no method picks by row order
+    for (let i = 0, j; i < dists.length - 1; i = j) {
+      const lim = tieD2(dists[i].d2); j = i + 1;
+      while (j < dists.length && dists[j].d2 <= lim) j++;
+      if (j - i > 1) { const run = dists.slice(i, j).sort(byPlace); for (let k = i; k < j; k++) dists[k] = run[k - i]; }
+    }
     return dists;
   };
 }
@@ -668,7 +702,30 @@ function makeNeighbourGatherer(samplePoints, opts = {}) {
 // not enough distinct holes in range, i.e. "not estimated" — never a zero/extrapolated value).
 //
 // opts: { method, searchRadius, minSamples, maxSamples, minHoles, lengthWeight, restrictToDomain }
+const DOMAIN_TIE = Object.freeze({ skip: "domainTie" }); // #6053 — no estimate: samples of two codes stay equally near
 const NO_CODE = Object.freeze({ skip: "noCode" }); // #2541 — no estimate: the block's nearest composite has no domain code
+// TASKS.csv #6055 — the blocks asked for, among those a composite can reach
+function onlyMask(only, reach, total) {
+  const m = new Uint8Array(total);
+  for (const k of only) if (k >= 0 && k < total && (!reach || reach[k])) m[k] = 1;
+  return m;
+}
+// one block's credits (carryInto, below) as each hole's part of them; carry is left at 0 for the next block
+function creditHoles(b, points, carry) {
+  const from = b.hole.length;
+  let t = 0;
+  for (const { p } of points) {
+    const v = carry[p._ck];
+    if (!(v > 0)) continue;
+    carry[p._ck] = 0; t += v;
+    let h = b.at.get(p.hole_id); if (h === undefined) { h = b.holes.length; b.at.set(p.hole_id, h); b.holes.push(p.hole_id); }
+    let k = from; while (k < b.hole.length && b.hole[k] !== h) k++;
+    if (k === b.hole.length) { b.hole.push(h); b.part.push(0); }
+    b.part[k] += v;
+  }
+  for (let k = from; k < b.part.length; k++) b.part[k] /= t;
+  b.start.push(b.hole.length);
+}
 // TASKS.csv #3784 — a block's value credited to the samples that made it: each one's weight (the method's: NN and an exact hit are one sample; kriging
 // its positive weights; MLS the IDW2 weights its fallback uses) times its grade, scaled to the block's value
 function carryInto(carry, used, value, method, power, okRes, hit, raw = false) {
@@ -721,7 +778,9 @@ function sampleChooser(samplePoints, opts) {
     if (restrictToDomain) {
       // TASKS.csv #2541 (review #2486, WA lithium) — a block whose nearest composite has no code was deleted in silence (one 500 m block fell from
       // 30.5 Mt to 11.0 Mt). It is now counted (skip: "noCode"), or, with noCodeAsDomain, estimated from the composites with no code as a domain
-      const cellDomain = dists[0].domain;
+      const own = blockDomain(dists, maxSamples); // #6053
+      if (own.skip) return own;
+      const cellDomain = own.domain;
       if (cellDomain == null && !noCodeAsDomain) return NO_CODE;
       cellDom = cellDomain == null ? null : cellDomain;
       candidates = cellDomain == null ? dists.filter((d) => d.domain == null) : dists.filter((d) => d.domain === cellDomain);
@@ -746,21 +805,44 @@ function sampleChooser(samplePoints, opts) {
 // or none can be fitted: then plain ordinary kriging, and the run says so through `info.unfitted`) or { points: the residuals (rawValue keeps
 // the grade, for the high-grade restriction and the metal carriers), at(x, y, z) -> { v, held }: the drift at a real position, held at the
 // composites' range along each term (held: it would have been extrapolated), info: what the run reports }
-function driftModel(points, drift) {
+// TASKS.csv #6052 — by (restrictToDomain): a trend of each domain's own, as each domain is kriged from its own samples; one trend through them all read
+// the step between two domains as a gradient inside both. Then at(x, y, z, domain), and info.domains / info.noTrend say what each domain got: one
+// with too few samples (fitDrift's rule) has no trend, its mean standing in so that the residuals' variogram does not see its level. at() also gives
+// low and top, the domain's lowest and highest grade (without the domain rule: of all the samples), which the final grade is held within, and
+// flat where no trend was fitted: a residual held there is a grade held.
+function driftModel(points, drift, by = {}) {
   const terms = driftTermsOf(drift);
   if (!terms.length) return null;
-  const D = fitDrift(points, terms);
-  if (!D) return { points, at: () => ({ v: 0, held: false }), info: { terms, unfitted: true } };
-  const lo = {}, hi = {};
-  for (const t of terms) { lo[t] = Infinity; hi[t] = -Infinity; for (const p of points) { const v = p[t]; if (v < lo[t]) lo[t] = v; if (v > hi[t]) hi[t] = v; } }
-  const at = (x, y, z) => {
-    const c = { x, y, z }; let held = false;
-    for (const t of terms) { if (c[t] < lo[t]) { c[t] = lo[t]; held = true; } else if (c[t] > hi[t]) { c[t] = hi[t]; held = true; } }
-    return { v: D.at(c.x, c.y, c.z), held };
+  const span = (pts) => { let low = Infinity, top = -Infinity; for (const p of pts) if (Number.isFinite(p.value)) { if (p.value < low) low = p.value; if (p.value > top) top = p.value; } return { low, top }; };
+  const one = (pts) => {
+    const D = fitDrift(pts, terms);
+    if (!D) return null;
+    const lo = {}, hi = {}, s = span(pts);
+    for (const t of terms) { lo[t] = Infinity; hi[t] = -Infinity; for (const p of pts) { const v = p[t]; if (v < lo[t]) lo[t] = v; if (v > hi[t]) hi[t] = v; } }
+    const at = (x, y, z) => {
+      const c = { x, y, z }; let held = false;
+      for (const t of terms) { if (c[t] < lo[t]) { c[t] = lo[t]; held = true; } else if (c[t] > hi[t]) { c[t] = hi[t]; held = true; } }
+      return { v: D.at(c.x, c.y, c.z), held, ...s };
+    };
+    return { at, D, info: { coef: D.coef, centre: D.centre, scale: D.scale, range: Object.fromEntries(terms.map((t) => [t, [lo[t], hi[t]]])) } };
   };
+  const less = (p, d) => (Number.isFinite(p.value) ? { ...p, rawValue: p.rawValue ?? p.value, value: p.value - d } : p);
+  if (!by.restrictToDomain) {
+    const m = one(points);
+    return m ? { points: points.map((p) => less(p, m.D.at(p.x, p.y, p.z))), at: m.at, info: { terms, ...m.info } } : { points, at: () => ({ v: 0, held: false, flat: true }), info: { terms, unfitted: true } };
+  }
+  const groups = new Map(), models = new Map(), domains = [], noTrend = [];
+  for (const p of points) { const k = p.domain ?? null, g = groups.get(k); if (g) g.push(p); else groups.set(k, [p]); }
+  for (const [k, pts] of [...groups].sort(([a], [b]) => (a == null ? 1 : b == null ? -1 : a < b ? -1 : 1))) {
+    const m = one(pts), ok = pts.filter((p) => Number.isFinite(p.value)), mean = ok.reduce((s, p) => s + p.value, 0) / (ok.length || 1), s = span(pts);
+    models.set(k, m || { at: () => ({ v: mean, held: false, flat: true, ...s }), D: { at: () => mean } });
+    if (k == null && !by.noCodeAsDomain) continue; // no block is made from these
+    domains.push({ domain: k, samples: pts.length, ...m?.info });
+    if (!m) noTrend.push(k);
+  }
   return {
-    points: points.map((p) => (Number.isFinite(p.value) ? { ...p, rawValue: p.rawValue ?? p.value, value: p.value - D.at(p.x, p.y, p.z) } : p)),
-    at, info: { terms, coef: D.coef, centre: D.centre, scale: D.scale, range: Object.fromEntries(terms.map((t) => [t, [lo[t], hi[t]]])) },
+    points: points.map((p) => less(p, models.get(p.domain ?? null).D.at(p.x, p.y, p.z))), at: (x, y, z, dom) => models.get(dom ?? null).at(x, y, z),
+    info: { terms, domains, ...(noTrend.length ? { noTrend } : {}), ...(noTrend.length === domains.length ? { unfitted: true } : {}) },
   };
 }
 
@@ -792,7 +874,7 @@ function makeCellEstimator(samplePoints, opts = {}) {
     if (!picked || picked.skip) return picked;
     const { candidates, used, holes, cellDom } = picked;
 
-    let value, mlsMode = null, okRes = null;
+    let value, mlsMode = null, okRes = null, resGap = 0; // resGap: #6052 — how far a residual was moved to stay within its samples' (below: up)
     const hit = used[0].d2 < EXACT_D2 ? collocated(candidates) : null; // #4704
     if (hit) {
       value = hit.value; // every method here is an EXACT interpolator at a sample position
@@ -814,29 +896,40 @@ function makeCellEstimator(samplePoints, opts = {}) {
         // and below the poorest sample it was made from (zero was the floor: 875 synthetic blocks read under their lowest sample). A kriged
         // grade lies within the samples it was made from: below the poorest it is set to that one, above the richest (#4108: a Gaussian
         // variogram with a small nugget kriged over twice the highest sample) to that one, each counted
-        { // no option turns it off: the old `nonNegative` was never passed, and a signed variable (a log below zero) is held within its own samples, not at 0
+        { // under a drift these are residuals, counted apart below: #6052. No option turns it off: the old `nonNegative` was never passed, and a signed variable (a log below zero) is held within its own samples, not at 0
           let low = Infinity, top = -Infinity; for (const u of used) { if (u.value < low) low = u.value; if (u.value > top) top = u.value; }
-          if (value < low) { value = low; okRes = { ...okRes, clampedLow: true }; }
+          if (opts.driftAt) { const v = Math.min(Math.max(value, low), top); resGap = v - value; value = v; }
+          else if (value < low) { value = low; okRes = { ...okRes, clampedLow: true }; }
           else if (okRes && !okRes.fallback && value > top) { value = top; okRes = { ...okRes, clampedHigh: true }; }
         }
       } else {
         value = idwValue(used, power);
       }
     }
-    // TASKS.csv #4964 — kriging with a drift: the samples carry residuals (value minus the drift), so the clamp above held the RESIDUAL within
-    // those used; the drift at the block (held at the composites' range along each term) is added back here
-    let driftHeld = false;
-    if (opts.driftAt && value != null) { const d = opts.driftAt(rx, ry, rz); value += d.v; driftHeld = d.held; }
+    // TASKS.csv #4964 — kriging with a drift: the samples carry residuals (value minus the drift), so the drift at the block (held at the
+    // composites' range along each term) is added back here. TASKS.csv #6052 — the residual was held within those of the samples used, above; the GRADE is
+    // then held within its domain's samples: -7.88 g/t came from samples of 1 and 100 with counts of 0. Not within the samples used: that cut a true
+    // gradient past the end of a hole. Each hold is counted; a difference in the last digits is set right without being counted
+    let driftHeld = false, resHeld = false, heldLow = false, heldHigh = false;
+    if (opts.driftAt && value != null) {
+      const d = opts.driftAt(rx, ry, rz, cellDom); value += d.v; driftHeld = d.held;
+      const low = d.low ?? -Infinity, top = d.top ?? Infinity, tol = d.low == null ? 0 : 1e-9 * (Math.abs(low) + Math.abs(top) + Math.abs(d.v)); // no low: no drift could be fitted, plain kriging
+      if (Math.abs(resGap) > tol) { if (!d.flat) resHeld = true; else if (resGap > 0) heldLow = true; else heldHigh = true; }
+      if (value < low) { heldLow ||= low - value > tol; value = low; } else if (value > top) { heldHigh ||= value - top > tol; value = top; }
+    }
     if (value == null || !Number.isFinite(value)) return null;
     const out = { value, nSamples: used.length, nHoles: holes.size };
     if (driftHeld) out.okDriftHeld = true; // #4964
+    if (resHeld) out.okResidual = true; // #6052
+    if (heldLow) out.okLow = true; else if (heldHigh) out.okHigh = true; // #6052
     if (opts.carry && opts.carryState?.open) carryInto(opts.carry, used, value, method, power, okRes, hit, !!opts.driftAt /* #4964: shares by the grades, not the residuals */); // #3784
     if (MV) out.mv = memberValuesAt(MV, used, method, power, mlsMode, cx, cy, cz, hit); // #3163
     if (hit?.conflict) out.conflict = true; // #4704
-    if (restrictToDomain) out.domain = dists[0].domain ?? null; // TASKS.csv #3014 — the domain the block took (its nearest composite's), kept on the block
+    if (restrictToDomain) out.domain = cellDom; // TASKS.csv #3014 — the domain the block took (its nearest composite's), kept on the block
     // TASKS.csv #2417 — the elevation range of the samples used (real elevations: wz under a trend), for the block's "above or
     // below every sample that informs it" flag
     if (opts.zRange) { let lo = Infinity, hi = -Infinity; for (const u of used) { const z = u.p.wz ?? u.p.z; if (z < lo) lo = z; if (z > hi) hi = z; } out.zLo = lo; out.zHi = hi; }
+    if (opts.creditedPoints) out.credited = hit ? hit.on : used; // #6055
     if (opts.usedPoints) out.used = used; // #2596 — the samples informing the block (their real positions), for the nearest-unsampled flag
     // TASKS.csv #676 — passing "min distinct holes" says nothing about how much the second hole counts: 1 m from hole A
     // with hole B 60 m away, B's eight samples carried 0.09 % of the IDW weight. The dominant hole's share of the
@@ -1500,9 +1593,10 @@ function settledRunning(inc, safeD2, maxSamples, need) {
   return top.length >= maxSamples && top[maxSamples - 1] <= safeD2 ? SETTLED : 0;
 }
 // -> 0 (walk on), SETTLED (every candidate that can be used lies within safeD2), or SETTLED_KEEP_ALL (stop, but keep what was found: the
-// nearest has no domain, so the block is rejected or, with noCodeAsDomain, takes the no-code candidates as they are)
+// block gets no estimate: its nearest sample has no code, or two codes tie). TASKS.csv #6059 — with noCodeAsDomain the samples with no code are a domain
+// like any other: the walk stopped here too, and the block was made from those met so far, not from the nearest
 const SETTLED = 1, SETTLED_KEEP_ALL = 2;
-function settled(D2, P, n, safeD2, maxSamples, minSamples, minHoles, restrictToDomain, maxPerHole = 0) {
+function settled(D2, P, n, safeD2, maxSamples, minSamples, minHoles, restrictToDomain, maxPerHole = 0, noCodeAsDomain = false) {
   if (safeD2 <= 0 || !n) return 0;
   const need = Math.max(maxSamples, minSamples, minHoles, 1);
   // kth smallest d2 among the entries passing `keep`, or Infinity if there aren't k of them. A bounded
@@ -1564,9 +1658,17 @@ function settled(D2, P, n, safeD2, maxSamples, minSamples, minHoles, restrictToD
   };
   if (capped && !restrictToDomain) return cappedSettled(null);
   if (restrictToDomain) {
-    let dom = null;
-    for (let i = 0; i < n; i++) if (D2[i] === all.nearest) { dom = P[i].domain ?? null; break; }
-    if (dom == null) return SETTLED_KEEP_ALL; // this cell gets rejected outright; more candidates can't change that
+    const lim = tieD2(all.nearest);
+    let dom, tie = false;
+    for (let i = 0; i < n; i++) if (D2[i] <= lim) { const c = P[i].domain ?? null; if (dom === undefined) dom = c; else if (c !== dom) tie = true; }
+    if (lim > safeD2) return 0; // one as near may lie in the next ring: #6053
+    if (tie) {
+      const own = blockDomain(Array.from({ length: n }, (_, i) => ({ d2: D2[i], domain: P[i].domain })).sort((a, b) => a.d2 - b.d2), maxSamples, Math.sqrt(safeD2));
+      if (!own) return 0;
+      if (own.skip) return SETTLED_KEEP_ALL;
+      dom = own.domain;
+    }
+    if (dom == null && !noCodeAsDomain) return SETTLED_KEEP_ALL; // this cell gets rejected outright; more candidates can't change that
     if (capped) return cappedSettled((p) => (p.domain ?? null) === dom);
     const inDom = kthAndNearest((p) => (p.domain ?? null) === dom);
     return inDom.kth <= safeD2 ? SETTLED : 0;
@@ -1609,7 +1711,7 @@ export function crossValidate(samplePoints, opts = {}) {
   const targets = chosen.reduce((s, g) => s + g.idx.length, 0);
   // TASKS.csv #4964 — under a drift the variogram is the residuals' (fitted on every composite when not given); each hole left out gets a drift
   // fitted without it, below
-  const drift0 = method === "ok" ? driftModel(pts, opts.drift) : null;
+  const drift0 = method === "ok" ? driftModel(pts, opts.drift, opts) : null; // opts: by domain, #6052
   const tw = withTrend(pts, opts);
   const variogram = method === "ok" && pts.length ? resolveVariogram(drift0 ? withTrend(drift0.points, opts).pts : tw.pts, opts.variogram, opts.cellSize) : null;
   const cs = opts.cellSize || {};
@@ -1631,7 +1733,7 @@ export function crossValidate(samplePoints, opts = {}) {
     for (let i = 0; i < pts.length; i++) if (keys[i] !== g.k) rest.push(tw.pts[i]);
     let dg = null;
     if (drift0 && rest.length) { // #4964 — the residuals of a drift fitted to the other holes (rest is in the search frame: wx / wy / wz are real)
-      dg = driftModel(rest.map((q) => (q.wx != null ? { ...q, x: q.wx, y: q.wy, z: q.wz } : q)), opts.drift);
+      dg = driftModel(rest.map((q) => (q.wx != null ? { ...q, x: q.wx, y: q.wy, z: q.wz } : q)), opts.drift, opts);
       rest = rest.map((q, k) => ({ ...q, value: dg.points[k].value, rawValue: dg.points[k].rawValue }));
     }
     let vg = variogram;
@@ -1674,10 +1776,12 @@ export function estimateDenseGrid(samplePoints, opts) {
   const out = { nx, ny, nz, bounds, cellSize: { dx, dy, dz }, origin, values, estimated: 0, skipped: totalBlocks, singleHoleCells: 0 };
   if (!samplePoints.length) return out;
 
+  const dr = method === "ok" ? driftModel(samplePoints, opts.drift, opts) : null; // #6052 — the plan preview sent its drift here and it was left out
+  if (dr) { samplePoints = dr.points; out.drift = dr.info; }
   const twK = method === "ok" ? withTrend(samplePoints, opts) : null; // #709 — kriging works on grade shells too
   const variogram = method === "ok" ? resolveVariogram(twK.pts, opts.variogram, cellSize) : null;
   if (variogram) out.variogram = variogram;
-  const estOpts = { method, searchRadius, minSamples, maxSamples, minHoles, maxPerHole, lengthWeight, restrictToDomain, noCodeAsDomain, highGrade: opts.highGrade || null /* #3816 */, variogram, supportRef: opts.supportRef, materialHoles: !!opts.materialHoles, nearHoleM: Math.max(dx, dy, dz), ...(opts.holeBracket === false ? { holeBracket: false } : {}) }; // holeBracket: #3275 (false: the samples-used class, for comparison) // supportRef: #1411; materialHoles: #1573; nearHoleM: #3255
+  const estOpts = { ...(dr ? { driftAt: dr.at } : {}), method, searchRadius, minSamples, maxSamples, minHoles, maxPerHole, lengthWeight, restrictToDomain, noCodeAsDomain, highGrade: opts.highGrade || null /* #3816 */, variogram, supportRef: opts.supportRef, materialHoles: !!opts.materialHoles, nearHoleM: Math.max(dx, dy, dz), ...(opts.holeBracket === false ? { holeBracket: false } : {}) }; // holeBracket: #3275 (false: the samples-used class, for comparison) // supportRef: #1411; materialHoles: #1573; nearHoleM: #3255
   // TASKS.csv #91/#92 — opt-in per-node data-support classification, OFF by default so no existing
   // caller pays for it. When on, the grid carries two extra parallel arrays on the same
   // [ix + nx * (iy + ny * iz)] indexing as `values`, so a mesh extracted from this grid can be coloured
@@ -1690,7 +1794,7 @@ export function estimateDenseGrid(samplePoints, opts) {
   const denseDone = opts.onProgress ? reachProgress(denseMask, nx, ny, nz) : null; // #3938
   const tw = twK || withTrend(samplePoints, opts); // #650
   const est0 = makeCellEstimator(tw.pts, { ...estOpts, support: wantSupport, bracketTol: Math.min(dx, dy, dz) / 2 });
-  const est = tw.q ? (x, y, z) => est0(...tw.q(x, y, z)) : est0;
+  const est = tw.q ? (x, y, z) => { const c = tw.q(x, y, z); return c ? est0(...c, x, y, z) : null; } : est0; // the real position too, for the drift: #6052
   const supportCode = wantSupport ? new Uint8Array(totalBlocks) : null; // 0 unsupported / 1 extrapolated / 2 interpolated
   const supportIdx = wantSupport ? new Float32Array(totalBlocks) : null;
   const supportCounts = { interpolated: 0, extrapolated: 0, unsupported: 0, searchLimited: 0, oneSided: 0 }; // oneSided: #3275

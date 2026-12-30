@@ -261,7 +261,7 @@ test("#5586 a side of the fault with one line of holes takes the larger side's a
 // TASKS.csv #5985 — through the run itself: 25 vertical holes on 50 m, each cutting two flat 10 m sheets under one code (Codex's geology review)
 const TWO = Array.from({ length: 25 }, (_, k) => ({ hole_id: `TV-${String(k).padStart(2, "0")}`, x: 1000 + (k % 5) * 50, y: 2000 + Math.floor(k / 5) * 50, z: TOP, azimuth: 0, dip: 90, length: 150 }));
 const twoRows = (apart, t = 10) => TWO.flatMap((c) => [-1, 1].map((k) => ({ hole_id: c.hole_id, from: 75 + (k * apart) / 2 - t / 2, to: 75 + (k * apart) / 2 + t / 2, value: "TV" })));
-const twoRun = async (rows, litho = [], code = "TV") => { const x = harness({ collars: TWO, survey: [], layers: { litho, alt: [], vein: rows }, tracesRef: { current: TWO.map((c) => traceOf(c, [])) } }), r = await drive(x, () => x.runs.runVeinModel(code)); return { x, r, solids: r.surfaces.filter((s) => s.type === "vein_solid"), mesh: (s) => r.meshes[r.surfaces.indexOf(s)] }; };
+const twoRun = async (rows, litho = [], code = "TV", over = {}) => { const x = harness({ ...over, collars: TWO, survey: [], layers: { litho, alt: [], vein: rows }, tracesRef: { current: TWO.map((c) => traceOf(c, [])) } }), r = await drive(x, () => x.runs.runVeinModel(code)); return { x, r, solids: r.surfaces.filter((s) => s.type === "vein_solid"), mesh: (s) => r.meshes[r.surfaces.indexOf(s)] }; };
 const heights = (m) => { const p = m.geometry.attributes.position.array, y = []; for (let i = 1; i < p.length; i += 3) y.push(p[i]); return [Math.min(...y), Math.max(...y)]; };
 
 test("#5985 two sheets cut by the same holes are two solids where they were logged, none of either in the rock between, whatever the order of the rows", async () => {
@@ -272,17 +272,40 @@ test("#5985 two sheets cut by the same holes are two solids where they were logg
     assert.ok(solids.every((s) => s.params.intercepts === 25 && s.params.contactResidualRmsM < 0.01 && !s.params.holesCutTwice));
     assert.deepEqual(solids.map((s) => s.params.sheetOf), [[1, 2], [2, 2]]); assert.deepEqual(veinResult(solids).sheetOf, [2, 2]); // the pane's figures are one sheet's, and its title says which
     assert.doesNotMatch(provenanceLines("TV", solids[1].params, {}).join("\n"), /sheetOf/);
-    assert.equal(says(x, /most holes cut it more than once with other rock between: 2 flat sheets/).length, 1); assert.equal(says(x, /one sheet, but/).length, 0);
+    assert.equal(says(x, /most holes cut it more than once with other rock between: 2 sheets/).length, 1); assert.equal(says(x, /one sheet, but/).length, 0);
   }
 });
 
-test("#5985 a band thinner than half the vein stays one vein, and the run, the record and the export say which holes it goes through twice; a stretch not logged is not said", async () => {
-  const { x, solids } = await twoRun(twoRows(12)); assert.equal(solids.length, 1); const p = solids[0].params; assert.equal(p.sheetOf, undefined);
-  assert.equal(p.holesCutTwice.length, 25); const said = says(x, /"Vein: TV": one sheet, but 25 of 25 hole\(s\) cut it twice with other rock between\./); assert.equal(said.length, 1); assert.match(said[0].more, /TV-00, TV-01/);
-  assert.match(provenanceLines("TV", p, {}).join("\n"), /Holes that cut the vein twice with other rock between, where this is one sheet: 25 \(TV-00/); assert.ok(paramRows(p).some((q) => q.key === "holesCutTwice"));
-  assert.equal(veinResult([{ params: p }])?.twice.length, 25);
+test("#5985 too few holes with other rock between: one vein, and the run, the record and the export say which holes it goes through twice; a stretch not logged is not said", async () => {
+  const { x, solids } = await twoRun(twoRows(20).filter((r) => r.from < 70 || Number(r.hole_id.slice(3)) < 5)); assert.equal(solids.length, 1); const p = solids[0].params; assert.equal(p.sheetOf, undefined); assert.equal(p.wasteBandHoles, undefined);
+  assert.equal(p.holesCutTwice.length, 5); const said = says(x, /"Vein: TV": one sheet, but 5 of 25 hole\(s\) cut it twice with other rock between\./); assert.equal(said.length, 1); assert.match(said[0].more, /TV-00, TV-01/);
+  assert.match(provenanceLines("TV", p, {}).join("\n"), /Holes that cut the vein twice with other rock between, where this is one sheet: 5 \(TV-00/); assert.ok(paramRows(p).some((q) => q.key === "holesCutTwice"));
+  assert.equal(veinResult([{ params: p }])?.twice.length, 5);
   const gap = (value) => TWO.map((c) => ({ hole_id: c.hole_id, from: 70, to: 80, value })), rest = TWO.flatMap((c) => [[0, 60], [90, 150]].map(([from, to]) => ({ hole_id: c.hole_id, from, to, value: "AND" })));
   for (const [litho, n] of [[[...rest, ...gap("AND")], 2], [[...rest, ...gap("Not logged")], 1], [rest, 1]]) { const r = await twoRun(twoRows(20), litho); assert.equal(r.solids.length, n); assert.equal(says(r.x, /one sheet, but/).length, 0); }
+});
+
+test("#6054 a waste band in every hole: the solid holds the vein and the waste, and the run, the result, the record and the export say how much", async () => {
+  const { x, solids, mesh } = await twoRun(twoRows(12)); assert.equal(solids.length, 1); const p = solids[0].params;
+  assert.deepEqual(heights(mesh(solids[0])).map(Math.round), [TOP - 86, TOP - 64]); assert.ok(p.volumeBetweenHolesM3 > 879000, String(p.volumeBetweenHolesM3)); // 200 x 200 x 22 m between the holes: it was islands round them, 0
+  assert.ok(Math.abs(p.wasteInsideM3 / (p.volumeBetweenHolesM3 + p.volumePastHolesM3) - 2 / 22) < 0.001); assert.equal(p.wasteBandHoles.length, 25); assert.equal(p.intercepts, 25); assert.equal(p.holesCutTwice, undefined);
+  const said = says(x, /"Vein: TV": [\d,.]+ m³ of waste inside: thin bands in 25 hole\(s\)\./); assert.equal(said.length, 1); assert.match(said[0].more, /TV-00, TV-01/); assert.equal(says(x, /one sheet, but/).length, 0);
+  assert.match(provenanceLines("TV", p, {}).join("\n"), /Waste inside the volume as built: \d+ m3, thin bands not logged as vein in 25 hole\(s\) \(TV-00/); assert.ok(["wasteInsideM3", "wasteBandHoles"].every((k) => paramRows(p).some((q) => q.key === k)));
+  assert.deepEqual(veinResult([{ params: p }]).waste, { m3: p.wasteInsideM3, holes: p.wasteBandHoles }); assert.equal(veinResult([{ params: { ...p, manuallyEdited: true } }]).waste, null);
+});
+
+test("#6054 with a typed dip, and on both sides of a fault, a waste band is joined the same way", async () => {
+  const typed = await twoRun(twoRows(12), [], "TV", { veinDip: 0, veinDipDir: 90 }); assert.equal(typed.solids.length, 1); assert.equal(typed.solids[0].params.wasteBandHoles.length, 25); assert.ok(typed.solids[0].params.volumeBetweenHolesM3 > 879000);
+  const { x } = await twoRun(twoRows(12), [], "TV", { implicitSurfacesRef: { current: [{ id: "F1", type: "fault", name: "Fault 1" }] }, implicitMeshesRef: { current: { F1: faultMesh(1075) } } });
+  for (let i = 0, n = -1; i < 40 && n !== x.got.surfaces.length; i++) { n = x.got.surfaces.length; await wait(300); }
+  const made = x.got.surfaces.filter((s) => s.type === "vein_solid"); assert.equal(made.length, 2); assert.deepEqual(made.map((s) => s.params.wasteBandHoles.length).sort((a, b) => a - b), [10, 15]);
+  for (const { params: p } of made) assert.ok(Math.abs(p.wasteInsideM3 / (p.volumeBetweenHolesM3 + p.volumePastHolesM3) - 2 / 22) < 0.001);
+});
+
+test("#6054 two veins that fold together are two curved solids, and both notices are given", async () => {
+  const bend = (r) => { const d = 20 * Math.cos((((Number(r.hole_id.slice(3)) % 5) * 50 - 100) / 100) * Math.PI); return { ...r, from: r.from - d, to: r.to - d }; };
+  const { x, solids } = await twoRun(twoRows(20).map(bend)); assert.equal(solids.length, 2); assert.ok(solids.every((s) => s.params.shape === "curved" && s.params.volumeBetweenHolesM3 > 350000), JSON.stringify(solids.map((s) => s.params.volumeBetweenHolesM3)));
+  assert.equal(says(x, /other rock between: 2 sheets/).length, 1); assert.equal(says(x, /reads as folded/).length, 2);
 });
 
 test("#5985 a dyke logged in the lithology goes the same way: two sheets with other rock between, one where the stretch between is not logged", async () => {

@@ -42,9 +42,10 @@ test("identical duplicates and a single hit are unchanged and not flagged", () =
 
 test("another domain's sample at the same point is not a conflict under domain restriction", () => {
   const pts = [pt(0, 1, "A", { domain: "ore" }), pt(0, 9, "B", { domain: "waste" })];
-  const r = run(pts, "idw2", { restrictToDomain: true });
+  assert.equal(run(pts, "idw2", { restrictToDomain: true }).domainTieBlocks, 1); // nothing else says which: empty and counted (#6053)
+  const r = run([...pts, pt(3, 2, "A", { domain: "ore" })], "idw2", { restrictToDomain: true });
   assert.equal(r.conflictBlocks, undefined);
-  assert.equal(r.cells[0].value, r.cells[0].domain === "ore" ? 1 : 9);
+  assert.deepEqual([r.cells[0].value, r.cells[0].domain], [1, "ore"]);
 });
 
 test("a set's member takes its own mean over the same samples", () => {

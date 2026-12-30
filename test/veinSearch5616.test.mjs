@@ -40,7 +40,7 @@ writeFileSync(file, buildSync({ entryPoints: [path.join(root, "src/modules/viewe
 const React = (await import("react")).default, { renderToStaticMarkup } = await import("react-dom/server"), Parts = await import(pathToFileURL(file).href);
 
 test("one line: patchy unit, then hole groups, then the Search; the others in its tooltip", () => {
-  const P = "Patchy unit: many nearby holes miss it.", G = "3 hole groups apart: Search 400 m joins them.", S = "Search 250 m, usual rule 75 m: check walls between far holes.";
+  const P = "Patchy unit: many nearby holes miss it.", G = "3 hole groups apart: Search 400 m joins them.", S = "Search 250 m, usually 75 m: check walls between far holes.";
   const groups = { volumeBetweenHolesM3: undefined, volumePastHolesM3: undefined, holeGroups: 3, joinSearchM: 400 };
   for (const [q, line, tip] of [[{ ...p, ...groups, patchyUnit: true }, P, `${G} ${S}`], [{ ...p, patchyUnit: true }, P, S], [{ ...p, ...groups }, G, S], [p, S, null], [{ ...p, searchUsualM: undefined }, null, null]]) {
     const vr = veinResult([{ params: q }]);

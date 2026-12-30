@@ -1,6 +1,7 @@
 // TASKS.csv #2912 (review #2876, WA bedded iron) — Grade stats had nothing a bulk commodity is read by: the share of the samples and the
 // metres above a cut-off, their mean grade and the mean of the penalty elements (SiO2, Al2O3, P for iron ore) over the same core.
 // Pure functions, no deposit assumed: the cut-offs are the user's, or the data's own median / Q3 / P90 until they type some.
+import { oxideColumn, unitInName } from "./oxideColumn.js"; // TASKS.csv #6037
 import { readCutoffs } from "./readCutoffs.js"; // TASKS.csv #5671 — in its own file: the first screen reads map class limits with it, and loaded this whole one
 
 // The length-weighted mean of another element over each main segment: by hole, the overlap of every `other` segment with it.
@@ -98,7 +99,6 @@ export function csvNumber(v, d = 4) {
 // Without cut-off rows the per-domain rows are returned unchanged (one plain table, as before).
 export function gradeStatsCsvRows(domainRows, cutRows, { unit, alsoUnits = {}, lengths = false, weighted = false } = {}) {
   if (!cutRows?.length) return domainRows;
-  const u = (x) => String(x || "ppm").replace(/[^\w]+/g, "_");
   const fields = [];
   for (const r of domainRows) for (const k of Object.keys(r)) if (!fields.includes(k)) fields.push(k);
   const syms = Object.keys(cutRows[0].also || {});
@@ -107,7 +107,7 @@ export function gradeStatsCsvRows(domainRows, cutRows, { unit, alsoUnits = {}, l
     fields, ...domainRows.map((r) => fields.map((k) => r[k] ?? "")),
     [],
     ["Above cut-off (all domains together)"],
-    [`cutoff_${u(unit)}`, "n", "pct_samples", ...(lengths ? ["metres", "pct_metres"] : []), `mean_${u(unit)}`, "pct_metal", ...syms.flatMap((s) => [`mean_${s}_${u(alsoUnits[s])}`, ...(covers(s) ? [`metres_${s}`] : [])]), "basis"],
+    [`cutoff_${unitInName(unit)}`, "n", "pct_samples", ...(lengths ? ["metres", "pct_metres"] : []), `mean_${unitInName(unit)}`, "pct_metal", ...syms.flatMap((s) => [oxideColumn(s, alsoUnits[s]) ? `mean_${unitInName(alsoUnits[s])}` : `mean_${s}_${unitInName(alsoUnits[s])}`, ...(covers(s) ? [`metres_${s}`] : [])]), "basis"],
     ...cutRows.map((r) => [r.cutoff, r.n, csvNumber(r.pctN, 2), ...(lengths ? [csvNumber(r.length, 2), csvNumber(r.pctLength, 2)] : []), csvNumber(r.mean), csvNumber(r.pctMetal, 2), ...syms.flatMap((s) => [csvNumber(r.also[s]), ...(covers(s) ? [csvNumber(r.alsoLength[s], 2)] : [])]), weighted ? "length-weighted (assay interval length)" : "unweighted arithmetic"]),
   ];
 }

@@ -75,6 +75,8 @@ coreHoles|Core readings
 coreCodes|Core codes
 barrenHoles|Barren holes
 holesCutTwice|Holes cutting it twice
+wasteInsideM3|Waste inside
+wasteBandHoles|Holes with waste bands
 cellsEstimated|Cells estimated
 singleHoleCells|Cells from one hole
 cellsInRange|Cells in range

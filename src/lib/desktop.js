@@ -59,7 +59,8 @@ export async function saveFile({ suggestedName, filters, content, encoding, quie
   // TASKS.csv #1097 — a UTF-8 byte-order mark on every exported CSV, so Excel on Windows reads accents, "°", "±" and "²"
   // as written instead of "Â°" (GeoStrix's own importer strips it, as do GDAL / QGIS)
   if (/\.csv$/i.test(suggestedName || "") && encoding !== "base64" && typeof content === "string" && !content.startsWith("﻿")) content = "﻿" + content;
-  if (beside) beside = { end: beside.end, content: "\uFEFF" + beside.content };
+  const tables = beside ? [beside].flat().map((b) => ({ end: b.end, content: "\uFEFF" + b.content })) : []; // one, or a list (#6029: the answer's `beside` is a list then)
+  if (beside) beside = Array.isArray(beside) ? tables : tables[0];
   // TASKS.csv #5369 — every DXF export is written here: in a code page its header names when it has letters outside plain ASCII
   if (/\.dxf$/i.test(suggestedName || "") && encoding !== "base64") content = await (await import("./dxfEncode.js")).dxfFileContentPaced(content); // paced: #5450
   if (d) {
@@ -79,10 +80,10 @@ export async function saveFile({ suggestedName, filters, content, encoding, quie
     : new Blob([content], { type: "text/plain" });
   const download = (b, name) => { const url = URL.createObjectURL(b), a = document.createElement("a"); a.href = url; a.download = name; a.click(); URL.revokeObjectURL(url); };
   download(blob, suggestedName);
-  const second = beside && suggestedName.replace(/\.[^.]*$/, "") + beside.end;
-  if (second) download(new Blob([beside.content], { type: "text/plain" }), second);
+  const more = tables.map((b) => ({ beside: suggestedName.replace(/\.[^.]*$/, "") + b.end }));
+  tables.forEach((b, i) => download(new Blob([b.content], { type: "text/plain" }), more[i].beside));
   if (note) announce({ ok: true, name: suggestedName, message: note, sticky: true }); // #5753
-  return { ok: true, fallback: true, ...(second ? { beside: second } : {}) };
+  return { ok: true, fallback: true, ...(Array.isArray(beside) ? { beside: more } : more[0]) };
 }
 
 // TASKS.csv #553 — write to a path the user already chose this session (the project's own file); refused by the

@@ -40,6 +40,7 @@ export const GEOH5_WRITE_TYPES = {
 };
 export const ROOT_GROUP_TYPE = "{dd99b610-be92-48c0-873c-5b5946ea2840}";
 export const DRILLHOLES_GROUP_TYPE = "{61FBB4E8-A480-11E3-8D5A-2776BDF4F982}"; // a plain container: geoh5py (Mira's reference reader) reads the {825424FB-...} Drillholes group as a CONCATENATOR (drillholes stored in its own Attributes / Data / Index tables), which these one-object-per-hole drillholes are not
+export const COLLARS = "Collars"; // TASKS.csv #6029 — the point object with the collars' own columns
 export const FLOAT_NO_DATA = 1.175494351e-38, INT_NO_DATA = -2147483648;
 export const GEOH5_VERSION = 2.0;
 
@@ -73,11 +74,24 @@ function dataArray(values, asText = false) {
   return { prim: "Float", data: f, dtype: "<f" };
 }
 
-// -> Uint8Array of the .geoh5 file; { written: [{ kind, name, count }], skipped: [{ name, reason }, or { name, got, want }: values and places] }
-export async function writeGeoh5(elements, { distanceUnit = "meter", contributors = ["GeoStrix"] } = {}) {
+// TASKS.csv #6029 — a text costs at least 40 bytes here (HDF5 keeps each apart and does not compress them), and a map layer's is on every segment: a geology map of a million segments with ten
+// text fields is over 400 MB, which can take the whole export down. Of the fields with a `budget` (its name: a map layer's texts, the assays' other columns), those past maxText bytes in a file are
+// left out, in every hole, and named once with their size. -> Map name -> bytes of the ones left out
+const ENTRY = 2500; // what a data entry takes beside its values
+const textBytes = (values) => Array.from(values || []).reduce((s, v) => s + 32 + Math.ceil(String(v ?? "").length / 8) * 8, ENTRY);
+function pastBudget(elements, maxText) {
+  const size = new Map(), out = new Map();
+  for (const el of elements || []) for (const d of el?.data || []) if (d.budget) size.set(d.budget, (size.get(d.budget) || 0) + textBytes(d.values));
+  let sum = 0;
+  for (const [k, n] of size) { if (sum + n > maxText) out.set(k, n); else sum += n; }
+  return out;
+}
+// -> Uint8Array of the .geoh5 file; { written: [{ kind, name, count }], skipped: [{ name, reason }, { name, got, want }: values and places, or { name, megabytes }] }
+export async function writeGeoh5(elements, { distanceUnit = "meter", contributors = ["GeoStrix"], maxText = 150e6 } = {}) {
+  const over = pastBudget(elements, maxText);
   const { h5wasm, FS } = await h5();
   const path = `/geoh5_out_${Date.now()}_${fileSeq++}.geoh5`;
-  const written = [], skipped = [];
+  const written = [], skipped = [...over].map(([name, n]) => ({ name, megabytes: Math.max(1, Math.round(n / 1e6)) }));
   const f = new h5wasm.File(path, "w");
   try {
     const root = f.create_group("GEOSCIENCE");
@@ -181,6 +195,7 @@ export async function writeGeoh5(elements, { distanceUnit = "meter", contributor
           const n = assoc === "Cell" ? nCells : assoc === "Object" ? 1 : verts.length;
           const vals = Array.from(d.values || []);
           if (vals.length !== n || !n) { skipped.push({ name: `${name} / ${d.name}`, got: vals.length, want: n }); continue; }
+          if (over.has(d.budget)) continue;
           const { prim, data, dtype } = dataArray(vals, d.text);
           const tId = dataType(d.name, prim, d.units);
           const dId = newId(), g = G.data.create_group(dId);

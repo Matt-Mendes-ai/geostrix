@@ -3,12 +3,11 @@
 // rules, the project's coordinates) turned into OMF's: a drillhole is two line sets, its path (one polyline per hole, with the depth at each vertex) and its intervals (a segment per logged
 // interval, carrying the assay elements, the density, the codes and the other fields of that interval, blank where the interval has no value). TASKS.csv #6026 — the readings at one depth (structures, mag. susc. points ...) are a point
 // set, "Drillholes (readings)": the hole, the depth and their fields; they never reached the file. Pure but for the save.
-import { projectGeoh5Elements, samplesBeside, besideNote, notWritten, countWhy, DEEPEST } from "./geoh5Export.js"; import { LIMIT } from "./detectionLimit.js"; // TASKS.csv #6027
+import { projectGeoh5Elements, collarFields, samplesBeside, besideArg, besideNote, notWritten, countWhy, DEEPEST } from "./geoh5Export.js"; import { LIMIT } from "./detectionLimit.js"; // TASKS.csv #6027
  import { inFeet } from "./metreUnits.js"; // TASKS.csv #5692
-import { needsText } from "./geoh5Write.js"; import { isIdentifierHeader } from "./idHeader.js"; // TASKS.csv #5682
+import { COLLARS } from "./geoh5Write.js";
 import { writeOMF } from "./omfWriter.js";
-import { collarAttrNames, collarAttrPairs } from "./collarAttrExport.js"; // TASKS.csv #3712
-import { gradeUnitLabel } from "./geochemColumns.js";
+import { gradeUnitLabel, unitBasis } from "./geochemColumns.js";
 import { saveFile, safeFileName, EXPORT_RESULT_EVENT } from "./desktop.js";
 import { t as tr } from "./i18n.js";
 import { localDate } from "./localDate.js"; // TASKS.csv #5871
@@ -41,7 +40,7 @@ function joinColumns(parts, total, location) {
 }
 // TASKS.csv #6029 — a point set's, line set's or surface's fields as OMF data, at its vertices, segments or faces (lines and surfaces were written with none, and a point set lost its text):
 // a number or text, blanks kept, the unit in the name when the name does not say it ('TMI (nT)'). One value per place: anything else (a vector, a colour) is named in `left`
-const saysUnit = (name, u) => name.split(/[\s_()[\]]+/).includes(u) || `${name} `.includes(`_${u} `);
+const saysUnit = (name, u) => (unitBasis(u).oxide && name.startsWith(`${unitBasis(u).oxide}_${unitBasis(u).base}`)) || name.split(/[\s_()[\]]+/).includes(u) || `${name} `.includes(`_${u} `);
 function fieldsOf(e, left) {
   const cells = { curve: ["segments", 2], surface: ["faces", 3] }[e.kind], out = [];
   for (const d of e.data || []) {
@@ -61,6 +60,8 @@ export function omfColumnName(name, units, sources = []) {
   if (m) { const src = (sources || [])[m[2] ? Number(m[2]) : 0]; return `${src || (src === null ? "Assays" : "Interval")}: ${m[1].toLowerCase()} (m)`; }
   if (!units) return String(name);
   if (String(name).endsWith(LIMIT)) return omfColumnName(String(name).slice(0, -LIMIT.length), units) + LIMIT; // #6027 — 'Cu (%) limit'
+  const ox = unitBasis(units);
+  if (ox.oxide && name === `${ox.oxide}_${ox.base}`) return `${ox.symbol} (${gradeUnitLabel(ox.symbol, units)})`; // the geoh5's SiO2_% (#6029) is 'Si (% SiO2)' here
   const suffix = `_${units}`, base = String(name).endsWith(suffix) ? String(name).slice(0, -suffix.length) : String(name);
   const u = gradeUnitLabel(base, units);
   return `${base} (${u})`;
@@ -114,19 +115,14 @@ export function omfElementsFromProject(store) {
       out.push({ type: "points", name: "Drillholes (readings)", description: `A point per reading at one depth: ${fieldList(data)}; NaN or blank where a reading has no value`, vertices: f8(rv), data });
     }
     // the collars: the hole id, its end, and its own fields (collarAttrExport's: hole type, year, property, prospect ...) as numbers or mapped text
-    const byId = new Map((store.collars || []).map((c) => [String(c?.hole_id), c]));
-    const collars = holes.map((h) => byId.get(String(h.name)) || null);
-    const own = ["hole_id", "x", "y", "z", "end_of_hole_m", DEEPEST, "hole", "length"], attrNames = collarAttrNames(store.collars || [], own);
+    const own = ["hole_id", "x", "y", "z", "end_of_hole_m", DEEPEST, "hole", "length"];
     const collarData = [{ name: "hole", strings: ids, location: "vertices" }, { name: "end_of_hole_m", values: f8(holes.map((h) => h.endOfHole ?? NaN)), location: "vertices" }, // the recorded length; none: blank (#6030)
       ...(holes.some((h) => h.pastEnd) ? [{ name: DEEPEST, values: f8(holes.map((h) => h.deepest ?? NaN)), location: "vertices" }] : [])];
-    for (const n of attrNames) {
-      const raw = collars.map((c) => (c ? collarAttrPairs(c, own).find(([k]) => k === n)?.[1] : undefined));
-      const numeric = !isIdentifierHeader(n) && !needsText(raw) /* #5682 */ && raw.some((v) => v !== "" && v != null) && raw.every((v) => v === "" || v == null || (typeof v !== "boolean" && Number.isFinite(Number(v))));
-      collarData.push(numeric ? { name: n, values: f8(raw.map((v) => (v === "" || v == null ? NaN : Number(v)))), location: "vertices" } : { name: n, strings: raw.map((v) => (v == null ? "" : String(v))), location: "vertices" });
-    }
-    out.push({ type: "points", name: "Collars", description: `${holes.length} collars with their own fields`, vertices: f8(holes.flatMap((h) => h.collar)), data: collarData });
+    for (const d of collarFields(store, ids, own)) collarData.push(d.text ? { name: d.name, strings: d.values.map(String), location: "vertices" } : { name: d.name, values: numericColumn(d, ids.length), location: "vertices" }); // one rule with the geoh5 (#6029)
+    out.push({ type: "points", name: COLLARS, description: `${holes.length} collars with their own fields`, vertices: f8(holes.flatMap((h) => h.collar)), data: collarData });
   }
   for (const e of geo) {
+    if (e.collars) continue; // written above
     if (e.kind === "points") out.push({ type: "points", name: e.name, vertices: f8(e.vertices), data: fieldsOf(e, notes) });
     else if (e.kind === "curve") out.push({ type: "lines", name: e.name, vertices: f8(e.vertices), segments: Uint32Array.from(e.cells), data: fieldsOf(e, notes) });
     else if (e.kind === "surface") out.push({ type: "surface", name: e.name, vertices: f8(e.vertices), triangles: Uint32Array.from(e.cells), data: fieldsOf(e, notes) });
@@ -145,15 +141,15 @@ export async function exportProjectOmf(store) {
   const say = (detail) => { try { window.dispatchEvent(new CustomEvent(EXPORT_RESULT_EVENT, { detail })); } catch { /* no window */ } };
   const { elements, left, noPlace } = omfElementsFromProject(store);
   if (!elements.length) { say({ ok: false, name: "OMF", error: tr("Nothing to write: no drillholes, points, lines, surfaces or block models.") }); return { ok: false }; }
-  const project = store.project || {};
+  const project = store.project || {}, tables = samplesBeside(store, noPlace);
   const bytes = await writeOMF({ name: project.name || "GeoStrix project", description: omfProjectDescription(project), elements });
-  const res = await saveFile({ quiet: true, suggestedName: `${safeFileName(project.name, "project")}.omf`, threeD: true, filters: [{ name: "Open Mining Format (OMF)", extensions: ["omf"] }], content: bytes, beside: samplesBeside(store, noPlace) });
+  const res = await saveFile({ quiet: true, suggestedName: `${safeFileName(project.name, "project")}.omf`, threeD: true, filters: [{ name: "Open Mining Format (OMF)", extensions: ["omf"] }], content: bytes, beside: besideArg(tables) });
   if (res?.ok) {
     const file = String(res.filePath || "").split(/[\\/]/).pop() || "project.omf";
     const crs = project.crsSet !== false && project.epsg ? `EPSG:${project.epsg}` : tr("not set");
     const count = (t) => elements.filter((e) => e.type === t).length;
     const holes = (elements.find((e) => e.name === "Collars")?.vertices.length || 0) / 3;
-    say({ ok: true, filePath: res.filePath || null, sticky: !!(noPlace.length || left.length) /* #6028 */, message: [tr("Saved {file}: {h} drillhole(s), {l} line set(s), {p} point set(s), {s} surface(s), {b} block model(s).", { file, h: holes, l: count("lines"), p: count("points"), s: count("surface"), b: count("volume") }), tr("The file names no coordinate system; it is {crs}.", { crs }), ...(inFeet(project) ? [tr("Elevations and depths: metres.")] : []), ...besideNote(noPlace, res), ...left].join(" ") });
+    say({ ok: true, filePath: res.filePath || null, sticky: !!(tables.length || left.length) /* #6028 */, message: [tr("Saved {file}: {h} drillhole(s), {l} line set(s), {p} point set(s), {s} surface(s), {b} block model(s).", { file, h: holes, l: count("lines"), p: count("points"), s: count("surface"), b: count("volume") }), tr("The file names no coordinate system; it is {crs}.", { crs }), ...(inFeet(project) ? [tr("Elevations and depths: metres.")] : []), ...besideNote(tables, res), ...left].join(" ") });
   } else if (res?.error) say({ ok: false, error: res.error, name: "OMF" });
   return res;
 }

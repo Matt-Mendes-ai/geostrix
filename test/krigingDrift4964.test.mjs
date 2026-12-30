@@ -47,6 +47,7 @@ test("the block model: the drift is reported, held at the data's edge below the 
   assert.ok(deep.length && deep.every((c) => c.value <= top + 1e-9), "never past the data's own range");
   const mid = r.cells.filter((c) => Math.abs(c.z - 455) < 1), expect = 1 + 0.04 * 45;
   assert.ok(mid.every((c) => Math.abs(c.value - expect) < 0.05), `mid-depth blocks follow the gradient (${mid[0]?.value} vs ${expect})`);
+  assert.equal(r.okCounts.clampedHigh + r.okCounts.clampedLow + (r.okCounts.residualHeld || 0), 0, "a true gradient is not held, and rounding is not counted"); // #6052
   const idw = estimateBlockModel(pts, { bounds, cellSize: { dx: 20, dy: 20, dz: 10 }, method: "idw2", searchRadius: 120, drift: "z", noReach: true });
   assert.equal(idw.drift, undefined);
   assert.equal("driftHeld" in newOkCounts(), false); // the counts of a run with no drift keep their shape

@@ -22,6 +22,7 @@
 // values are skewed. TASKS.csv #1382 / #1401 (review #1352, Silvertip) — one medium at a time: the mean and SD are those of the
 // samples of the same medium, and a sample's neighbours are of its own medium. Pooled, soils beside mineralised rock chips
 // and regional streams made the whole soil line a 99 % hot spot.
+import { pctColumn } from "./oxideColumn.js"; // TASKS.csv #6037
 import { CATEGORY_COLORS, assignCodeColours } from "./codeColour.js"; // TASKS.csv #4244
 import { isNoValue } from "./nullText.js"; // TASKS.csv #4245 — NULL / NA in a flag column are no value
 import { textAttrFields, textAttrFieldGroups, numericAttrValues } from "./textAttrFields.js"; // TASKS.csv #4263; numericAttrValues: #4261
@@ -177,7 +178,7 @@ export function anomalyClasses(samples, cfg, { units = {}, mapLayers = [], thres
   if (c.mode === "element" && c.symbol) {
     const sym = c.symbol, unit = units[sym] || "ppm";
     samples.forEach((s, i) => { const v = valueIn(s, sym, unit, units); if (v != null) values[i] = v; });
-    valueName = `${sym}_${unit.replace("%", "pct")}`;
+    valueName = pctColumn(sym, unit);
     if (c.scheme === "custom") ({ classes, label, anomalousFrom, custom } = customClasses(samples, c, sym, unit, units, mapLayers, classOf, cant)); // #4846
     else {
     const { saved, stale } = surfaceThresholdIn(thresholds, sym, unit); // #2196 — a drill threshold is not a surface one; #5140 — in the samples' unit
@@ -284,7 +285,7 @@ export function anomalyClasses(samples, cfg, { units = {}, mapLayers = [], thres
   } else if (c.mode === "hotspot" && c.symbol) { // TASKS.csv #853
     const sym = c.symbol, unit = units[sym] || "ppm", R = Math.max(1, Number(c.hotRadius) || 250);
     samples.forEach((s, i) => { const v = valueIn(s, sym, unit, units); if (v != null) values[i] = v; });
-    valueName = `${sym}_${unit.replace("%", "pct")}`;
+    valueName = pctColumn(sym, unit);
     const idx = [], xs = [];
     unrankableBelow(samples, sym, { valueOf: (s) => valueIn(s, sym, unit, units), keyOf: (s) => s.medium || "" }).forEach((s) => cant.add(s)); // #5508
     const read = new Map(); // below detection: no higher than the middle of its medium

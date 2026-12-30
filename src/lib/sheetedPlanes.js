@@ -157,10 +157,13 @@ function solve(A, b) {
   }
   return M.map((r, i) => r[n] / r[i]);
 }
-function lsq(rows, w) { // least squares w ~ rows . x; -> rms of the residuals, or null
+function lsqFit(rows, w) { // least squares w ~ rows . x; -> x, or null
   const k = rows[0].length, A = Array.from({ length: k }, () => new Array(k).fill(0)), b = new Array(k).fill(0);
   rows.forEach((r, i) => { for (let a = 0; a < k; a++) { b[a] += r[a] * w[i]; for (let c = 0; c < k; c++) A[a][c] += r[a] * r[c]; } });
-  const x = solve(A, b);
+  return solve(A, b);
+}
+function lsq(rows, w) { // -> rms of the residuals, or null
+  const x = lsqFit(rows, w);
   if (!x) return null;
   return Math.sqrt(rows.reduce((s, r, i) => { const e = w[i] - r.reduce((t, v, a) => t + v * x[a], 0); return s + e * e; }, 0) / rows.length);
 }
@@ -182,6 +185,15 @@ export function foldTest(points, normal, { minM = 5 } = {}) {
   const rmsCurved = lsq(loc.map((l) => { const a = l[0] / s, b = l[1] / s; return [1, a, b, a * a, a * b, b * b]; }), w);
   if (rmsPlane == null || rmsCurved == null) return { folded: false, judged: false };
   return { folded: rmsPlane > Math.max(minM, 0.02 * span) && rmsCurved < 0.5 * rmsPlane, judged: true, rmsPlane, rmsCurved, spanM: span };
+}
+
+const bowl = (a, b) => [1, a, b, a * a, a * b, b * b];
+/** TASKS.csv #6054 — the quadratic surface foldTest fits, as the offset of the fold along the normal at a point {x,y,z}. -> (p) => m, or null (points on one line) */
+export function foldShape(points, normal) {
+  const { n, u, v } = planeFrame(normal), c = points.reduce((a, p) => [a[0] + p.x / points.length, a[1] + p.y / points.length, a[2] + p.z / points.length], [0, 0, 0]);
+  const loc = (p) => { const d = [p.x - c[0], p.y - c[1], p.z - c[2]]; return [dot(d, u), dot(d, v), dot(d, n)]; }, L = points.map(loc), s = arrMax(L.map((l) => Math.hypot(l[0], l[1]))) || 1;
+  const x = lsqFit(L.map((l) => bowl(l[0] / s, l[1] / s)), L.map((l) => l[2])); if (!x) return null;
+  return (p) => { const l = loc(p); return bowl(l[0] / s, l[1] / s).reduce((t, r, i) => t + r * x[i], 0); };
 }
 
 /**

@@ -4,6 +4,7 @@
 // turned into the { features, geomType } shape the existing writers take (buildGeoPackage, buildShapefileZip), plus a
 // KML writer (reprojected to WGS84 longitude / latitude) and CSV rows. Loaded on demand (ViewerModule /
 // SurfaceMappingPanel), like the writers.
+import { pctColumn } from "./oxideColumn.js"; // TASKS.csv #6037
 import { qualifierOf } from "./assayFlags.js"; // TASKS.csv #5479, #6017
 import { reportedLimit } from "./detectionLimit.js";
 import { polygonsFromRings } from "./polygonRings.js";
@@ -106,7 +107,7 @@ export function boundaryPlacemarkFeatures(b, { areaHa = null } = {}) {
 // limits: a below-detection value written '<' and the limit, for the CSV (#5479: it wrote half the limit, and the import does not read
 // below_detection); the map formats keep a number
 export function surfaceSampleRows(samples, elements, anomaly = null, { limits = true } = {}) {
-  const unitCol = (e) => `${e.symbol}_${String(e.unit || "ppm").replace("%", "pct")}`;
+  const unitCol = (e) => pctColumn(e.symbol, e.unit);
   // keyed by id / medium / position: a sample draped on the terrain is a copy in the drawn list (#606)
   const keyOf = (s) => `${s.sample_id ?? ""}|${s.medium ?? ""}|${s.x}|${s.y}`;
   const cls = new Map();

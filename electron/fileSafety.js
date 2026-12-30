@@ -259,7 +259,10 @@ async function quarantineUnreadable(filePath, content) {
 
 // TASKS.csv #6028 — a small table saved beside an export the user has just chosen a name for ("<export>_samples_no_depth.csv"). The user did not choose this second name, so it never replaces a
 // file: the next free number is taken ("... (2).csv"). A failure is told, not thrown: the export itself is saved. `fsp` is injectable for tests.
-async function writeBeside(filePath, { end, content } = {}, fsp = fs.promises) {
+// A list of them (#6029: the surface program's QC samples too) is written one by one -> { beside: [an answer each] }
+async function writeBeside(filePath, table, fsp = fs.promises) {
+  if (Array.isArray(table)) { const beside = []; for (const one of table) beside.push(await writeBeside(filePath, one, fsp)); return { beside }; }
+  const { end, content } = table || {};
   if (!/^_[a-z_]+\.csv$/.test(String(end)) || typeof content !== "string") return {};
   const { dir, name } = path.parse(filePath), tail = path.parse(end);
   for (let i = 1; i < 1000; i++) {

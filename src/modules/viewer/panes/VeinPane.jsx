@@ -86,7 +86,7 @@ export default function VeinPane({ implicitSurfaces, paneHeader, runVeinModel, s
                 dipTile,
                 [tr("Intercepts"), num(Number(vr.intercepts).toLocaleString())],
                 [tr("Misfit"), m(vr.rmsM), null, vr.missM != null ? "some" : null, tr("Contact misfit (RMS)")],
-              ]} /><StepNumbers rows={[shape, ...veinPartRows(vr.parts, vr.barren, vr.above, vr.faults, vr.twice)]} /><VeinGroups parts={vr.parts} patchy={vr.patchy} far={vr.far} two={vr.two} /></>), after: <ResultSquares surface={solid} panel={props.panel} /> }}
+              ]} /><StepNumbers rows={[shape, ...veinPartRows(vr.parts, vr.barren, vr.above, vr.faults, vr.twice, vr.waste)]} /><VeinGroups parts={vr.parts} patchy={vr.patchy} far={vr.far} two={vr.two} /></>), after: <ResultSquares surface={solid} panel={props.panel} /> }}
               fineTune={!chosen && <AdvancedFold changes={changed} summary={tr("Fine-tune…")} note="" style={{ marginBottom: 0 }} data-fine-tune="vein">
         <Pair>
           <UnitBox label={tr("Search (m)")} title={tr("In-plane search radius for the midplane and thickness, and how far the vein may extend past the outermost intercept. Empty = auto (about 1.5x the median intercept spacing).")} min={0} value={auto(veinSearchRadius)} placeholder={tr("auto")} onChange={(v) => setVeinSearchRadius(v ?? 0)} />
