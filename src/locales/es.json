@@ -16264,6 +16264,7 @@
   "Interpretation B": "Interpretación B",
   "Not solved yet": "Aún sin resolver",
   "{pct}% differs": "Difiere el {pct}%",
+  "Only {name}: {v} Mm³": "Solo {name}: {v} Mm³",
   "To the mine grid \"{name}\"": "A la cuadrícula de mina \"{name}\"",
   "To the mine grid": "A la cuadrícula de mina",
   "Write the copy in the mine grid's coordinates, through its tie.": "Escribe la copia en las coordenadas de la cuadrícula de mina, mediante su enlace.",

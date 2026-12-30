@@ -47,9 +47,9 @@ test("#5302a units are matched by name, not by block code; a unit only one has i
   assert.deepEqual(r.perUnit.find((p) => p.unit === "DYK"), { unit: "DYK", a: 0, b: 3.2e6, diff: 3.2e6 });
 });
 
-test("#5302a the common grid: A's box at the finer cell; cells above the terrain left out; B's box smaller is 'no unit' there", () => {
+test("#5302a the common grid at the finer cell; cells above the terrain left out; B's box smaller: only what both cover counts (#6104)", () => {
   const coarse = mk([20, 20, 20], [20, 20, 20], ["TUF", "AND", "BAS"], cake(60));
-  assert.deepEqual(commonGrid(coarse, noF2), { dims: [40, 40, 40], origin: O, cell: [10, 10, 10] }, "the finer cell, A's box");
+  assert.deepEqual(commonGrid(coarse, noF2), { dims: [40, 40, 40], origin: O, cell: [10, 10, 10] }, "the finer cell");
   assert.equal(Mm3(compareBlocks(coarse, noF2).differM3), 9.6, "the same answer from a 20 m block");
   const capped = commonGrid(noF2, withF2, 8000);
   assert.deepEqual(capped.dims, [20, 20, 20]); assert.deepEqual(capped.cell, [20, 20, 20]);
@@ -58,7 +58,7 @@ test("#5302a the common grid: A's box at the finer cell; cells above the terrain
   assert.equal(compareBlocks(noF2, withF2, { groundAt: () => NaN }).totalM3, r.totalM3 + 8e6, "no terrain there: kept");
   const west = mk([20, 40, 40], [10, 10, 10], ["TUF", "AND", "BAS"], cake(0)); // B covers only the west half
   const w = compareBlocks(noF2, west);
-  assert.equal(Mm3(w.m3[0][3] + w.m3[1][3] + w.m3[2][3]), 32, "the east half: a unit in A, none in B");
+  assert.deepEqual([w.share, Mm3(w.totalM3), Mm3(w.onlyA), w.onlyB], [0, 32, 32, 0], "the east half is A's alone, not a difference"); assert.equal(w.m3[0][3], 0);
   assert.equal(labelAt(west, O.x + 300, O.y + 10, O.z + 10), NONE);
   assert.equal(labelAt(noF2, O.x + 5, O.y + 5, O.z + 395), "TUF");
 });
