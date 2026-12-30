@@ -53,6 +53,7 @@ const isStack = (s) => by(s.params?.tool, "stratigraphic stack");
 // generatedSurfaces, voxelModels: the project's; stamp: assayStamp of the assays now
 // -> { models: [{ id, name, names: a stack's units, tool, kind: "tool" | "unit" | "imported" | "stack" | "block", made, checks: [..] ([]: not checked; null: not GeoStrix's to check), limit, stale, date, edited, color }],
 //      earlier: how many earlier runs of a model that was run again are left out }
+const staleOf = (items, stamp) => { const own = items.map((x) => x.params?.assayStamp).filter(Boolean); return !own.length ? false : stamp == null ? null : own.some((s) => isStaleStamp(s, stamp)); }; // TASKS.csv #6087 — null: not known yet
 export function reportModels({ generatedSurfaces = [], voxelModels = [], stamp = null } = {}) {
   const listed = generatedSurfaces.filter((s) => s && !NOT_LISTED.test(String(s.params?.tool || ""))), out = [], groups = new Map();
   for (const s of listed) { const k = groupOf(s); groups.set(k, [...(groups.get(k) || []), s]); }
@@ -61,7 +62,7 @@ export function reportModels({ generatedSurfaces = [], voxelModels = [], stamp =
   for (const [k, g] of groups) {
     const p = g[0].params || {}, again = (s) => { const l = byId.get(s.id); return !!l && l.index < l.lineage.length - 1; };
     if (g.every(again) || (isStack(g[0]) && p.stack && runs.get(p.stack) !== k)) { earlier++; continue; }
-    const lead = g.find((s) => s.type === "vein_solid") || g[0], base = { id: lead.id, tool: p.tool || null, date: p.generatedAt || p.builtAt || null, edited: g.map((s) => s.params?.lastManualEditAt).filter(Boolean).sort().at(-1) || null, stale: g.some((s) => isStaleStamp(s.params?.assayStamp, stamp)), color: colorOf(lead) };
+    const lead = g.find((s) => s.type === "vein_solid") || g[0], base = { id: lead.id, tool: p.tool || null, date: p.generatedAt || p.builtAt || null, edited: g.map((s) => s.params?.lastManualEditAt).filter(Boolean).sort().at(-1) || null, stale: staleOf(g, stamp), color: colorOf(lead) };
     if (isStack(g[0]) || (p.runId && g.length > 1)) {
       const match = g.map((s) => s.params?.logsMatch).filter(Boolean), miss = g.map((s) => fin(s.params?.contactFit?.typicalMissM)).filter((v) => v != null).sort((a, b) => a - b), points = g.reduce((n, s) => n + (s.params?.sourcePoints || 0), 0);
       out.push({ ...base, kind: "stack", name: g[0].name, names: g.map((s) => s.name), made: { points: points || null }, limit: null, checks: [...(match.length ? [{ id: "match", match }] : []), ...(miss.length ? [{ id: "fit", m: miss[Math.floor((miss.length - 1) / 2)] }] : [])] });
@@ -72,7 +73,7 @@ export function reportModels({ generatedSurfaces = [], voxelModels = [], stamp =
   for (const m of blocks) {
     const l = lines.get(m.id);
     if (l && l.index < l.lineage.length - 1) { earlier++; continue; }
-    out.push({ id: m.id, name: m.name, source: m.source, tool: m.params?.tool || null, date: m.params?.generatedAt || null, edited: null, stale: isStaleStamp(m.params?.assayStamp, stamp), color: "blocks", ...blockFigures(m) });
+    out.push({ id: m.id, name: m.name, source: m.source, tool: m.params?.tool || null, date: m.params?.generatedAt || null, edited: null, stale: staleOf([m], stamp), color: "blocks", ...blockFigures(m) });
   }
   return { models: out, earlier };
 }

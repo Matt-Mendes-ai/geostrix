@@ -37,7 +37,7 @@ test("#3313 the pit's waste under ground far from any collar is measured and sai
   assert.equal(farFromCollars(grid, mined, []), null);
   const p = readFileSync(new URL("../src/components/PitShellPane.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
   assert.match(p, /res\.farGround\?\.cols > 0 && <div style=\{warn\}>/);
-  assert.match(readFileSync(new URL("../src/lib/pitShell.js", import.meta.url), "utf8").replace(/\r\n/g, "\n"), /const farGround = groundSource === "collars" \? farFromCollars\(grid, solve\.mined, collars\) : null;/);
+  assert.match(readFileSync(new URL("../src/lib/pitShell.js", import.meta.url), "utf8").replace(/\r\n/g, "\n"), /const farGround = groundSource === "collars" \? farFromCollars\(grid, solve\.mined, between\.rows\) : null;/);
 });
 
 test("#3313 a run on the collar ground carries farGround", () => {

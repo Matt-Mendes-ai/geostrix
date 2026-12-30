@@ -33,7 +33,7 @@ const code = (now) => `
       "problem report": dec.decode(rep.buildProblemReport({ what: "x" }).bytes).match(/problem report[^\\n]*/)[0],
       "Gocad header": goc.vectorGocadText({ features: [{ geometry: [[0, 0, 0]], attributes: {} }], geomType: "point" }, { label: "P" }).text,
       "section DXF": sec.sectionDxf({ section: { ax: 0, ay: 0, bx: 100, by: 0 }, holes: [], zMin: 0, zMax: 100, project: {}, title: "S" }).dxf.match(/GeoStrix cross-section, [^\\r\\n]*/)[0],
-      "assistant's program list": plan.list_drill_programs(program).programs[0].made, "surface's parameters": rows.paramRows({ keptAt: iso })[0].text, "file set aside": path.basename(aside),
+      "assistant's program list": (await plan.list_drill_programs(program)).programs[0].made, "surface's parameters": rows.paramRows({ keptAt: iso })[0].text, "file set aside": path.basename(aside),
     } }));`;
 const at = (zone, now) => {
   const r = spawnSync(process.execPath, ["--input-type=module", "-e", code(now)], { env: { ...process.env, TZ: zone, GS_DIR: mkTemp(path.join(os.tmpdir(), "gs5871-")) }, cwd: root, encoding: "utf8", timeout: 60000 });

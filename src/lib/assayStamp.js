@@ -2,16 +2,15 @@
 // the assay table: the row count and a 32-bit FNV-1a hash of every row's hole, from, to and each element's value and qualifier. A grade shell or an estimate keeps the stamp of the assays it read (params.assayStamp); when the
 // assays are replaced or edited the stamps differ and the result is marked 'assays changed since'. A change detector, not cryptographic. A result made before stamps existed has none: unknown, never stale. Pure.
 import { holeIvKey } from "./depthKey.js"; // TASKS.csv #5745
+import { pacedStamp } from "./pacedStamp.js"; // TASKS.csv #6087 — once per table, in slices
 const OFFSET = 0x811c9dc5, PRIME = 0x01000193;
 const mix = (h, s) => { for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, PRIME); } h ^= 0x1f; return Math.imul(h, PRIME); };
-const cache = new WeakMap(); // the app replaces the array when the assays change: the array is the key
-export function assayStamp(rows) {
-  if (rows && typeof rows === "object") { const hit = cache.get(rows); if (hit !== undefined) return hit; const v = stampOf(rows); cache.set(rows, v); return v; }
-  return stampOf(rows);
-}
-function stampOf(rows) {
-  let h = OFFSET, n = 0;
+// assayStamp(rows): at once; assayStamps.soon / watch / whole: without holding the window (pacedStamp.js; the hook is components/useAssayStamp.jsx)
+export const assayStamps = pacedStamp(stampSteps), assayStamp = assayStamps.now;
+function* stampSteps(rows) {
+  let h = OFFSET, n = 0, k = 0;
   for (const r of rows || []) {
+    if (++k % 64 === 0) yield;
     if (!r) continue;
     h = mix(h, String(r.hole_id ?? "")); h = mix(h, String(r.from ?? "")); h = mix(h, String(r.to ?? ""));
     const v = r.values || {};

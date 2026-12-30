@@ -5,7 +5,7 @@ import * as THREE from "three";
 import { inputsElsewhere, oldInputsLine } from "../../lib/oldInputs.js"; // TASKS.csv #5401
 import { layerStamp } from "../../lib/layerStamp.js"; // TASKS.csv #2388
 import { unitSourceRows } from "../../lib/unitSource.js"; // TASKS.csv #5278
-import { assayStamp } from "../../lib/assayStamp.js"; // TASKS.csv #3686
+import { assayStamps } from "../../lib/assayStamp.js"; // TASKS.csv #3686
 import { rowsByHole, holeRowsOfCodes, firstFromByHole } from "../../lib/rowsByHole.js"; // TASKS.csv #2906; holeRowsOfCodes / firstFromByHole: #3387
 import { isNotRecorded } from "../../lib/notRecorded.js"; // TASKS.csv #3267
 import { interbeds, planeDipDeg, planeMisfitM, looksLikeFlatPile, runsLieFlat } from "../../lib/pileTops.js"; // TASKS.csv #2927; #3262; #3263
@@ -3052,6 +3052,7 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
     ownTask(taskLabel).set(20); // #2379
     const job = beginJob(taskLabel); // TASKS.csv #3953 — Matt's grade shell finished into another project after its own was closed
     const jobNotices = noticesOf(job); // TASKS.csv #3963 — its notices before it lands go to its own project
+    const stamped = numSrc ? null : assayStamps.whole(assays); // TASKS.csv #6087 — in slices, of the assays this run reads
     setTimeout(async () => {
       try {
         const { marchingCubes } = await import("../../lib/marchingCubes.js"); // #476 — loaded on first use
@@ -3430,7 +3431,7 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
         // surface so the panel can show it and every export can stamp it. A tonnage with no record of
         // the cutoff/method/radius/cell size/closure mode behind it can't be reproduced or audited.
         const params = {
-          tool: "numeric grade shell", ...(numSrc ? {} : { assayStamp: assayStamp(assays) }) /* #3686 — the assays it read: 'assays changed' when they are replaced (a log source is not the assays) */, element: symbol, unit, cutoff: numericCutoff,
+          tool: "numeric grade shell", ...(numSrc ? {} : { assayStamp: await stamped }) /* #3686 — the assays it read: 'assays changed' when they are replaced (a log source is not the assays) */, element: symbol, unit, cutoff: numericCutoff,
           method: numericMethod, searchRadiusM: effectiveRadius,
           searchRadiusWasUnlimited: !(numericSearchRadius > 0),
           ...(closure === "artificial" && !anyEnv ? { wallShare: +(mc.closingVertices / Math.max(1, mc.vertices.length)).toFixed(3), ...(mc.area > 0 ? { wallAreaShare: +(mc.wallArea / mc.area).toFixed(3) } : {}) } : {}), // TASKS.csv #4257 — the share of its vertices, and of its area, on the search-radius wall (lib/paneSteps.js volumeWithheld)

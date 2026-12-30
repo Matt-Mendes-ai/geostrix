@@ -8,7 +8,7 @@
 // The AI suggests; the geologist decides. Every answer carries the cautions (service.js CAUTIONS) verbatim.
 import { calibration, dataStamp } from "./adaptive.js";
 import { activeActual, holeGeometryKey, modelStamp, predictionRecord, predictionState } from "./predictionInputs.js";
-import { assayStamp } from "../assayStamp.js";
+import { assayStamps } from "../assayStamp.js"; // TASKS.csv #6087 — in slices
 import { rowsOf } from "../rowTable.js";
 import { programNames } from "../holeSeries.js";
 import { drilledCollars } from "../collarStatus.js";
@@ -45,11 +45,11 @@ const findHole = (snap, key) => {
   const k = String(key ?? "").toLowerCase();
   return (snap.plannedHoles || []).find((h) => String(h.id).toLowerCase() === k || String(h.name || "").toLowerCase() === k) || fail(`No planned hole '${String(key ?? "").slice(0, 64)}'. list_drill_programs or get_drill_program list them.`);
 };
-const stampOf = (snap) => dataStamp(assayStamp(rowsOf(snap.assays)), snap.collars);
+const stampOf = async (snap) => { const collars = snap.collars; return dataStamp(await assayStamps.whole(rowsOf(snap.assays)), collars); };
 
 // ——— reads ———
-export function list_drill_programs(snap) {
-  const now = stampOf(snap);
+export async function list_drill_programs(snap) {
+  const now = snap.project?.drillPrograms?.length ? await stampOf(snap) : null;
   const programs = (snap.project?.drillPrograms || []).map((p) => {
     const mine = (snap.plannedHoles || []).filter((h) => h.programId === p.id), v = p.versions[p.versions.length - 1];
     return { program_id: p.id, made: shownDay(p.date), element: p.element, unit: p.unit, rule: p.rule, versions: p.versions.length,
@@ -58,7 +58,7 @@ export function list_drill_programs(snap) {
   return { programs, cautions: PLANNER_CAUTIONS };
 }
 
-export function get_drill_program(snap, a) {
+export async function get_drill_program(snap, a) {
   const p = (snap.project?.drillPrograms || []).find((x) => x.id === a.program_id) || fail(`No program '${String(a.program_id ?? "").slice(0, 64)}'. list_drill_programs lists them.`);
   const v = a.version != null ? p.versions.find((x) => x.n === Number(a.version)) || fail(`Program ${p.id} has no version ${a.version}.`) : p.versions[p.versions.length - 1];
   const mine = (snap.plannedHoles || []).filter((h) => h.programId === p.id);
@@ -71,7 +71,7 @@ export function get_drill_program(snap, a) {
   const cal = calibration(mine.map((h) => activeActual(h, { element: p.element }))); // the program's grade model only, one result per drilled hole (#5179, #5180)
   return { ...(metresBlock() ? { crs_warning: metresBlock() } : {}), program_id: p.id, made: shownDay(p.date), element: p.element, unit: p.unit, rule: p.rule, kappa: p.kappa, version: v.n, versions: p.versions.length, added: mine.length > 0,
     changes: v.changes || null, holes, calibration: cal.n ? { drilled_holes_compared: cal.n, inside_their_range: cal.inside, below: cal.below, above: cal.above, overconfident: cal.overconfident } : null,
-    new_data_since: v.stamp !== stampOf(snap), cautions: PLANNER_CAUTIONS };
+    new_data_since: v.stamp !== await stampOf(snap), cautions: PLANNER_CAUTIONS };
 }
 
 export function explain_hole(snap, a) {
@@ -116,6 +116,7 @@ export async function predict_hole(snap, a) {
 export async function run_drill_planner(a, s, { client = "An AI app" } = {}) {
   if (metresBlock()) return { ok: false, error: metresBlock() }; // TASKS.csv #5362
   const { prepareGrade, suggestProgram, whyEnglish } = await import("./service.js");
+  const stamped = stampOf(s); // of the assays this run reads
   const prep = await prepareGrade(s, { element: a.element });
   if (prep.error) return { ok: false, error: prep.error };
   if (prep.model.fit.weak && a.accept_weak_fit !== true) return { ok: false, error: `The variogram of the ${prep.source.element} normal scores fits weakly (r² ${r3(prep.model.fit.rSquared, 2)}): the ranges will be less reliable. Ask the user, then call again with accept_weak_fit: true.` };
@@ -123,6 +124,7 @@ export async function run_drill_planner(a, s, { client = "An AI app" } = {}) {
   if (sp.error) return { ok: false, error: sp.error };
   const { r, preds, rules, inputs } = sp;
   if (!r.chosen.length) return { ok: false, error: "No hole fits the limits." };
+  const readStamp = await stamped;
   const date = new Date().toISOString(), stamp = modelStamp(prep.source, prep.model, prep.values), id = `prog_${Date.now().toString(36)}`;
   const holes = r.chosen.map((h) => {
     const geo = { x: h.x, y: h.y, z: h.z, azimuth: h.azimuth, dip: h.dip, length: h.length };
@@ -130,7 +132,7 @@ export async function run_drill_planner(a, s, { client = "An AI app" } = {}) {
     return { order: h.order, pad: sp.padNames[h.pad] || h.pad, ...geo, cost: h.cost, money: h.money, score: h.score, why: whyEnglish(h, prep.model.vg.range), prediction: pred ? predictionRecord(pred, { source: prep.source, model: prep.model, rules, hole: geo, stamp, date }) : null };
   });
   const prog = { id, date, element: prep.source.element, unit: prep.unit, rule: inputs.rule, kappa: inputs.kappa, inputs, scenario: true, by: String(client).slice(0, 60),
-    versions: [{ n: 1, date, stamp: dataStamp(assayStamp(rowsOf(s.assays)), s.collars), line: r.line, holes }] };
+    versions: [{ n: 1, date, stamp: readStamp, line: r.line, holes }] };
   s.setDrillPrograms((ps) => [...ps, prog]);
   const last = r.chosen[r.chosen.length - 1];
   return { ok: true, tracked: true, say: tr("suggested a drill program: {n} holes, not added", { n: holes.length }),

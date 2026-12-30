@@ -7,6 +7,7 @@ import { ONE_HOLE_SHARE, oneHoleBlock, elementOfModel, PRECIOUS, gradeUnitText }
 import { densityFileText, ownDensity } from "./blockDensity.js"; // TASKS.csv #5762
 export { ONE_HOLE_SHARE, oneHoleBlock, elementOfModel, gradeUnitText };
 import { metalOf } from "./gradeTonnage.js";
+import { collarSurface } from "./collarHandOff.js"; // #6082
 import { collarsLookUnderground, collarGround, idwGround } from "./collarGround.js"; // TASKS.csv #3159 — moved there, re-exported below
 import { wallLine, wallRoom, metTop, meetsOutside } from "./pitRoom.js"; // TASKS.csv #6067
 
@@ -250,7 +251,7 @@ export function joinAlso(cells, also, field = "also") { // field "pen": the pena
 
 // TASKS.csv #3159 — collarsLookUnderground, collarBenches, collarGround and idwGround live in collarGround.js (startup code needs
 // them without the pit solver); re-exported here for the pit tools, the workers and the tests.
-export { collarsLookUnderground, BENCH_PLAN_M, BENCH_RL_M, collarBenches, collarGround, idwGround, undergroundCollars, surfaceCollars, typedUnderground, collarsForGround } from "./collarGround.js"; // the last three: #3551
+export { collarsLookUnderground, BENCH_PLAN_M, BENCH_RL_M, collarBenches, collarGround, idwGround, undergroundCollars, surfaceCollars, typedUnderground } from "./collarGround.js"; // the last three: #3551
 // TASKS.csv #2277 (review #2174, WA lode gold) — how far the ore-grade blocks (value at or above the cut-off grade) lie below the highest
 // collar, the nearest the surface the data knows: the pit's own depth is measured from its ground, which on a project drilled from
 // underground is a surface through the drill positions. -> null (no collar, no cut-off, no ore block) or { top, min, median, max, n, underground }
@@ -833,8 +834,10 @@ export function runPitShell(inputs, { groundAt = null, collars = null, survey = 
   if (inputs.alsoCells?.length) { const j = joinAlso(cells, inputs.alsoCells); const miss = pricedMiss(inputs, j.matched); if (miss >= 0) return { failed: "also-grid", which: miss }; cells = j.cells; alsoInfo = inputs.alsoCells.map((a, k) => ({ label: a.label, unit: a.unit || "", element: a.element || null, matchedShare: cells.length ? j.matched[k] / cells.length : 0 })); }
   // TASKS.csv #2276 — collars drilled from underground are not the ground: a pit cut from the cuddies (2.38 Moz, $2.94B, 50-320 m below the real
   // surface) is refused, with the counts, instead of being priced
-  if (!groundAt && collars?.length) { const ug = collarsLookUnderground(collars); if (ug.underground) return { failed: "underground", underground: ug }; }
-  const fromCollars = !groundAt ? collarGround(collars, survey || undefined) : null; // #1353; survey: #3582
+  // TASKS.csv #6082 — and collars whose elevation is not ground (0 m, or assumed at import) never make it: too few real ones, and it is the model's top
+  const between = groundAt ? null : collarSurface(collars, survey || undefined); // survey: #3582
+  if (between?.why === "underground") return { failed: "underground", underground: between.underground };
+  const fromCollars = between?.at || null; // #1353
   const fromModel = !groundAt && !fromCollars ? modelTopGround(cells) : null; // #1850 — the model's own column tops, never one flat plane
   const grid = buildPitGrid(cells, { size: inputs.size, slopeDeg: inputs.slopeDeg, sectorSlopes: inputs.sectorSlopes, density: inputs.density, wasteDensity: inputs.wasteDensity, weathered: weatheredOf(inputs.weathered) /* #2597 */, limitM: inputs.limitM ?? null /* #2665 */, upperSlope: inputs.upperSlope || null /* #4876 */, economics, miningCost: inputs.miningCost, processingCost: inputs.processingCost, groundAt: groundAt || fromCollars || fromModel });
   if (!grid) return { failed: "no-cells" };
@@ -845,7 +848,7 @@ export function runPitShell(inputs, { groundAt = null, collars = null, survey = 
   const solve = solvePit(grid, inputs.slopeDeg, { onProgress, sectorSlopes: inputs.sectorSlopes, upper: inputs.upperSlope || null /* #2439 */ }); // #1881
   const summary = pitSummary(grid, solve.mined);
   if (!summary.blocks) return { empty: true, cutoff: economics.cutoff, cell: [grid.dx, grid.dy, grid.dz], groundSource };
-  const farGround = groundSource === "collars" ? farFromCollars(grid, solve.mined, collars) : null; // #3313
+  const farGround = groundSource === "collars" ? farFromCollars(grid, solve.mined, between.rows) : null; // #3313; only the collars with a real elevation: #6082
   // #1917 — the by-product's figures: its metal, mean grade over the ore, its share of the revenue, and how many blocks carried it
   // #3311 — the priced 'report too' grades' revenue, so every share is of the revenue over all the priced metals
   const rA = (economics.alsoPriced || []).map((p, k) => (p ? (summary.also[k]?.metalU || 0) * p.revenuePerGrade : 0)), rAll = summary.metalU * economics.revenuePerGrade + (economics.by ? summary.metalU2 * economics.by.revenuePerGrade : 0) + rA.reduce((t, x) => t + x, 0);
@@ -878,8 +881,9 @@ export function runPitSeries(inputs, rfs, { groundAt = null, collars = null, sur
   if (inputs.alsoCells?.length) { const j = joinAlso(cells, inputs.alsoCells); const miss = pricedMiss(inputs, j.matched); if (miss >= 0) return { failed: "also-grid", which: miss }; cells = j.cells; } // #3084 — the shell's other grades: each run's summary carries them (also)
   const list = [...new Set(rfs.filter((r) => Number.isFinite(r) && r > 0))].sort((a, b) => a - b);
   if (!list.length) return { failed: "factors" };
-  if (!groundAt && collars?.length) { const ug = collarsLookUnderground(collars); if (ug.underground) return { failed: "underground", underground: ug }; } // #2276
-  const fromCollars = !groundAt ? collarGround(collars, survey || undefined) : null, ground = groundAt || fromCollars || modelTopGround(cells); // model top: #1850
+  const between = groundAt ? null : collarSurface(collars, survey || undefined); // #6082
+  if (between?.why === "underground") return { failed: "underground", underground: between.underground }; // #2276
+  const fromCollars = between?.at || null, ground = groundAt || fromCollars || modelTopGround(cells); // model top: #1850
   const eco = (rf) => pitEconomics({ ...inputs, revenueFactor: rf });
   const topRf = list[list.length - 1];
   const top = buildPitGrid(cells, { size: inputs.size, slopeDeg: inputs.slopeDeg, sectorSlopes: inputs.sectorSlopes, density: inputs.density, wasteDensity: inputs.wasteDensity, weathered: weatheredOf(inputs.weathered) /* #2597 */, limitM: inputs.limitM ?? null /* #2665 */, upperSlope: inputs.upperSlope || null /* #4876 */, economics: eco(topRf), miningCost: inputs.miningCost, processingCost: inputs.processingCost, groundAt: ground });

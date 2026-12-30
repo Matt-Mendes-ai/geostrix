@@ -5,6 +5,7 @@ import { t as tr, fmtNum } from "../lib/i18n.js";
 import { ltr, pieces } from "../lib/bidiText.js";
 import { TabBody } from "./CardPane.jsx";
 import { OriginLine, ReasonLine } from "./PlannedHoleWhy.jsx";
+import { CheckingAssays } from "./useAssayStamp.jsx"; // TASKS.csv #6087
 import { kindText, madeFrom, limitText, scoredText, missText, figure } from "../lib/projectReportText.js";
 import { matchLines } from "../lib/matchLines.js";
 
@@ -32,7 +33,7 @@ const ModelCard = ({ m }) => {
   return (
     <div className="tl-card" data-report-model={m.id} style={{ ...card, gap: 8 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8 }}><i style={swatch(m.color)} /><b style={{ flex: 1, minWidth: 0, overflowWrap: "anywhere" }}><bdi>{m.name}</bdi></b>
-        {m.stale && <span className="sp-badge" style={{ color: "var(--color-warn-text)", borderColor: "var(--color-warn-border)", background: "var(--color-warn-bg)", cursor: "default" }}>{tr("Assays changed since")}</span>}<small>{kindText(m)}</small></div>
+        {m.stale == null && <CheckingAssays />}{m.stale && <span className="sp-badge" style={{ color: "var(--color-warn-text)", borderColor: "var(--color-warn-border)", background: "var(--color-warn-bg)", cursor: "default" }}>{tr("Assays changed since")}</span>}<small>{kindText(m)}</small></div>
       <div style={quiet}>{pieces([...(m.names?.length > 1 ? [m.names.join(", ")] : []), ...madeFrom(m)], " · ")}</div>
       {m.checks?.length > 0 && <Checks checks={m.checks} />}
       {m.checks?.length === 0 && <div style={{ ...sm, color: "var(--color-text-muted)" }}>{tr("Not checked")}</div>}

@@ -38,7 +38,7 @@ test("#2962 a terrain-filled elevation is ground; with nothing trusted the colla
 
 test("#2962 the note names the collars left out", () => {
   const text = collarLevelsText(collars);
-  assert.match(text, /5 collar\(s\) left out of the ground between the collars, their elevation not being ground/);
+  assert.match(text, /5 collar\(s\) left out of the ground, their elevation assumed at import or suspect/);
   assert.match(text, /RHRCMET_0154_A \(0 m\)/);
   assert.match(text, /B1 \(438\.8 m\)/);
   assert.equal(collarLevelsText(field), null, "a clean field: no note");

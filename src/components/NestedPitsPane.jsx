@@ -18,7 +18,7 @@ import { blocksRefused } from "../lib/turnedBlocks.js"; // TASKS.csv #5766
 import { runPitSeriesAsync } from "../lib/pitSeriesClient.js";
 import { gradeCandidate } from "../lib/gradeCandidate.js"; // #1848
 import { categoricalModels } from "../lib/geologyForward.js";
-import { collarsForGround } from "../lib/collarGround.js"; // TASKS.csv #3582
+import { groundForWorker } from "../lib/collarHandOff.js"; // TASKS.csv #6082
 import { PRICE_UNITS, pitMetalOf, elementOfModel, metalAmountText, wallAngles, gradeUnitText /* #3326 */, pitSettingsCells /* #3799 */ } from "../lib/pitShell.js"; // priceUnitsFor / metalAmountText: TASKS.csv #2434; wallAngles: #2433
 import { clipToRing, ringWithWaste, savedPitArea } from "../lib/pitArea.js"; // TASKS.csv #4874
 import { seriesModels, shellPriceLabel } from "../lib/pitForm.js"; // TASKS.csv #4879, #4883
@@ -118,7 +118,7 @@ export default function NestedPitsPane({ surfaces = [], onAdd, onToggle, onRemov
     const pj = startProjectJob ? startProjectJob({ label: trRaw("Nested pits"), cancel: () => job.current?.cancel() }) : noJob(trRaw("Nested pits")); // TASKS.csv #3953 — closing its project stops the worker
     try {
       const coded = modelWithCodeDensity(ringWithWaste(model, ring, inputs.slopeDeg), inputs, layers, collars, survey, desurveyMethod, model); // #2647 — weighed as the shell was
-      job.current = runPitSeriesAsync(coded.model, { ...inputs, density: coded.density /* #5762 */, unit, element, alsoPrices /* #3311 */, ...(inputs.weathered?.freshCode ? { weathered: { ...inputs.weathered, points: weatheredBasePoints(layers?.weath || [], holeTraces(collars, survey, desurveyMethod), inputs.weathered.freshCode).points } } : {}) /* #2597 — the shell's weathered zone, rebuilt from the log */ }, factors, { rate, discountPct: Number.isFinite(discount) ? discount : null, terrain, collars: collarsForGround(collars, survey), byModel: clipToRing(byModel, ring) /* #1917 */, penaltyModels: penaltyModels.map((m) => clipToRing(m, ring)) /* #2986 part 2 — the shell's penalty lines */, alsoModels: alsoPairs.map(({ m }) => clipToRing(m, ring)) /* #3084 */, onProgress: (p) => setBusy(p) });
+      job.current = runPitSeriesAsync(coded.model, { ...inputs, density: coded.density /* #5762 */, unit, element, alsoPrices /* #3311 */, ...(inputs.weathered?.freshCode ? { weathered: { ...inputs.weathered, points: weatheredBasePoints(layers?.weath || [], holeTraces(collars, survey, desurveyMethod), inputs.weathered.freshCode).points } } : {}) /* #2597 — the shell's weathered zone, rebuilt from the log */ }, factors, { rate, discountPct: Number.isFinite(discount) ? discount : null, terrain, ground: groundForWorker(collars, survey), byModel: clipToRing(byModel, ring) /* #1917 */, penaltyModels: penaltyModels.map((m) => clipToRing(m, ring)) /* #2986 part 2 — the shell's penalty lines */, alsoModels: alsoPairs.map(({ m }) => clipToRing(m, ring)) /* #3084 */, onProgress: (p) => setBusy(p) });
       const r = await job.current.promise;
       if (!(await landed(pj))) return; // TASKS.csv #3953 — into the project it started in (the finally clears the busy state)
       if (r.cancelled) { setMsg(tr("Cancelled: nothing was added.")); return; }
@@ -249,7 +249,7 @@ export default function NestedPitsPane({ surfaces = [], onAdd, onToggle, onRemov
           {line(tr("Grid cell"), `${res.cell.map((v) => Math.round(v * 10) / 10).join(" × ")} m`)}
           {line(tr("Solved in"), `${res.seconds} s`)}
           <PitDensity res={res} style={note} inDetails />{/* #2647, #5768 */}
-          {res.groundSource === "collars" && <><div style={note}>{tr("The ground is interpolated between the collars, not a terrain.")}</div><CollarLevelsNote collars={collars} survey={survey} /* TASKS.csv #3634: #3551's upward / station check too */ /></>}
+          {res.groundSource === "collars" && <><div style={note}>{tr("The ground is interpolated between the collars, not a terrain.")}</div><CollarLevelsNote collars={collars} survey={survey} made /* TASKS.csv #3634: #3551's upward / station check too */ /></>}
           {res.groundSource === "model top" && <div style={note}>{tr("The ground is the top of the block model's columns, interpolated between them, not a terrain.")}</div>}{/* #1850 */}
             </MoreFold>
           </>) }}

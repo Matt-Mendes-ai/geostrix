@@ -26,7 +26,8 @@ import { runPlanner, runProgram, tooLongText } from "../lib/drillPlanner/drillPl
 import { maxReachBins } from "../lib/drillPlanner/holePrediction.js";
 import { whatChanged, dataStamp } from "../lib/drillPlanner/adaptive.js"; // TASKS.csv #3962 (P3)
 import { add_program_holes } from "../lib/drillPlanner/mcpPlanner.js"; // TASKS.csv #3962 (P5) — an AI app's suggested program, added here
-import { assayStamp } from "../lib/assayStamp.js";
+import { assayStamps } from "../lib/assayStamp.js";
+import { CheckingAssays, useAssayStamp } from "./useAssayStamp.jsx"; // TASKS.csv #6087
 import { rowsOf } from "../lib/rowTable.js";
 import { modelStamp, predictionRecord, fmt } from "../lib/drillPlanner/predictionInputs.js";
 import { saveFile } from "../lib/desktop.js";
@@ -56,7 +57,7 @@ export default function DrillProgramSection({ source, unit, step, prepare, rules
   const { project, terrain, assays, addPlannedHole, setDrillPrograms, undoCheckpoint, startProjectJob, getProjectToken } = storeAll;
   const projectKey = getProjectToken?.().key ?? ""; // #5337 — a suggested program belongs to the project it was run in
   const programs = project?.drillPrograms || []; // TASKS.csv #3962 (P3): kept with the project, like the drill rates
-  const stampNow = useMemo(() => dataStamp(assayStamp(rowsOf(assays)), collars), [assays, collars]);
+  const assaysNow = useAssayStamp(rowsOf(assays)), stampNow = assaysNow == null ? null : dataStamp(assaysNow, collars); // #6087: null while a big table's is worked out
   const cur = currencyOf(project), tr = (k, v) => withCurrency(trRaw(k, v), cur);
   const rates = project?.drillRates || {};
   const drilled = useMemo(() => drilledCollars(collars).collars, [collars]);
@@ -143,6 +144,7 @@ export default function DrillProgramSection({ source, unit, step, prepare, rules
     const ac = new AbortController(); abort.current = ac;
     const done = () => { if (abort.current !== ac) return; setBusy(false); abort.current = null; };
     const job = startProjectJob ? startProjectJob({ label: trRaw("Drill planner"), cancel: () => ac.abort() }) : noJob(trRaw("Drill planner"));
+    const stamped = assayStamps.whole(rowsOf(assays)); // #6087: of the assays this run reads
     const sc = scn || { source, unit, step, rules: null, changes: [] }; // #5122 / #5123: the grade model and rules this run uses, kept with its result
     try {
       const found = resolveTarget(closed, inp); // #5119: by id; a gone surface or an ambiguous old name is never an unrestricted search
@@ -170,11 +172,12 @@ export default function DrillProgramSection({ source, unit, step, prepare, rules
       const holes = r.chosen.map((h) => ({ id: h.id, trace: byId.get(h.id).trace, inside: byId.get(h.id).inside })); // #5117: each hole's own target intervals
       const preds = holes.length ? await runPlanner({ kind: "predict", model, holes, rules, opts: { step: sc.step, searchRadius } }, { signal: ac.signal, onProgress: (f) => setProgress(0.8 + 0.2 * f) }) : {};
       const changed = rerunOf ? whatChanged(rerunOf.left, r.chosen) : null;
+      const stamp = dataStamp(await stamped, collars);
       done(); if (!(await landed(job))) return; // #5337 — into the project it started in; nothing awaited from here to the writes
       const toes = Object.fromEntries(r.chosen.map((h) => { const t = byId.get(h.id).trace; return [h.id, t[t.length - 1]]; })); // #5124: where a changed design now ends
-      setResult({ ...r, preds, rules, model, values, inputs: inp, scenario: scenarioOf(sc.source, sc.unit, sc.step, rules, method), src: sc.source, unit: sc.unit, step: sc.step, toes, rerunOf, changed, candidates: candidates.length, outside, capped, target: target?.name || null, money: r.chosen.some((h) => h.money), padNames: Object.fromEntries(runPads.map((p) => [p.id, padName(p)])), padShort: Object.fromEntries(runPads.map((p) => [p.id, p.isNew ? padName(p) : p.holes[0]])), padZSource: Object.fromEntries(runPads.filter((p) => p.zSource).map((p) => [p.id, p.zSource])), padEnglish: Object.fromEntries(runPads.map((p) => [p.id, padName(p, english)])), type: inp.type });
+      setResult({ ...r, stamp, preds, rules, model, values, inputs: inp, scenario: scenarioOf(sc.source, sc.unit, sc.step, rules, method), src: sc.source, unit: sc.unit, step: sc.step, toes, rerunOf, changed, candidates: candidates.length, outside, capped, target: target?.name || null, money: r.chosen.some((h) => h.money), padNames: Object.fromEntries(runPads.map((p) => [p.id, padName(p)])), padShort: Object.fromEntries(runPads.map((p) => [p.id, p.isNew ? padName(p) : p.holes[0]])), padZSource: Object.fromEntries(runPads.filter((p) => p.zSource).map((p) => [p.id, p.zSource])), padEnglish: Object.fromEntries(runPads.map((p) => [p.id, padName(p, english)])), type: inp.type });
       if (rerunOf) { // the re-run is the program's next version, said with what it changed
-        const v = { n: rerunOf.prog.versions.length + 1, date: new Date().toISOString(), stamp: stampNow, scenario: { ...scenarioOf(sc.source, sc.unit, sc.step, rules, method), ...(sc.changes?.length ? { changed: sc.changes } : {}) }, holes: r.chosen.map((h) => ({ order: h.order, x: h.x, y: h.y, azimuth: h.azimuth, dip: h.dip, length: h.length, score: h.score })), changes: { keep: changed.keep.length, drop: changed.drop.length, add: changed.add.length } };
+        const v = { n: rerunOf.prog.versions.length + 1, date: new Date().toISOString(), stamp, scenario: { ...scenarioOf(sc.source, sc.unit, sc.step, rules, method), ...(sc.changes?.length ? { changed: sc.changes } : {}) }, holes: r.chosen.map((h) => ({ order: h.order, x: h.x, y: h.y, azimuth: h.azimuth, dip: h.dip, length: h.length, score: h.score })), changes: { keep: changed.keep.length, drop: changed.drop.length, add: changed.add.length } };
         setDrillPrograms((ps) => ps.map((p) => (p.id === rerunOf.prog.id ? { ...p, versions: [...p.versions, v] } : p)));
       }
     } catch (e) {
@@ -211,7 +214,7 @@ export default function DrillProgramSection({ source, unit, step, prepare, rules
     });
     // TASKS.csv #3962 (P3) — the program kept with the project: its inputs and its versions (the holes chosen, the data stamp), so it can be re-run
     if (!result.rerunOf) setDrillPrograms((ps) => [...ps, { id: programId, date, element: result.src.element, unit: result.unit, rule: result.rule, kappa: result.kappa, inputs: result.inputs,
-      versions: [{ n: 1, date, stamp: stampNow, scenario: result.scenario, holes: pick.map(({ h }, k) => ({ plannedId: ids[k], order: h.order, x: h.x, y: h.y, azimuth: h.azimuth, dip: h.dip, length: h.length, score: h.score })) }] }]);
+      versions: [{ n: 1, date, stamp: result.stamp /* #6087: the data the run read, not the data now */, scenario: result.scenario, holes: pick.map(({ h }, k) => ({ plannedId: ids[k], order: h.order, x: h.x, y: h.y, azimuth: h.azimuth, dip: h.dip, length: h.length, score: h.score })) }] }]);
     try { undoCheckpoint?.(trRaw("Add the suggested drill program")); } catch { /* no history */ }
     setAdded({ n: pick.length, first: names[0], last: names[names.length - 1] });
   };
@@ -337,7 +340,8 @@ export default function DrillProgramSection({ source, unit, step, prepare, rules
             return (
               <div key={prog.id} data-drill-program-row="" style={{ display: "flex", gap: 6, alignItems: "center", marginBottom: 4 }}>
                 <span style={{ flex: 1 }}>{tr(mine.length === 1 ? "Program of {date}: {n} hole, {k} drilled." : "Program of {date}: {n} holes, {k} drilled.", { date: shownDay(prog.date), n: mine.length, k: drilledN })}
-                  {v.stamp !== stampNow && <span style={{ color: "var(--color-warn-text)" }}>{" "}{tr("New data since.")}</span>}
+                  {stampNow == null && <>{" "}<CheckingAssays /></>}
+                  {stampNow != null && v.stamp !== stampNow && <span style={{ color: "var(--color-warn-text)" }}>{" "}{tr("New data since.")}</span>}
                   {v.stamp === stampNow && v.scenario?.method && method && v.scenario.method !== method && <span style={{ color: "var(--color-warn-text)" }}>{" "}{tr("Desurvey method changed.")}</span> /* #5135: a method-only change is not new data */}</span>
                 <button type="button" onClick={() => rerun(prog)} disabled={off || !mine.length || drilledN === mine.length} className="gs-btn gs-btn--sm" style={{ width: "auto" }}>{tr("Re-run")}</button>
               </div>);

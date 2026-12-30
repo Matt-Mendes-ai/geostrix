@@ -20,7 +20,7 @@ import { densityRangeOf } from "../lib/densityRange.js"; // TASKS.csv #3587
 import { valueUnit } from "../lib/blockModelExport.js";
 import { categoricalModels } from "../lib/geologyForward.js";
 import { gradeCandidate } from "../lib/gradeCandidate.js"; // #1848
-import { collarsForGround } from "../lib/collarGround.js"; // TASKS.csv #3582
+import { groundForWorker, collarVerdict } from "../lib/collarHandOff.js"; // TASKS.csv #6082
 import { runPitShellAsync } from "../lib/pitShellClient.js";
 import { slopeName } from "../lib/pitWalls.js"; // TASKS.csv #2433
 import { smallSel } from "../lib/sidebarStyles.js";
@@ -76,6 +76,7 @@ export default function PitShellPane({ surfaces = [], onAdd, onToggle, onRemove,
     return voxelModels.filter((m) => gradeCandidate(m, (x) => cat.has(x)))
       .sort((a, c) => (valueUnit(c) ? 1 : 0) - (valueUnit(a) ? 1 : 0));
   }, [voxelModels]);
+  const between = useMemo(() => (terrain ? null : collarVerdict(collars, survey)), [terrain, collars, survey]); // #6082
   const lastShell = useMemo(() => [...surfaces].reverse().find((s) => s.type === "pit_shell" && !s.params?.seriesId) || null, [surfaces]); // not a series shell (#1927)
   const last = lastShell?.params?.inputs || null;
   const [start] = useState(() => (keptForm && models.some((m) => (m.id ?? m.name) === keptForm.modelId) && keptAlso ? keptAlso : { ...alsoFromParams(lastShell?.params, voxelModels), savedArea: null })); // #4880
@@ -272,7 +273,7 @@ export default function PitShellPane({ surfaces = [], onAdd, onToggle, onRemove,
       const used = [...alsoChosen]; // #4879: the models of alsoIn, in order, for their names and ids
       for (const r of isProduct ? penRows : []) { const m = penModelOf(r); if (m && !alsoChosen.includes(m)) used.push(m), alsoIn.push({ model: clip(m), label: alsoLabel(m), unit: valueUnit(m) || "", element: valueUnit(m) ? elementOfModel(m) : null, modelName: m.name }); } // a penalty's grade is reported too
       inputs.densityFrom = coded.from; // TASKS.csv #5762 — saved with the pit: which density it took
-      job.current = runPitShellAsync(mIn, { ...runInputs, density: coded.density }, terrain, (phases) => setBusy(phases), collarsForGround(collars, survey), byIn, alsoIn, penModels); // collars: the ground when there is no terrain (#1353); byModel: #1917; clipped to the pit area: #2120
+      job.current = runPitShellAsync(mIn, { ...runInputs, density: coded.density }, terrain, (phases) => setBusy(phases), groundForWorker(collars, survey), byIn, alsoIn, penModels); // collars: the ground when there is no terrain (#1353); byModel: #1917; clipped to the pit area: #2120
       const r = await job.current.promise;
       if (!(await landed(pj))) return; // TASKS.csv #3953 — into the project it started in (the finally clears the busy state)
       if (r.cancelled) { setMsg(tr("Cancelled: nothing was added.")); return; }
@@ -401,9 +402,9 @@ export default function PitShellPane({ surfaces = [], onAdd, onToggle, onRemove,
           ? tr("Cut-off at these inputs: a block is ore when its revenue over both metals is at least the ${p}/t processing cost; alone, {el} {c} {unit} or {el2} {c2} {unit2}.", { p: value("processingCost"), el: element || model.name, c: Number(cutoff.toPrecision(3)), unit: gradeUnitText(unit, element) + oxideSuffix(cutoff, unit, element) /* #2594; g/t: #2111 */, el2: byLabel, c2: Number(eco.by.cutoff.toPrecision(3)), unit2: gradeUnitText(byUnit, byElement) + oxideSuffix(eco.by.cutoff, byUnit, byElement) }) /* #1917 */
           : tr("Mill cut-off (processing only) at these inputs: {c} {unit}.", { c: Number(cutoff.toPrecision(3)), unit: `${unitWithElement(unit, element) /* #2995 */}${oxideSuffix(cutoff, unit, element)}` /* #2594 — '0.119 % Li (0.256 % Li2O)' */ })}{miningBE != null && " " + tr("Break-even including the mining cost of {m} $/t rock: {b} {unit}. The pit uses the mill figure; a stope carries its own mining.", { m: value("miningCost"), b: Number(miningBE.toPrecision(3)), unit: `${unitWithElement(unit, element)}${oxideSuffix(miningBE, unit, element)}` })}</div>}{/* #3794 follow-up (Main, item 5): the mill figure named, the break-even with mining beside it when a mining cost is entered; the pit's maths unchanged */}
         {cutoff != null && !eco?.cutoffTyped && /^%/.test(String(unit || "")) && cutoff > 100 && <div style={warn}>{tr("A cut-off over 100 %: no block can pay at these inputs. Check the price unit and the grade's basis (element or oxide).")}</div>}{/* #2995 */}
-        {!terrain && <div style={warn}>{collars.some((c) => Number.isFinite(c.z))
-          ? tr("No terrain: the ground is interpolated between {n} collar elevations. Load a terrain in Maps.", { n: collars.filter((c) => Number.isFinite(c.z)).length })
-          : tr("No terrain and no collar elevations: the ground is the top of the block model, and nothing above it is costed. Load a terrain in Maps.")}</div>}{/* #1850 */}
+        {!terrain && <div style={warn}>{between.underground ? undergroundCollarsText(between) : between.used.length /* #6082: the collars the ground is made of */
+          ? tr("No terrain: the ground is interpolated between {n} collar elevations. Load a terrain in Maps.", { n: between.used.length })
+          : tr("No terrain and too few real collar elevations: the ground is the top of the block model, and nothing above it is costed. Load a terrain in Maps.")}</div>}{/* #1850 */}
         {missing && busy == null && outOfRange && <div style={warn}>{outOfRange}</div>}
             </>) },
           ]}
@@ -465,7 +466,7 @@ export default function PitShellPane({ surfaces = [], onAdd, onToggle, onRemove,
           {line(tr("Solved in"), `${res.seconds} s`)}
           <PitDensity res={res} style={note} inDetails />{/* #2647, #5768 */}
           {res.limitM != null && <div style={note}>{tr(res.limitedCols ? "Kept within {m} m of the block model: {n} columns of the grid beyond it were not mined." : "Kept within {m} m of the block model; the pit did not need to go beyond it.", { m: res.limitM, n: res.limitedCols })}</div>}{/* #2665 */}
-          {res.groundSource === "collars" && <><div style={note}>{tr("The ground is interpolated between the collars, not a terrain.")}</div><CollarLevelsNote collars={collars} survey={survey} /* TASKS.csv #3634: #3551's upward / station check too */ /></>}
+          {res.groundSource === "collars" && <><div style={note}>{tr("The ground is interpolated between the collars, not a terrain.")}</div><CollarLevelsNote collars={collars} survey={survey} made /* TASKS.csv #3634: #3551's upward / station check too */ /></>}
           {res.groundSource === "model top" && <div style={note}>{tr("The ground is the top of the block model's columns, interpolated between them, not a terrain.")}</div>}{/* #1850 */}
           {res.areaOutBlocks > 0 && <div style={note}>{tr("{n} blocks of the model lie outside the pit area: the walls that cut them cost them as waste, whatever their grade (the area limits what is priced, not the rock the walls take).", { n: res.areaOutBlocks.toLocaleString() })}</div>}{/* #3314 */}
           {res.askedSize && !res.coarsened && res.askedSize !== res.cell[0] && <div style={note}>{tr("Cells of {c} m in plan for the {a} m asked; the benches keep the block model's {h} m.", { c: Math.round(res.cell[0] * 10) / 10, a: res.askedSize, h: Math.round(res.cell[2] * 10) / 10 })}</div>}{/* #1854 */}

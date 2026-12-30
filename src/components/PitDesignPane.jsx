@@ -8,7 +8,7 @@ import { failedNotice } from "../lib/failedNotice.js"; // TASKS.csv #5288
 import PaneMsg from "./PaneMsg.jsx"; // TASKS.csv #5288
 import { undergroundCollarsText } from "../lib/mineDesignText.js"; // TASKS.csv #5288
 import React, { useMemo, useRef, useState } from "react";
-import { collarsForGround } from "../lib/collarGround.js"; // TASKS.csv #3582
+import { groundForWorker, collarSurface } from "../lib/collarHandOff.js"; // TASKS.csv #6082
 import { metalAmountText, elementOfModel, gradeWithElement, gradeUnitText /* #3328 */, pitSettingsCells /* #3799 */ } from "../lib/pitShell.js"; // TASKS.csv #2434
 import { shellWallCompare } from "../lib/pitWalls.js"; // TASKS.csv #2433
 import { Layers3, Eye, EyeOff, Trash2, Download, Maximize2 } from "./icons.js"; // Maximize2: #2996
@@ -19,7 +19,6 @@ import { landed, noJob } from "../lib/projectJobs.js"; // TASKS.csv #3953 — a 
 import { blocksRefused } from "../lib/turnedBlocks.js"; // TASKS.csv #5766
 import { runPitDesignAsync } from "../lib/pitDesignClient.js";
 import { benchStringRows, benchStringFeatures, benchTableRows, predictDesignCell, benchHeightThatDraws, MAX_DESIGN_CELLS, designDepth /* #3316 */ } from "../lib/pitDesign.js";
-import { collarGround } from "../lib/collarGround.js"; // TASKS.csv #3316
 import { terrainGroundAt } from "../lib/viewer/geomath.js"; // TASKS.csv #3316 // predictDesignCell: #1916
 import { buildDXF, dxfNotes, dxfInsUnits } from "../lib/dxf.js";
 import { toExportCsv, crsCell } from "../lib/tabular.js";
@@ -104,10 +103,10 @@ export default function PitDesignPane({ surfaces = [], worldPositionsOf, onAdd, 
     if (!Number.isFinite(x0)) return null;
     // TASKS.csv #3316 — the run counts its benches from the highest ground over the shell's lattice (terrain, else the collars' surface), not the
     // mesh's crest: the same depth here, so the line and the run agree on rising ground
-    const groundAt = terrain ? (x, y) => terrainGroundAt(terrain, x, y) : collars?.length ? collarGround(collars) : null;
+    const groundAt = terrain ? (x, y) => terrainGroundAt(terrain, x, y) : collarSurface(collars, survey).at; // #6082: the run's own ground
     const dd = designDepth(p, groundAt);
     return { w: x1 - x0, h: y1 - y0, zRange: Math.max(z1 - z0, dd || 0) }; // zRange: #2278 — crest to floor, as the run counts benches
-  }, [pit, worldPositionsOf, terrain, collars]);
+  }, [pit, worldPositionsOf, terrain, collars, survey]);
   const areaBox = useMemo(() => { if (!area) return null; const xs = area.vertices.map((q) => q[0]), ys = area.vertices.map((q) => q[1]); return { w: arrMax(xs) - arrMin(xs), h: arrMax(ys) - arrMin(ys) }; }, [area]);
   const largestBox = !area && pitCount > 1 && largestOnly && Array.isArray(pit?.params?.largestPitBoxM) ? { w: pit.params.largestPitBoxM[0], h: pit.params.largestPitBoxM[1] } : null; // #1926
   const predictArgs = (shellBox || areaBox) && pit ? { boxW: Math.min(areaBox?.w ?? Infinity, largestBox?.w ?? shellBox?.w ?? Infinity), boxH: Math.min(areaBox?.h ?? Infinity, largestBox?.h ?? shellBox?.h ?? Infinity), /* the run's box is the kept columns': within both */ depth: Math.max(Number(pit.params?.maxDepthM) || 0, shellBox?.zRange || 0), shellCell: Number(pit.params?.gridCellM?.[0]) || 10, berm: v("berm"), batterDeg: v("batterDeg"), sectors: sectorsIn, ramp: rampIn, upper: upperIn /* #2730 */, maxCells: MAX_DESIGN_CELLS } : null; // depth, sectors, ramp: #2278
@@ -136,7 +135,7 @@ export default function PitDesignPane({ surfaces = [], worldPositionsOf, onAdd, 
     const pj = startProjectJob ? startProjectJob({ label: trRaw("Pit design"), cancel: () => job.current?.cancel() }) : noJob(trRaw("Pit design")); // TASKS.csv #3953 — closing its project stops the worker
     try {
       const coded = modelWithCodeDensity(model, pit.params?.inputs, layers, collars, survey, desurveyMethod); // #2647 — weighed as the shell was
-      job.current = runPitDesignAsync(positions, coded.model, { ...opts, density: coded.density || 1 }, terrain, collarsForGround(collars, survey), (p) => setBusy(p && (p.k || p.stage) ? p : true) /* #2286; stage: #3002 */, byIn ? byModel : null, alsoPairs.map(({ m }) => m) /* #3084 */); // byModel: #1917
+      job.current = runPitDesignAsync(positions, coded.model, { ...opts, density: coded.density || 1 }, terrain, groundForWorker(collars, survey), (p) => setBusy(p && (p.k || p.stage) ? p : true) /* #2286; stage: #3002 */, byIn ? byModel : null, alsoPairs.map(({ m }) => m) /* #3084 */); // byModel: #1917
       const r = await job.current.promise;
       if (!(await landed(pj))) return; // TASKS.csv #3953 — into the project it started in (the finally clears the busy state)
       if (r.cancelled) { setMsg(tr("Cancelled: nothing was added.")); return; }
@@ -291,8 +290,8 @@ export default function PitDesignPane({ surfaces = [], worldPositionsOf, onAdd, 
           {Number(res.shell?.gridCellM?.[0]) > Number(res.inputs?.benchH) && <div style={note}>{tr("The shell's walls are {d} m block steps, wider than a {h} m bench: the shell's waste understates what the benched walls take out.", { d: res.shell.gridCellM[0], h: res.inputs.benchH })}</div>}{/* #1899 */}
           <PitDensity res={res} style={note} inDetails />{/* #2647, #5768 */}
           {res.totals?.weatheredT > 0 && line(tr("Of the rock, weathered"), tr("{t} t at {d} t/m³", { t: big(res.totals.weatheredT), d: res.totals.weatheredDensity }))}{/* #2671 — as the Pit shell (#2597) */}
-          {res.groundSource === "collars" && <><div style={note}>{tr("The ground is interpolated between the collars, not a terrain.")}</div><CollarLevelsNote collars={collars} survey={survey} /* TASKS.csv #3634: #3551's upward / station check too */ /></>}
-          {res.groundSource === "model top" && <div style={note}>{res.modelMissing ? tr("No terrain and no collars: the top of the shell is taken as flat ground.") : tr("No terrain and no collars: the ground is the top of the block model's columns, interpolated between them.")}</div>}{/* #1850 */}
+          {res.groundSource === "collars" && <><div style={note}>{tr("The ground is interpolated between the collars, not a terrain.")}</div><CollarLevelsNote collars={collars} survey={survey} made /* TASKS.csv #3634: #3551's upward / station check too */ /></>}
+          {res.groundSource === "model top" && <div style={note}>{res.modelMissing ? tr("No terrain and no usable collars: the top of the shell is taken as flat ground.") : tr("No terrain and no usable collars: the ground is the top of the block model's columns, interpolated between them.")}</div>}{/* #1850 */}
             </MoreFold>
           </>) }}
           fineTune={<MoreFold summary={tr("Fine-tune…")} data-fine-tune="design">

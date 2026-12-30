@@ -149,14 +149,7 @@ function findUnderground(collars, survey) {
   }
   return { ids, typed, upward, under };
 }
-// TASKS.csv #3582 — the collars to send where the ground is built from {x, y, z} alone (the pit / undrilled-zones workers, which lose the hole
-// types and survey): surfaceCollars, but never fewer than 3 left, so a project that is all underground still goes whole and the underground
-// check there refuses it (#2276) instead of reading 'no collars' as 'no ground, use the model top'.
-export function collarsForGround(collars, survey) {
-  const s = surfaceCollars(collars, survey);
-  return s !== collars && s.length < 3 ? collars : s;
-}
-// the collars that can be ground: those undergroundCollars leaves (the same array when none is left out)
+// the collars that can be ground: those undergroundCollars leaves (the same array when none is left out). For a worker: collarHandOff.js (#6082)
 const SURF_SEEN = new WeakMap();
 export function surfaceCollars(collars, survey) {
   const u = undergroundCollars(collars, survey);
@@ -168,6 +161,8 @@ export function surfaceCollars(collars, survey) {
   if (!m) SURF_SEEN.set(collars, (m = new Map()));
   if (m.size > 4) m.clear();
   m.set(b, out);
+  // TASKS.csv #6082 — a 0 m or stray elevation is told by every collar, not only by those left here (three surface collars beside a mine are too few to tell)
+  suspectMemo.set(out, new Set([...suspectOf(collars), ...suspectElevationIds(out)]));
   return out;
 }
 
@@ -183,7 +178,7 @@ export const BENCH_PLAN_M = 15, BENCH_RL_M = 5;
 // lowest) and left out the surveyed ones beside them, as 'a pit or benches?'. An elevation that is not ground is left out first, by the
 // shared rule (lib/collarElevationTrust.js, #3004): suspect (0 m among collars far from 0, or a stray), or assumed at import from the
 // median or as 0 (one taken from a terrain is ground, and stays). When nothing would be left, the collars are used as before.
-// -> also untrusted: [{ hole_id, z, why: "suspect" | "assumed" }]
+// -> also untrusted: [{ hole_id, z, why: "suspect" | "assumed" }], and real: the collars whose elevation is ground (none: the ones used are not, #6082), unreal: the others
 const suspectMemo = new WeakMap();
 const suspectOf = (collars) => { if (!Array.isArray(collars)) return new Set(); if (!suspectMemo.has(collars)) suspectMemo.set(collars, suspectElevationIds(collars)); return suspectMemo.get(collars); };
 export function collarBenches(collars, { planM = BENCH_PLAN_M, rlM = BENCH_RL_M } = {}) {
@@ -194,6 +189,7 @@ export function collarBenches(collars, { planM = BENCH_PLAN_M, rlM = BENCH_RL_M 
     if (why) untrusted.push({ hole_id: c.hole_id, z: c.z, why }); else trusted.push(c);
   }
   const pts = trusted.length ? trusted : all;
+  const unreal = untrusted.slice(); // #6082: told apart even when they are used
   if (!trusted.length) untrusted.length = 0;
   const cells = new Map(), key = (i, j) => `${i},${j}`;
   pts.forEach((c) => { const k = key(Math.floor(c.x / planM), Math.floor(c.y / planM)); (cells.get(k) || cells.set(k, []).get(k)).push(c); });
@@ -206,7 +202,7 @@ export function collarBenches(collars, { planM = BENCH_PLAN_M, rlM = BENCH_RL_M 
     }
     (lower ? higher : kept).push(c);
   }
-  return { kept, higher, untrusted, planM, rlM }; // untrusted: #2962
+  return { kept, higher, untrusted, real: trusted, unreal, planM, rlM }; // untrusted: #2962
 }
 // the collar ground: the four nearest collars, inverse distance squared, over the collars collarBenches keeps (#2584), of the collars that are
 // not underground (#3551: per collar; survey, when the caller has it, tells the holes that start flat or upward when the collar has no dip)

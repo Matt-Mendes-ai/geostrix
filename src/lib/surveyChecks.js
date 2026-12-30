@@ -8,6 +8,7 @@ import { downholeLikeness } from "./downholeLikeness.js";
 import { cloudShape } from "./cloudShape.js"; // TASKS.csv #3883 (#3803) — the Point survey panes' defaults, in the same worker
 import { surveyGridDefaults, proposeSlice } from "./surveyGridDefaults.js";
 import { suggestHoleSampling } from "./surveyOnHoles.js";
+import { groundRow } from "./collarHandOff.js";
 
 // the columns a request carries (typed arrays travel to the worker without a copy of 250,000 objects)
 // rows: [{ x, y, z, line, value }] -> { xs, ys, zs, lines } (+ vs, the values, with { values: true }: #3883 / #3803, the hole sampling reads only measured points)
@@ -24,7 +25,6 @@ export function packSurvey(rows, { values = false } = {}) {
 }
 // only what terrainElevationAt reads
 export const slimTerrain = (t) => (t ? { bbox: t.bbox, gridW: t.gridW, gridH: t.gridH, elevations: t.elevations, noDataMask: t.noDataMask ?? null } : null);
-const slimCollars = (cs) => (cs || []).filter((c) => Number.isFinite(c?.x) && Number.isFinite(c?.y) && Number.isFinite(c?.z)).map((c) => ({ x: c.x, y: c.y, z: c.z }));
 
 // { xs, ys, zs, lines } + terrain + collars -> { spacing, coreHint, downhole, thinSuggestion }
 export function surveyChecks({ xs, ys, zs, lines }, terrain = null, collars = []) {
@@ -56,4 +56,4 @@ export function pointDefaults({ xs, ys, zs, lines, vs }, { holes = false, slice 
   }
   return { shape, sliceProp, hole, grid };
 }
-export const surveyChecksInput = (rows, terrain, collars) => ({ packed: packSurvey(rows), terrain: slimTerrain(terrain), collars: slimCollars(collars) });
+export const surveyChecksInput = (rows, terrain, collars) => ({ packed: packSurvey(rows), terrain: slimTerrain(terrain), collars: (collars || []).map(groundRow) /* #6082: with what says whether its elevation is ground */ });

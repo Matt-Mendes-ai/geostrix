@@ -23,8 +23,9 @@ import { localStamp } from "../lib/localDate.js"; // TASKS.csv #5871
 // TASKS.csv #6001 — the report's Models and Planned holes, their Layout page and their part of the CSV
 import ReportTab from "./ProjectReportModels.jsx";
 import { originContext, originText } from "./PlannedHoleWhy.jsx";
+import { useAssayStamp } from "./useAssayStamp.jsx"; // TASKS.csv #6087
 import { reportModels } from "../lib/projectReportModels.js";
-import { originOfHole, originStates } from "../lib/plannedOrigin.js";
+import { originOfHole, originStates, stampMatters } from "../lib/plannedOrigin.js";
 import { reportTables, reportCsvRows } from "../lib/projectReportText.js";
 import { reportPages } from "../lib/reportSheet.js";
 import { measureTableText } from "../lib/collarTable.js";
@@ -78,8 +79,9 @@ export default function ProjectReportModal({ store, onClose }) {
   // TASKS.csv #6001
   const heading = tr("Project report"); // the dialog's name, seen (a JSX title= would count it as a tooltip)
   const { generatedSurfaces, voxelModels, plannedHoles } = store, [tab, setTab] = useState("data");
-  const ctx = useMemo(() => originContext({ project, generatedSurfaces, voxelModels, assays, plannedHoles }), [project, generatedSurfaces, voxelModels, assays, plannedHoles]);
+  const stampNow = useAssayStamp(assays), ctx = useMemo(() => originContext({ project, generatedSurfaces, voxelModels, plannedHoles }, stampNow), [project, generatedSurfaces, voxelModels, stampNow, plannedHoles]);
   const { models, earlier } = useMemo(() => reportModels({ generatedSurfaces, voxelModels, stamp: ctx.stamp }), [generatedSurfaces, voxelModels, ctx]);
+  const unsure = stampNow == null && (models.some((m) => m.stale == null) || ctx.holes.some((h) => stampMatters(h, originOfHole(h, ctx.programs), ctx.models))); // #6087 — nothing leaves the window as "current" before it is known
   const tabs = models.length || ctx.holes.length ? [["data", tr("Data")], ...(models.length ? [["models", tr("Models"), models.length]] : []), ...(ctx.holes.length ? [["planned", tr("Planned holes"), ctx.holes.length]] : [])] : null;
   const shown = tabs?.some(([k]) => k === tab) ? tab : "data";
   const holesSaid = () => ctx.holes.map((hole) => { const origin = originOfHole(hole, ctx.programs); return { hole, origin, kind: origin?.kind, states: originStates(hole, origin, ctx.models, ctx.stamp), text: originText(hole, ctx) }; });
@@ -105,7 +107,7 @@ export default function ProjectReportModal({ store, onClose }) {
   // composited or capped) stays seen above its table; with nothing imported, the hint says what is missing.
   const empty = !collars.length && !surfaceSamples.length && !tabs, only = tr("Report");
   const steps = [
-    { key: "report", label: only, primary: { label: tr("Export report (CSV)"), onClick: exportCSV, disabled: empty }, ...(tabs ? { secondary: { label: <span style={{ display: "inline-flex", alignItems: "center", gap: 6, whiteSpace: "nowrap" }}><PageIcon />{tr("Add to Layout")}</span>, onClick: addToLayout } } : {}), hint: empty ? tr("Import drillholes or surface samples to generate a report.") : "", render: () => (
+    { key: "report", label: only, primary: { label: tr("Export report (CSV)"), onClick: exportCSV, disabled: empty || unsure }, ...(tabs ? { secondary: { label: <span style={{ display: "inline-flex", alignItems: "center", gap: 6, whiteSpace: "nowrap" }}><PageIcon />{tr("Add to Layout")}</span>, onClick: addToLayout, disabled: unsure } } : {}), hint: empty ? tr("Import drillholes or surface samples to generate a report.") : "", render: () => (
       <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 14 }}>
         {tabs && <div className="tl-seg tl-seg--page">{tabs.map(([k, label, n]) => <button key={k} type="button" data-btn-own="" aria-pressed={shown === k} onClick={() => setTab(k)}>{label}{n && <> <bdi>{fmtNum(n)}</bdi></>}</button>)}</div>}
         {shown !== "data" ? <ReportTab tab={shown} models={models} earlier={earlier} holes={ctx.holes} ctx={ctx} /> : <>

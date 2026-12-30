@@ -5,8 +5,8 @@ import { useStore } from "../lib/store.jsx";
 import { t as tr, fmtNum } from "../lib/i18n.js";
 import { ltr, own, pieces } from "../lib/bidiText.js";
 import { gradeUnitLabel } from "../lib/geochemColumns.js";
-import { assayStamp } from "../lib/assayStamp.js";
-import { originOfHole, originStates, isShellOrigin } from "../lib/plannedOrigin.js";
+import { CheckingAssays, useAssayStamp } from "./useAssayStamp.jsx"; // TASKS.csv #6087
+import { originOfHole, originStates, isShellOrigin, stampMatters } from "../lib/plannedOrigin.js";
 import { TextField } from "./plannedHoleFields.jsx";
 
 const ICONS = {
@@ -42,25 +42,27 @@ export function originText(hole, ctx = {}) {
   }
 }
 export const aimText = (target) => (target && [target.x, target.y, target.z].every(Number.isFinite) ? tr("aims at {x} E, {y} N, {z} m", { x: whole(target.x), y: whole(target.y), z: whole(target.z) }) : "");
-export const originContext = ({ project, generatedSurfaces, voxelModels, assays, plannedHoles }) => ({ programs: project?.drillPrograms || [], models: [...(generatedSurfaces || []), ...(voxelModels || [])], stamp: assayStamp(assays), holes: plannedHoles || [] });
+// stamp: useAssayStamp's (null: not known yet)
+export const originContext = ({ project, generatedSurfaces, voxelModels, plannedHoles }, stamp) => ({ programs: project?.drillPrograms || [], models: [...(generatedSurfaces || []), ...(voxelModels || [])], stamp, holes: plannedHoles || [] });
 
 // the origin with its icon: the line, what it adds and, in amber, what happened since. aim: with the target's place (the report; the form and the card show it in their own boxes)
 export function OriginLine({ hole, ctx, aim = false }) {
-  const t = originText(hole, ctx), sub = [...t.sub, aim && aimText(hole.target)].filter(Boolean).map((s, i) => (i ? s : s.replace(/^\p{Ll}/u, (c) => c.toLocaleUpperCase())));
+  const t = originText(hole, ctx), unsure = ctx.stamp == null && stampMatters(hole, originOfHole(hole, ctx.programs), ctx.models), sub = [...t.sub, aim && aimText(hole.target)].filter(Boolean).map((s, i) => (i ? s : s.replace(/^\p{Ll}/u, (c) => c.toLocaleUpperCase())));
   return (
     <div data-hole-origin="" style={{ display: "flex", gap: 7, ...small }}><Icon id={t.icon} />
       <div style={{ minWidth: 0, overflowWrap: "anywhere" }}><div>{t.line}</div>
         {sub.length > 0 && <div style={{ color: "var(--color-text-secondary)" }}>{pieces(sub, " · ")}</div>}
-        {t.states.map((s) => <div key={s} style={{ color: "var(--color-warn-text)" }}>{s}</div>)}</div></div>
+        {t.states.map((s) => <div key={s} style={{ color: "var(--color-warn-text)" }}>{s}</div>)}
+        {unsure && <CheckingAssays />}</div></div>
   );
 }
 export const ReasonLine = ({ text }) => <div style={{ display: "flex", gap: 7, ...small }}><Icon id="me" /><div dir="auto" style={{ minWidth: 0, overflowWrap: "anywhere", whiteSpace: "pre-line" }}>{text}</div></div>;
 
 // the block of the form and of the hole's card: the origin (hole null: none yet) and the one box
 export default function PlannedHoleWhy({ hole = null, reason, onReason }) {
-  const store = useStore();
+  const store = useStore(), stamp = useAssayStamp(store.assays);
   return (<>
-    {hole && <OriginLine hole={hole} ctx={originContext(store)} />}
+    {hole && <OriginLine hole={hole} ctx={originContext(store, stamp)} />}
     <TextField label={tr("Your reason")} rows={2} placeholder={tr("Why drill here?")} data-hole-reason="" value={reason || ""} onChange={(e) => onReason(e.target.value)} />
   </>);
 }
