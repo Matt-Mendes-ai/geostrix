@@ -13,7 +13,8 @@ import { unitBlockOf } from "../lib/interpretations.js";
 import { nextHoleId, namedHoles } from "../lib/holeSeries.js";
 import { padsFromCollars, candidateHoles, PROGRAM_DEFAULTS } from "../lib/drillPlanner/program.js";
 import { runPlanner } from "../lib/drillPlanner/drillPlannerClient.js";
-import { columnText } from "../lib/drillPlanner/decidingHole.js"; // TASKS.csv #6097
+import { columnText, withGround } from "../lib/drillPlanner/decidingHole.js"; // TASKS.csv #6097
+import { terrainGroundAt } from "../lib/viewer/geomath.js"; // TASKS.csv #6105
 import { own } from "../lib/bidiText.js";
 import AdvancedFold from "./AdvancedFold.jsx";
 import { PickBox } from "./tileParts.jsx"; // TASKS.csv #5946
@@ -24,7 +25,7 @@ const english = (k, v) => String(k).replace(/\{(\w+)\}/g, (_, n) => (v && v[n] !
 const isEntropy = (m) => m?.source === "gempy-ensemble" && /^Entropy/.test(m.name || "");
 
 export default function DecidingHolePane({ collars }) {
-  const { project, interpretations, voxelModels, plannedHoles, addPlannedHole, undoCheckpoint, getProjectToken } = useStore();
+  const { project, interpretations, terrain, voxelModels, plannedHoles, addPlannedHole, undoCheckpoint, getProjectToken } = useStore();
   const cur = currencyOf(project), tr = (k, v) => withCurrency(trRaw(k, v), cur);
   const rates = project?.drillRates || {};
   const list = interpretations?.list || [];
@@ -58,7 +59,7 @@ export default function DecidingHolePane({ collars }) {
       if (capped) { setError(tr("More than {n} candidates: tick fewer pads or a coarser step.", { n: PROGRAM_DEFAULTS.maxCandidates })); return; }
       const job = basis.model
         ? { kind: "decide", mode: "entropy", a: { type: "cells", cells: basis.model.cells, origin: { x: 0, y: 0, z: 0 } }, candidates, opts: { top: 5, rates } }
-        : { kind: "decide", mode: "pair", a: { type: "block", block: unitBlockOf(basis.a) }, b: { type: "block", block: unitBlockOf(basis.b) }, candidates, opts: { top: 5, rates } };
+        : { kind: "decide", mode: "pair", a: { type: "block", block: unitBlockOf(basis.a) }, b: { type: "block", block: unitBlockOf(basis.b) }, candidates: terrain ? candidates.map((c) => ({ ...c, trace: withGround(c.trace, (x, y) => terrainGroundAt(terrain, x, y)) })) : candidates /* #6105 */, opts: { top: 5, rates } };
       const { rows, none } = await runPlanner(job, { signal: ac.signal });
       const byId = new Map(candidates.map((c) => [c.id, c])), from = new Map(pads.map((p) => [p.id, p.holes[0]]));
       setResult({ basis, none, rows: rows.map((r) => ({ ...r, c: byId.get(r.id), from: from.get(byId.get(r.id).pad) })) });
@@ -80,6 +81,8 @@ export default function DecidingHolePane({ collars }) {
     : r.money ? tr("{m} m per {cost}", { m: Math.round(r.score * 1000 * 10) / 10, cost: moneyText(cur, "1,000") }) : tr("{p} % decides", { p: Math.round(r.score * 100) }));
   const when = (r) => (result.basis.model ? tr("Peak at {m} m", { m: Math.round(r.peakMd ?? 0) }) : tr("Decides by {m} m", { m: Math.round(r.decidesBy ?? 0) }));
 
+  const restWords = { above: (u) => own(tr("above {u}", { u })), below: (u) => own(tr("below {u}", { u })), either: () => own(tr("none of its units")) }; // #6105 — ground a model knows only as none of its units
+
   return (
     <AdvancedFold summary={tr("Deciding hole")} data-fine-tune="deciding" note="" style={{ marginBottom: 0 }}><div className="sp-stack">
       <PickBox label={basis.model ? tr("Model") : tr("Compare")} name={tr("Deciding hole")} value={basis.key} onChange={(v) => { setPick(v); setResult(null); }} options={bases.map((b) => [b.key, b.label])} />
@@ -92,7 +95,7 @@ export default function DecidingHolePane({ collars }) {
           <li key={r.id} className="tl-result" data-deciding-row="">
             <div className="tl-line"><b><bdi>{`${i + 1}. ${r.from}`}</bdi></b><b>{score(r)}</b></div>
             <div className="tl-line"><small dir="ltr">{`${Math.round(r.c.azimuth)}° / ${Math.round(r.c.dip)}° / ${Math.round(r.c.length)} m`}</small><small>{when(r)}</small></div>
-            {!result.basis.model && [[result.basis.a, r.columns.a], [result.basis.b, r.columns.b]].map(([m, units]) => <Note key={m.id}><bdi dir="ltr">{`${m.name}: ${columnText(units, own(tr("not modelled")) /* the metres stay left to right after an Arabic word */)}`}</bdi></Note>)}
+            {!result.basis.model && [[result.basis.a, r.columns.a, r.rest.a], [result.basis.b, r.columns.b, r.rest.b]].map(([m, units, rest]) => <Note key={m.id}><bdi dir="ltr">{`${m.name}: ${columnText(units, own(tr("not modelled")) /* the metres stay left to right after an Arabic word */, rest, restWords)}`}</bdi></Note>)}
             <button type="button" className="gs-btn" onClick={() => send(r)}>{tr("Send to Planned holes")}</button>
           </li>))}
       </ol>}

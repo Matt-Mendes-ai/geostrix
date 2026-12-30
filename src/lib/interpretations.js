@@ -222,24 +222,27 @@ export function packBlock(lb) {
   const ids = packIds(zFirst(b.ids, r, false));
   if (!ids) return null;
   return { extent: [...b.extent], resolution: [...r], labels: [...(b.labels || [])], origin: { x: lb.origin?.x ?? 0, y: lb.origin?.y ?? 0, z: lb.origin?.z ?? 0 },
-    ids, title: lb.title || "", built: lb.lithoStamp ?? null };
+    ids, title: lb.title || "", built: lb.lithoStamp ?? null,
+    // TASKS.csv #6105 — the cells with no label: the youngest unit's name where the run knew it (it has no top of its own, #5524), and on which side of the units they are (#5498)
+    ...(lb.youngest?.unit ? { upper: lb.youngest.unit } : {}), rest: lb.belowBase ? "below" : lb.someBases ? "either" : "above" };
 }
 export function unpackBlock(stored) {
   const r = stored?.resolution;
   if (!stored?.ids || !Array.isArray(r)) return null;
-  return { extent: stored.extent, resolution: r, labels: stored.labels, ids: zFirst(unpackIds(stored.ids, r[0] * r[1] * r[2]), r, true), origin: stored.origin };
+  return { extent: stored.extent, resolution: r, labels: stored.labels, ids: zFirst(unpackIds(stored.ids, r[0] * r[1] * r[2]), r, true), origin: stored.origin, upper: stored.upper, rest: stored.rest };
 }
 
 // TASKS.csv #5302 / #5303 — the one reader of an interpretation's solved block, for the comparison and the deciding-hole score.
 // interp: a record of the field (or its block alone). -> null when it has none, else
 //   { dims: [nx, ny, nz], origin: { x, y, z } world E / N / elevation of the grid's low corner, cell: [dx, dy, dz] in metres,
-//     units: unit labels, codes: Uint8Array of nx * ny * nz, code k = units[k - 1], 0 = no unit (above every top, or outside);
+//     units: unit labels (null: none of the model's units, see unitStates.js), codes: Uint8Array of nx * ny * nz, code k = units[k - 1], 0 = nothing (cut at the ground, or outside);
+//     upper: the name of the cells under a first label of null, where the run knew it; rest: "above" | "below" | "either", null in a model kept before #6105;
 //     cell (ix, iy, iz) is codes[(ix * ny + iy) * nz + iz], its centre at origin + (i + 0.5) * cell, as modelCheck.js blockToCells }
 export function unitBlockOf(interp) {
   const b = unpackBlock(interp?.block && "ids" in interp.block ? interp.block : interp);
   if (!b || !Array.isArray(b.extent) || b.resolution.length !== 3) return null;
   const [nx, ny, nz] = b.resolution, [x0, x1, y0, y1, z0, z1] = b.extent, o = b.origin || { x: 0, y: 0, z: 0 };
-  return { dims: [nx, ny, nz], origin: { x: o.x + x0, y: o.y + y0, z: o.z + z0 }, cell: [(x1 - x0) / nx, (y1 - y0) / ny, (z1 - z0) / nz], units: [...(b.labels || [])], codes: b.ids };
+  return { dims: [nx, ny, nz], origin: { x: o.x + x0, y: o.y + y0, z: o.z + z0 }, cell: [(x1 - x0) / nx, (y1 - y0) / ny, (z1 - z0) / nz], units: [...(b.labels || [])], codes: b.ids, upper: b.upper || null, rest: b.rest || null };
 }
 
 // the session's full solved models per interpretation (a switch brings back its "last model" while the app is open; the file keeps the compact block)

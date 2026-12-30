@@ -115,6 +115,9 @@ With one solved model per interpretation, P is 1 for its unit and 0 otherwise, s
 each interpretation has its own sensitivity ensemble (#757), d is the real chance that a log at that depth tells them apart.
 - Count only disagreeing runs at least 2 cells or 10 m long, whichever is longer. Shorter slivers are contact shifts that logging precision
   would not settle.
+- **Ground with no name** (#6105, src/lib/unitStates.js). Inside its box a model can say "none of my own units": the ground above its topmost contact, or below the
+  base in an overburden run. That differs from any unit the model has, and from nothing else: "above X" and "above Y" can be the same rock, and "above X" can be a
+  unit only the other model names. Outside the box, in a cell cut at the ground and in air a model says nothing.
 - **score = sum of d * step / hole length** (per metre drilled), or per dollar when the program's drilling rates are set (holeCost).
 - Also report the **depth where the hole decides**: the end of the first counted run. The hole can stop a little past it.
 

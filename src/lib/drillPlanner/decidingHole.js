@@ -13,24 +13,26 @@
 // One interpretation (#5303b): entropyScoreHole sums the ensemble's entropy H (bits) x step down the trace over the same cost: drill where the geology is most uncertain.
 import { holeCost } from "./program.js";
 import { buildVoxelLookup } from "../voxelSample.js"; // #5495
+import { REST, namedUnits, ownUnits, restOf, stateOf } from "../unitStates.js"; // TASKS.csv #6105
 
 export const STEP_M = 2; // the probable-grade prediction's step (holePrediction.js)
 export const MIN_RUN_M = 10;
 export const DISAGREE = 0.5;
 
-// ---- samplers: at(x, y, z) -> a unit name or null; dist(x, y, z) -> [[name, p]] or null (null: no information there, e.g. outside the model's box)
+// TASKS.csv #6105 — ground above a stack's topmost contact has no name in the model but is known not to be one of its units: REST (unitStates.js), told apart from those units and from
+// nothing else. It counted as "no information", so a top contact 40 m deeper in one model was found by no hole.
+// ---- samplers: at(x, y, z) -> a unit name, REST or null; dist(x, y, z) -> [[name, p]] or null (null: no information there, e.g. outside the model's box)
 // an interpretation's block as interpretations.js unitBlockOf gives it (#5302, the one reader): { dims, origin (world low corner), cell: [dx, dy, dz], units, codes (x slowest, z fastest; 0 = no unit) }.
 // Each interpretation keeps its own grid: both are sampled at the trace's points, neither is resampled onto the other.
 export function blockSampler(b) {
-  const [nx, ny, nz] = b.dims, [dx, dy, dz] = b.cell, o = b.origin;
+  const [nx, ny, nz] = b.dims, [dx, dy, dz] = b.cell, o = b.origin, units = namedUnits(b);
   const cellOf = (v, n) => (Math.abs(v - n) < 1e-9 ? n - 1 : Math.floor(v)); // TASKS.csv #6097 — the box's upper faces are in it: a collar right on its top is not "not modelled"
   const at = (x, y, z) => {
     const i = cellOf((x - o.x) / dx, nx), j = cellOf((y - o.y) / dy, ny), k = cellOf((z - o.z) / dz, nz);
     if (i < 0 || j < 0 || k < 0 || i >= nx || j >= ny || k >= nz) return null;
-    const id = b.codes[(i * ny + j) * nz + k];
-    return id > 0 ? b.units?.[id - 1] ?? null : null;
+    return stateOf(units, b.codes[(i * ny + j) * nz + k]);
   };
-  return { at, dist: (x, y, z) => { const n = at(x, y, z); return n == null ? null : [[n, 1]]; }, cell: Math.max(dx, dy, dz) };
+  return { at, dist: (x, y, z) => { const n = at(x, y, z); return n == null ? null : [[n, 1]]; }, cell: Math.max(dx, dy, dz), own: ownUnits(b), rest: restOf({ ...b, units }, b.rest) };
 }
 
 // block-model cells [{ x, y, z, dx, dy, dz, value }] (world centres, sparse: an absent cell is 0) -> a lookup of the value at a point. The grid is the first cell's.
@@ -65,15 +67,17 @@ export function ensembleSampler(models, origin) {
   };
 }
 
-// 1/2 * sum |P_A - P_B| over the units of either; null (no information) on either side is 0
-export function tvDistance(a, b) {
+// 1/2 * sum |P_A - P_B| over the units of either; null (no information) on either side is 0. What a model gives to REST is no disagreement with a unit it does not have, nor with the
+// other's REST: that much is taken off (unitStates.js; ownA, ownB: each model's units). With a block each, 1 exactly where unitsDiffer says so.
+export function tvDistance(a, b, ownA = null, ownB = null) {
   if (!a || !b) return 0;
   const m = new Map();
-  for (const [k, p] of a) m.set(k, p);
-  let d = 0;
-  for (const [k, p] of b) { d += Math.abs((m.get(k) || 0) - p); m.delete(k); }
+  let d = 0, ra = 0, rb = 0, freeA = 0, freeB = 0; // ra, rb: the REST of each; freeA, freeB: what it gives to units the other does not have
+  for (const [k, p] of a) { if (k === REST) ra += p; else { m.set(k, p); if (ownB && !ownB.has(k)) freeA += p; } }
+  for (const [k, p] of b) { if (k === REST) { rb += p; continue; } d += Math.abs((m.get(k) || 0) - p); m.delete(k); if (ownA && !ownA.has(k)) freeB += p; }
   for (const p of m.values()) d += p;
-  return d / 2;
+  const u = Math.min(ra, freeB), v = Math.min(rb, freeA);
+  return (d + ra + rb) / 2 - u - v - Math.min(ra - u, rb - v);
 }
 
 // the point `md` m down a trace [{ md, x, y, z }] (linear between stations; a trace is dense, about 3 m)
@@ -82,8 +86,11 @@ function pointAt(trace, md, hint) {
   while (i < trace.length - 2 && trace[i + 1].md < md) i++;
   hint.i = i;
   const p = trace[i], q = trace[Math.min(i + 1, trace.length - 1)], span = q.md - p.md, t = span > 0 ? Math.min(1, Math.max(0, (md - p.md) / span)) : 0;
-  return [p.x + (q.x - p.x) * t, p.y + (q.y - p.y) * t, p.z + (q.z - p.z) * t];
+  return [p.x + (q.x - p.x) * t, p.y + (q.y - p.y) * t, p.z + (q.z - p.z) * t, p.up + (q.up - p.up) * t];
 }
+// TASKS.csv #6105 — each point's height above the terrain (`up`), for a model that was not cut at the ground: a hole that leaves the hillside is in air, where no model says anything.
+// Taken from the height at the collar: a hole starts at the ground, whatever the terrain is off by there. Off the terrain: NaN, never air
+export const withGround = (trace, groundAt) => { const h = trace.map((p) => p.z - groundAt(p.x, p.y)), h0 = h[0] > 0 ? h[0] : 0; return trace.map((p, i) => ({ ...p, up: h[i] - h0 })); };
 const lengthOf = (hole) => Number(hole.length) > 0 ? Number(hole.length) : hole.trace?.[hole.trace.length - 1]?.md || 0;
 
 // TASKS.csv #6098, #6099 — a sample stands for the step below it, and at the toe only for what is left of the hole
@@ -94,8 +101,8 @@ export function profileHole(hole, A, B, { step = STEP_M } = {}) {
   const L = lengthOf(hole), hint = { i: 0 }, samples = [];
   const top = (dist) => (dist && dist.length ? dist.reduce((m, e) => (e[1] > m[1] ? e : m))[0] : null);
   for (let md = 0; md <= L + 1e-9; md += step) {
-    const [x, y, z] = pointAt(hole.trace, md, hint), da = A.dist(x, y, z), db = B.dist(x, y, z);
-    samples.push({ md, d: tvDistance(da, db), a: top(da), b: top(db) });
+    const [x, y, z, up] = pointAt(hole.trace, md, hint), air = up > 1e-6, da = air ? null : A.dist(x, y, z), db = air ? null : B.dist(x, y, z);
+    samples.push({ md, d: tvDistance(da, db, A.own, B.own), a: top(da), b: top(db) });
   }
   return { samples, length: L, step };
 }
@@ -127,7 +134,7 @@ export function scoreHole(hole, A, B, { step = STEP_M, rates = null, type = "" }
 }
 
 // the unit column of one side: [{ name, from, to }] from the profile's samples; key "a" or "b". name null: the model has nothing there (outside its box, or a
-// cell with no unit). TASKS.csv #6097 — such a stretch was left out, so the unit above it was written down to the next one, or to the hole's end
+// cell cut at the ground); REST: none of its units (#6105). TASKS.csv #6097 — such a stretch was left out, so the unit above it was written down to the next one, or to the hole's end
 export function unitColumn(prof, key) {
   const out = [];
   for (const s of prof.samples) {
@@ -141,7 +148,9 @@ export function unitColumn(prof, key) {
   return out;
 }
 export const NOT_MODELLED = "not modelled"; // the notes' English; the card says it in the page's language
-export const columnText = (col, none = NOT_MODELLED) => col.map((r) => `${r.name ?? none} ${Math.round(r.from)}-${Math.round(r.to)}`).join(", ");
+// rest: restOf's { side, of }, how REST reads: which side of which unit, never a name nobody gave
+const REST_TEXT = { above: (u) => `above ${u}`, below: (u) => `below ${u}`, either: () => "none of its units" };
+export const columnText = (col, none = NOT_MODELLED, rest = null, words = REST_TEXT) => col.map((r) => `${r.name == null ? none : r.name === REST ? words[rest?.side || "either"](rest?.of) : r.name} ${Math.round(r.from)}-${Math.round(r.to)}`).join(", ");
 
 // the best holes: scored, only those that decide something, best first -> [{ id, score, metres, decidesBy, runs, length, money, a: text, b: text, columns: { a, b } }]
 export function rankHoles(candidates, A, B, { top = 5, step = STEP_M, rates = null, type = "" } = {}) {
@@ -151,7 +160,7 @@ export function rankHoles(candidates, A, B, { top = 5, step = STEP_M, rates = nu
     if (r.score > 0) rows.push(r);
   }
   rows.sort((p, q) => q.score - p.score || p.id.localeCompare(q.id));
-  return rows.slice(0, top).map((r) => { const { prof, ...rest } = r, a = unitColumn(prof, "a"), b = unitColumn(prof, "b"); return { ...rest, a: columnText(a), b: columnText(b), columns: { a, b } }; });
+  return rows.slice(0, top).map((r) => { const { prof, ...rest } = r, a = unitColumn(prof, "a"), b = unitColumn(prof, "b"); return { ...rest, a: columnText(a, NOT_MODELLED, A.rest), b: columnText(b, NOT_MODELLED, B.rest), columns: { a, b }, rest: { a: A.rest || null, b: B.rest || null } }; });
 }
 
 // ---- #5303b: one interpretation. H: cellsSampler of the entropy block model. -> { id, score (bits x m per cost), metres (bits x m), peakMd (the most uncertain depth), cost, money, length }

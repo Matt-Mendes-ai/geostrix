@@ -19076,5 +19076,8 @@
   "not modelled": "no modelado",
   "The models do not cover these holes: nothing was compared.": "Los modelos no cubren estos sondajes: no se comparó nada.",
   "The model shows no uncertainty along these holes, or does not reach them.": "El modelo no muestra incertidumbre a lo largo de estos sondajes, o no llega a ellos.",
-  "No hole tells these two models apart.": "Ningún sondaje distingue estos dos modelos."
+  "No hole tells these two models apart.": "Ningún sondaje distingue estos dos modelos.",
+  "above {u}": "sobre {u}",
+  "below {u}": "bajo {u}",
+  "none of its units": "ninguna de sus unidades"
 }

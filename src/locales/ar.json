@@ -19076,5 +19076,8 @@
   "not modelled": "غير منمذج",
   "The models do not cover these holes: nothing was compared.": "لا يغطي النموذجان هذه الثقوب: لم يُقارَن شيء.",
   "The model shows no uncertainty along these holes, or does not reach them.": "لا يُظهر النموذج أي عدم يقين على امتداد هذه الثقوب، أو لا يصل إليها.",
-  "No hole tells these two models apart.": "لا يوجد ثقب يميّز بين هذين النموذجين."
+  "No hole tells these two models apart.": "لا يوجد ثقب يميّز بين هذين النموذجين.",
+  "above {u}": "فوق {u}",
+  "below {u}": "تحت {u}",
+  "none of its units": "ليست من وحداته"
 }
