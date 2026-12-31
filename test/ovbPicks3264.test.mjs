@@ -8,7 +8,7 @@ const src = readFileSync(new URL("../src/modules/viewer/modellingRuns.js", impor
 const body = src.slice(src.indexOf("const gatherLithoSurfaceSpec = "), src.indexOf("const gatherLithoSurfaceSpec = ") + 60000);
 
 test("#3264 an overburden unit takes no structure pick: its dip comes from its contacts, and the run says why", () => {
-  assert.match(body, /const isOverburdenUnit = unitRoleOf\(target\) === "overburden";/);
+  assert.match(body, /const isOverburdenUnit = [^;\n]*isCover\(target\);/);
   assert.match(body, /const ovbSkipped = isOverburdenUnit \? structRows\.length : 0;\s*if \(ovbSkipped\) structRows = \[\];/);
   // the skip is before the picks become orientations, so the estimate from the contact points takes over
   assert.ok(body.indexOf("if (ovbSkipped) structRows = [];") < body.indexOf("let orientations = structureRowsToOrientations(structRows, traces);"));

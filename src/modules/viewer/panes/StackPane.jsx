@@ -14,7 +14,7 @@ import InterpretationBar from "../InterpretationBar.jsx"; // TASKS.csv #5301
 import { latestIncrop } from "../../../lib/incropLines.js";
 import { iconAction } from "../../../lib/a11y.js";
 import { t as tr } from "../../../lib/i18n.js";
-import { isCrossCuttingRole, roleForLithology } from "../../../lib/layers.js";
+import { isCrossCuttingRole } from "../../../lib/layers.js";
 import { stackResult } from "../../../lib/paneSteps.js";
 import { pBtn } from "../../../lib/sidebarStyles.js";
 import AddAllUnits from "../AddAllUnits.jsx";
@@ -26,7 +26,7 @@ import { packageStarts } from "../../../lib/viewer/stackPackages.js"; // TASKS.c
 import { stackFaultRoom } from "../../../lib/stackFaultLimit.js"; // TASKS.csv #5281
 const col = { display: "flex", flexDirection: "column", gap: 8 };
 
-export default function StackPane({ removeImplicitSurface, unitField /* #5301 */, faultHints /* #5262 */, mapLayers, storeProject, setNotices, structuralTrends, setStructuralTrends, setStereonetOpen /* #5251 */, addAllC, addAllOpen, addAllStart, addStackUnit, clusterGuard, clusterNote, collars, emptyPaneHint, faultCandidates, faultK, gempyTitle, holesPlan, implicitBusy, implicitSurfaces, includeSectionContacts, isLithoGroupKey, isMcodeKey, layers, leftOutNote, lithoGroupCrossCuts, lithoGroupKey, lithoGroupRole, lithoGroups, litho_units, mcodeNames, mcodeRole, modellingCodeList, moveStackUnit, paneHeader, rawRole, removeStackUnit, resolveLithoTarget, runStackModel, sections, setAddAllOpen, setIncludeSectionContacts, setStackAdd, setStackBreaks, setStackFaultOffsets, setStackFaults, setStackMethod, setStackRelation, setStackUnits, stackAdd, stackBreaks, stackCodesOf, stackFaultOffsets, stackFaults, stackHoles, stackMethod, stackRelation, stackUnits, toolPane, twinInStack, unitRank, unitColour /* #5779: the 3D view's legend */ }) {
+export default function StackPane({ isCover, removeImplicitSurface, unitField /* #5301 */, faultHints /* #5262 */, mapLayers, storeProject, setNotices, structuralTrends, setStructuralTrends, setStereonetOpen /* #5251 */, addAllC, addAllOpen, addAllStart, addStackUnit, clusterGuard, clusterNote, collars, emptyPaneHint, faultCandidates, faultK, gempyTitle, holesPlan, implicitBusy, implicitSurfaces, includeSectionContacts, isLithoGroupKey, isMcodeKey, layers, leftOutNote, lithoGroupCrossCuts, lithoGroupKey, lithoGroupRole, lithoGroups, litho_units, mcodeNames, mcodeRole, modellingCodeList, moveStackUnit, paneHeader, rawRole, removeStackUnit, resolveLithoTarget, runStackModel, sections, setAddAllOpen, setIncludeSectionContacts, setStackAdd, setStackBreaks, setStackFaultOffsets, setStackFaults, setStackMethod, setStackRelation, setStackUnits, stackAdd, stackBreaks, stackCodesOf, stackFaultOffsets, stackFaults, stackHoles, stackMethod, stackRelation, stackUnits, toolPane, twinInStack, unitRank, unitColour /* #5779: the 3D view's legend */ }) {
   const [sorting, setSorting] = useState(false); // the 'Sort by the holes' preview, opened from the "⋯"
   const nameOf = (u) => (isLithoGroupKey(u) ? resolveLithoTarget(u)?.name || u : isMcodeKey(u) ? u.slice(6) : u);
   // the colour the unit has in the 3D view's legend: its group's or its Modelling code's own, else the logged code's
@@ -95,16 +95,15 @@ export default function StackPane({ removeImplicitSurface, unitField /* #5301 */
         {stackUnits.length > 0 && <div data-unit-table="" style={{ border: "1px solid var(--color-border)", borderRadius: 6, overflow: "hidden" }}>
         {stackUnits.map((u, i) => {
           // TASKS.csv #176 — a `group:` entry shows the group's name and gets a badge only when every
-          // member shares the role (mixed => plain, no guessing); a since-deleted group is flagged.
+          // member shares the role (mixed => plain, no guessing) or the role is set under Modelling codes (#6115); a since-deleted group is flagged.
           const grp = isLithoGroupKey(u) ? resolveLithoTarget(u) : null, gone = isLithoGroupKey(u) && !grp;
-          const role = isLithoGroupKey(u) ? (grp ? lithoGroupRole(grp) : null) : isMcodeKey(u) ? (modellingCodeList.find((c) => c.name === u.slice(6))?.role ?? null) : roleForLithology(u);
           const display = isLithoGroupKey(u) ? (grp ? grp.name : "(deleted group)") : isMcodeKey(u) ? `${u.slice(6)} (code)` : u; // #599
           const above = stackUnits[i - 1], split = i > 0 && stackBreaks.includes(above), last = i === stackUnits.length - 1; // TASKS.csv #1309 — a mark is kept by the unit above it
           return (
           <div key={u} style={{ display: "flex", alignItems: "center", gap: 7, minHeight: 28, paddingInlineEnd: 7, background: "var(--color-bg)", borderTop: split ? "2px dashed var(--color-accent)" : i ? "1px solid var(--color-border-light)" : "none" }}>
             <span data-unit-colour="" style={{ alignSelf: "stretch", width: 9, flexShrink: 0, background: gone ? "none" : colourOf(u) }} />
             <span style={{ flex: 1, minWidth: 0, fontSize: "var(--font-size-sm)", color: gone ? "var(--color-danger-icon)" : "var(--color-text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={grp ? tr("Group: {v}", { v: (grp.codes || []).join(" + ") }) : display}><bdi>{display}</bdi></span>
-            {role === "overburden" && <span title={tr("Overburden — tagged as its own surface type (overburden_base) rather than an ordinary stratigraphic contact")} style={{ fontSize: "var(--font-size-xs)", color: "#8a7860", background: "#eee6da", border: "1px solid #d9cdb8", borderRadius: 4, padding: "0 5px", flexShrink: 0 }}>{tr("OB")}</span>}
+            {isCover(u) && <span title={tr("Overburden — tagged as its own surface type (overburden_base) rather than an ordinary stratigraphic contact")} style={{ fontSize: "var(--font-size-xs)", color: "#8a7860", background: "#eee6da", border: "1px solid #d9cdb8", borderRadius: 4, padding: "0 5px", flexShrink: 0 }}>{tr("OB")}</span>}
             {/* TASKS.csv #2381 — none above the last unit: its top would follow the units above it, and no package starts below. One left there by a moved unit can be taken off */}
             {i > 0 && (!last || split) && <button type="button" data-btn-own="" aria-pressed={split} aria-label={tr("Unconformity above \"{u}\"", { u: display })} title={tr("Unconformity above this unit")} onClick={() => setStackBreaks((p) => (p.includes(above) ? p.filter((x) => x !== above) : [...p, above]))}
               style={{ display: "flex", background: "none", border: "none", padding: 0, cursor: "pointer", flexShrink: 0, color: split ? "var(--color-accent-dark)" : "var(--color-text-faint)" }}><Waves size={14} /></button>}

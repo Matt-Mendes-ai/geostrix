@@ -23,7 +23,7 @@ const P = await import(pathToFileURL(out).href), html = (...a) => renderToStatic
 
 const legend = { A: "#010203", B: "#040506", C: "#070809", D: "#0a0b0c" };
 const stack = (o = {}) => html(P.StackPane, { toolPane: "stack", paneHeader: () => null, clusterNote: () => null, clusterGuard: (f) => f, emptyPaneHint: (x) => x, gempyTitle: () => undefined, collars: [{}], litho_units: ["A", "B", "C", "D"], unitRank: null,
-  mcodeRole: new Map(), mcodeNames: new Set(), modellingCodeList: [], lithoGroups: [], lithoGroupKey: (g) => `group:${g.id}`, isLithoGroupKey: (u) => u.startsWith("group:"), isMcodeKey: (u) => u.startsWith("mcode:"), lithoGroupRole: () => null, rawRole: () => null, resolveLithoTarget: () => null, twinInStack: () => false,
+  isCover: (u) => /^OB/.test(u), mcodeRole: new Map(), mcodeNames: new Set(), modellingCodeList: [], lithoGroups: [], lithoGroupKey: (g) => `group:${g.id}`, isLithoGroupKey: (u) => u.startsWith("group:"), isMcodeKey: (u) => u.startsWith("mcode:"), lithoGroupRole: () => null, rawRole: () => null, resolveLithoTarget: () => null, twinInStack: () => false,
   layers: { litho: [] }, implicitSurfaces: [], mapLayers: [], faultCandidates: [], faultK: {}, stackFaults: [], stackUnits: ["A", "B", "C", "D"], stackBreaks: [], stackMethod: "gempy", stackRelation: "erode", stackAdd: "", includeSectionContacts: true, unitColour: (layer, u) => (layer === "litho" ? legend[u] : null), ...o });
 const rows = (s) => s.slice(s.indexOf("data-unit-table"), s.indexOf('data-step-body="faults"')).split("data-unit-colour").slice(1);
 

@@ -60,7 +60,7 @@ import { noCollarsNotice } from "../../lib/noCollars.js"; // TASKS.csv #1841 —
 import { terrainGroundAt } from "../../lib/viewer/geomath.js";
 import { filterBySearchSupport, anisoWarpPoint, invScales, anisoWarpDirection, medianCollarSpacing, autoHaloParams, autoBodyParams, bodyCellPastRuns, seamCells /* #2384 */, mergedRuns, splitIntervalForSampling, spatialClusters } from "../../lib/viewer/geomathModelling.js"; // TASKS.csv #3590
 import { intervalEndIndex, intervalStartIndex, upperContactOf, depthIndexAt } from "../../lib/viewer/intervals.js";
-import { codedRuns, topsForCode, codeInfo, withPileOrder, effectiveCode, inTargetUnit, startsBelowNonUnit, startsBelowOverburden, overburdenBases, collarCover, isLeftOutUnit, pileRank, runsUnderOlder, invertedTops } from "../../lib/modellingCodes.js"; // TASKS.csv #599; #1367; #1684; #3997
+import { codedRuns, topsForCode, codeInfo, isCoverUnit, withPileOrder, effectiveCode, inTargetUnit, startsBelowNonUnit, startsBelowOverburden, overburdenBases, collarCover, isLeftOutUnit, pileRank, runsUnderOlder, invertedTops } from "../../lib/modellingCodes.js"; // TASKS.csv #599; #1367; #1684; #3997
 import { coverAdvice } from "../../lib/auto/autoUnits.js"; // TASKS.csv #3997
 import { samplesInsideShell } from "../../lib/shellSupport.js"; // TASKS.csv #1735
 import { clipMesh } from "../../lib/clipMesh.js";
@@ -1378,6 +1378,7 @@ export function createModellingRuns(ctx, mcRef) {
     if (typeof target === "object") { const roles = new Set((target.codes || []).map(roleForLithology)); return roles.size === 1 ? [...roles][0] : "stratigraphic"; }
     return roleForLithology(target);
   };
+  const isCover = (target) => isCoverUnit(target, modellingCodes, mcodeGroupOf, mcodeDefaultRole); // #6115
   // TASKS.csv #1684 (review #1645, Copley) — an overburden unit is modelled from its logged BASES (where it ends on a logged unit:
   // the one contact every hole shares), as "Base of OVB", not from its collars. `underOverburden`: in a stack, the unit directly
   // below the overburden takes the contacts under it as its tops (that contact IS the base of overburden); `extraBases` are the
@@ -1430,7 +1431,7 @@ export function createModellingRuns(ctx, mcRef) {
       points.push(api); invertedUsed++;
     };
     const firstFrom = firstFromByHole(layers.litho || []); // #3387 — kept per log, not rebuilt per unit
-    const isOverburdenUnit = unitRoleOf(target) === "overburden"; // #1684
+    const isOverburdenUnit = unitRoleOf(target) === "overburden" || isCover(target); // #1684, #6115
     // #1367 — the logged codes around each depth, for the roles of what sits right above an interval (raw values, not IN tokens)
     const rawEnds = isMcode ? null : intervalEndIndex(layers.litho), rawStarts = isMcode ? null : intervalStartIndex(layers.litho);
     const pushBase = (b, byHole) => { // #1684 — one overburden base as an interface point
@@ -1798,7 +1799,8 @@ export function createModellingRuns(ctx, mcRef) {
     // disagree it falls back to "stratigraphic" (the same default an unlisted raw code already gets)
     // rather than guessing from one member.
     let role;
-    if (isMcode) role = mcodeInfo.role === "overburden" ? "overburden" : mcodeInfo.role === "stratigraphic" ? "stratigraphic" : "dyke"; // #599: intrusion / cross-cutting -> a cross-cutting surface type
+    if (isOverburdenUnit) role = "overburden"; // #6115
+    else if (isMcode) role = mcodeInfo.role === "overburden" ? "overburden" : mcodeInfo.role === "stratigraphic" ? "stratigraphic" : "dyke"; // #599: intrusion / cross-cutting -> a cross-cutting surface type
     else if (isGroup) { const roles = new Set([...codes].map(roleForLithology)); role = roles.size === 1 ? [...roles][0] : "stratigraphic"; }
     else role = roleForLithology(unitName);
     const type = role === "overburden" ? "overburden_base" : role === "fault" ? "fault" : role === "dyke" || role === "vein" ? "dyke" : role === "breccia" ? "breccia_body" : "stratigraphic_contact"; // vein: #1369, a tabular cross-cutting body
@@ -1865,10 +1867,10 @@ export function createModellingRuns(ctx, mcRef) {
     // TASKS.csv #1684 — overburden in a stack: not a surface of its own (its base would coincide with the next unit's top in one
     // field); the unit directly below it takes every contact under the overburden as its top, the base of overburden
     const targets = unitNames.map((u) => resolveLithoTarget(u));
-    // #6114 — a logged code's role is the one set under Modelling codes (by its group's name when grouped), as startsBelowNonUnit reads it: by its name alone
+    // #6114 — a unit's role is the one set under Modelling codes (isCoverUnit), as startsBelowNonUnit reads it: by its name alone
     // the contacts under it went to no unit. A unit that is overburden by its name comes first, as before: with a second cover above it, its base stays the next unit's top
     const ovbNamed = targets.findIndex((t) => unitRoleOf(t) === "overburden");
-    const ovbAt = ovbNamed >= 0 ? ovbNamed : targets.findIndex((t) => typeof t === "string" && codeInfo(modellingCodes, mcodeGroupOf(t) || t, mcodeDefaultRole).role === "overburden");
+    const ovbAt = ovbNamed >= 0 ? ovbNamed : targets.findIndex(isCover); // #6115: a group's too
     let ovbBases = null, givenBases = null;
     if (ovbAt >= 0) {
       const ovb = targets[ovbAt], ovbName = typeof ovb === "object" ? ovb.name : ovb, ovbCodes = new Set(typeof ovb === "object" && !ovb.kind ? ovb.codes || [] : [ovbName]);

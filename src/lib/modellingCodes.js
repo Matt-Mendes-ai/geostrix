@@ -61,6 +61,13 @@ export function codeInfo(mc, name, defaultRole = () => "stratigraphic") {
   return { name, role: c?.role || defaultRole(name), order: Number.isFinite(c?.order) ? c.order : null, color: c?.color || null, leftOut: !!c?.leftOut /* #4026 */ };
 }
 
+// TASKS.csv #6115 — is a unit (a logged code, a litho group { name, codes } or a modelling code { kind: "mcode", name }) the cover? The role set under Modelling codes,
+// by the group's name for a group or a grouped code: the reading the contacts use (startsBelowOverburden)
+export function isCoverUnit(target, mc, groupOf, defaultRole) {
+  const name = target && typeof target === "object" ? target.name : (target && groupOf?.(target)) || target;
+  return !!name && codeInfo(mc, name, defaultRole).role === "overburden";
+}
+
 // Per hole, top-down runs of one code: touching rows with the same effective code merge (row splits are
 // not contacts, #354). A run records whether something touches it from above (`above`: the run above, or
 // null at a hole start or below an unlogged gap).

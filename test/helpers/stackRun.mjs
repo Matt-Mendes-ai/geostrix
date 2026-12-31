@@ -1,4 +1,4 @@
-// A Strat. stack run in Node, up to the request it would send to the engine (TASKS.csv #6109, #6114): the real run code on 55 made-up vertical holes, 900 m of ground,
+// A Strat. stack run (or an Implicit surface run: more.tool "implicit", units one unit) in Node, up to the request it would send to the engine (TASKS.csv #6109, #6114): the real run code on 55 made-up vertical holes, 900 m of ground,
 // a flat unconformity at 650 m over A, B and C, whose tops rise east at 1 in 2. `over` is what lies above it.
 import { mkTemp } from "./mkTemp.mjs";
 import fs from "node:fs";
@@ -25,7 +25,7 @@ const logs = (over, code = (u) => u) => collars.flatMap((c) => { const at = [...
 export const OVB = [["OVERBURDEN", COLLAR]], COVER = [["OVERBURDEN", COLLAR], ["CAP", 850]], CAP = [["CAP", COLLAR]], FULL = [["TUFF", COLLAR], ["CAP", 850]];
 export const textOf = (n) => String(n?.text ?? n?.message ?? n);
 
-export async function run(over, units, marks, more = {}, code) {
+export async function run(over, units, marks, { tool = "stack", ...more } = {}, code) {
   let request = null, notices = [];
   const layers = { litho: logs(over, code), alt: [], vein: [], structure: [] };
   const base = { collars, survey: [], assays: [], assayElements: [], layers, customLayers: [], explicitSurfaces: [], domains: [], lithoGroups: [], modellingCodes: null, tracesRef: { current: traces }, excludedIntercepts: [], interceptInActiveSet: () => true, fitBox: () => {}, desurveyMethod: "minimumCurvature",
@@ -34,6 +34,6 @@ export async function run(over, units, marks, more = {}, code) {
     resolveLithoTarget: (k) => (k.startsWith("group:") ? null : k), structureRowsToOrientations: () => [], stackFaults: [], stackFaultOffsets: {}, stackBreaks: marks, stackRelation: "erode", askConfirm: async () => false, askChoice: async () => "asis", ...more };
   base.importStateRef = { current: { layers } };
   const ctx = new Proxy(base, { get: (t, k) => (k in t ? t[k] : typeof k === "string" && /^set[A-Z]/.test(k) ? () => {} : typeof k === "string" && /Ref$/.test(k) ? { current: null } : undefined), has: () => true });
-  try { await createModellingRuns(ctx, { current: {} }).runStackModel(units, { orderAsked: true }); } catch (e) { if (!request) throw e; /* no engine here: the request was already made */ }
+  try { const r = createModellingRuns(ctx, { current: {} }); await (tool === "implicit" ? r.runImplicitModel(units) : r.runStackModel(units, { orderAsked: true })); } catch (e) { if (!request) throw e; /* no engine here: the request was already made */ }
   return { request, said: notices.map(textOf), of: Object.fromEntries((request?.surfaces || []).map((s) => [s.meshName, s])) };
 }
