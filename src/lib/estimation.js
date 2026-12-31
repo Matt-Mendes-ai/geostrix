@@ -25,7 +25,8 @@ import { experimentalVariogram, fitVariogramModel, suggestLagDistance, suggestBe
 import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the interface language
 import { crossValStats } from "./crossValRows.js"; // TASKS.csv #4963
 import { fitDrift, driftTermsOf } from "./drift.js"; // TASKS.csv #4964
-import { surfaceFrame, surfaceReachMask, farthestAlong } from "./surfaceFrame.js"; // TASKS.csv #5990 — distances along a surface
+import { samplesTouchBlock, blockHalfEdges } from "./samplesRound.js"; // TASKS.csv #6135
+import { surfaceFrame, surfaceReachMask, farthestAlong, ACROSS } from "./surfaceFrame.js"; // TASKS.csv #5990 — distances along a surface
 import { surfaceThroughOre } from "./oreSurface.js"; // #5990 — the hole-out check makes a made surface again
 
 // Squared distance below which a query point counts as sitting ON a sample: every non-nearest-neighbour
@@ -197,6 +198,8 @@ function withSurface(samplePoints, opts) {
   if (!f) return { pts: samplePoints, q: null };
   return { pts: samplePoints.map((p) => { const [x, y, z, s4] = f(p.x, p.y, p.z); return { ...p, x, y, z, s4, wx: p.x, wy: p.y, wz: p.z }; }), q: f };
 }
+// TASKS.csv #6135 — a block's half edges in the frame the search works in
+function halfEdgesOf(tw, opts, cell) { const p = tw.pts[0]; return blockHalfEdges(cell, tw.q, p && [p.wx ?? p.x, p.wy ?? p.y, p.wz ?? p.z], opts.surface ? opts.surface.across || ACROSS : 0); }
 // the estimator asked at a real position: through the search frame, the real position kept for the drift (#4964)
 function askAt(tw, est0) {
   if (!tw.q) return est0;
@@ -289,7 +292,7 @@ export function estimateBlockModel(samplePoints, opts) {
   // search and adds per-cell work, so it must never be paid for by a caller that didn't ask. `bracketTol`
   // is half a cell, so bracketing has to be real at the scale the block model is drawn at.
   const tw = tw0 || withTrend(samplePoints, opts); // #650
-  const est0 = makeCellEstimator(tw.pts, { ...estOpts, carry, carryState /* #3784 */, support: !!opts.support, bracketTol: Math.min(dx, dy, dz) / 2, zRange: true, usedPoints: !!opts.unsampledPoints?.length || !!mem?.unsampled?.some((u) => u?.length), logShare: !!opts.logShare, creditedPoints: !!holeParts, ...(mem ? { memberValues: mem.values, memberCarry } : {}) }); // zRange: #2417; usedPoints: #2596, #2721; memberValues: #3163
+  const est0 = makeCellEstimator(tw.pts, { ...estOpts, carry, carryState /* #3784 */, support: !!opts.support, bracketTol: Math.min(dx, dy, dz) / 2, blockHalf: opts.support ? halfEdgesOf(tw, opts, { dx, dy, dz }) : null /* #6135 */, zRange: true, usedPoints: !!opts.unsampledPoints?.length || !!mem?.unsampled?.some((u) => u?.length), logShare: !!opts.logShare, creditedPoints: !!holeParts, ...(mem ? { memberValues: mem.values, memberCarry } : {}) }); // zRange: #2417; usedPoints: #2596, #2721; memberValues: #3163
   const est = askAt(tw, est0); // the real position too: #4964
   const wantSupport = !!opts.support;
   // TASKS.csv #2417 / #2542 — a block whose whole height lies above (1) or below (2) every sample informing it: the estimate carried
@@ -934,7 +937,7 @@ function makeCellEstimator(samplePoints, opts = {}) {
   const bracketTol = opts.bracketTol || 0;
   const bracketMax = Math.max(maxSamples, Math.min(64, maxSamples * 4));
   const gather = makeNeighbourGatherer(samplePoints, wantSupport ? { ...opts, maxSamples: bracketMax } : opts);
-  const holeBr = wantSupport && opts.holeBracket !== false ? makeHoleBracketer(samplePoints, { searchRadius: opts.searchRadius, step: Math.max(bracketTol, 1), tol: bracketTol }) : null; // #3275
+  const holeBr = wantSupport && opts.holeBracket !== false ? makeHoleBracketer(samplePoints, { searchRadius: opts.searchRadius, step: Math.max(bracketTol, 1), tol: bracketTol, half: opts.blockHalf }) : null; // #3275; blockHalf: #6135
   const pick = sampleChooser(samplePoints, opts);
 
   const shareIds = [], shareW = []; // #676 — scratch for the dominant-hole share, reused across blocks
@@ -1140,7 +1143,8 @@ function acrossHoles(holes) {
   const e = Math.abs(w[0]) < 0.6 ? [1, 0, 0] : [0, 1, 0], d = e[0] * w[0] + e[1] * w[1], u = [e[0] - d * w[0], e[1] - d * w[1], -d * w[2]], M = Math.hypot(...u), [a, b, c] = u.map((k) => k / M);
   return [a, b, c, w[1] * c - w[2] * b, w[2] * a - w[0] * c, w[0] * b - w[1] * a];
 }
-function makeHoleBracketer(points, { searchRadius = null, step = 1, tol = 0 } = {}) {
+// half: the block's half edges in this frame (lib/samplesRound.js); a cube of `tol` when none is given
+function makeHoleBracketer(points, { searchRadius = null, step = 1, tol = 0, half = null } = {}) {
   const byHole = new Map();
   for (const p of points) { if (!Number.isFinite(p.x) || !Number.isFinite(p.y) || !Number.isFinite(p.z)) continue; let a = byHole.get(p.hole_id); if (!a) byHole.set(p.hole_id, (a = [])); a.push(p); }
   const siteOf = drillSitesOf(byHole); // #4213 — 'two holes' is two drill sites
@@ -1178,9 +1182,13 @@ function makeHoleBracketer(points, { searchRadius = null, step = 1, tol = 0 } = 
   const offs = [];
   for (let i = -R; i <= R; i++) for (let j = -R; j <= R; j++) for (let k = -R; k <= R; k++) offs.push([i, j, k, i * i + j * j + k * k]);
   offs.sort((u, v) => u[3] - v[3]);
+  // TASKS.csv #6135 — and with a plane tilted any way between them and the whole block: their outline against the block, exactly. It is tried on the nearest samples first
+  // (once they touch the block, all of them do), each time on twice as many. The holes are read every `step` (half a block): where the search cuts a hole its last half block
+  // can be missed, and the block is then marked (43 of 15,511 on seven projects), never the other way round
+  const edges = half || [[tol, 0, 0], [0, tol, 0], [0, 0, tol]], seen = new Float64Array(3 * n);
   return (cx, cy, cz, domain) => {
     const bi = Math.floor((cx - xmin) / B), bj = Math.floor((cy - ymin) / B), bk = Math.floor((cz - zmin) / B);
-    let nx = false, px = false, ny = false, py = false, nz = false, pz = false, h1 = -1, two = false, lo = 0, hi = 0, round = false; // lo / hi: the 36 sectors seen, 18 bits each
+    let nx = false, px = false, ny = false, py = false, nz = false, pz = false, h1 = -1, two = false, lo = 0, hi = 0, round = false, m = 0, next = 16; // lo / hi: the 36 sectors seen, 18 bits each
     for (let o = 0; o < offs.length; o++) {
       const b = grid.get(key(bi + offs[o][0], bj + offs[o][1], bk + offs[o][2]));
       if (!b) continue;
@@ -1189,6 +1197,7 @@ function makeHoleBracketer(points, { searchRadius = null, step = 1, tol = 0 } = 
         if (domain !== undefined && D[q] !== domain) continue;
         const ox = X[q] - cx, oy = Y[q] - cy, oz = Z[q] - cz;
         if (ox * ox + oy * oy + oz * oz > r2) continue;
+        seen[3 * m] = ox; seen[3 * m + 1] = oy; seen[3 * m + 2] = oz; m++;
         if (ox < -tol) nx = true; else if (ox > tol) px = true;
         if (oy < -tol) ny = true; else if (oy > tol) py = true;
         if (oz < -tol) nz = true; else if (oz > tol) pz = true;
@@ -1199,9 +1208,13 @@ function makeHoleBracketer(points, { searchRadius = null, step = 1, tol = 0 } = 
           else { const s = Math.min(35, Math.floor(((Math.atan2(b2, a) + Math.PI) * 18) / Math.PI)); if (s < 18) lo |= 1 << s; else hi |= 1 << (s - 18); }
         }
       }
-      if (two && nx && px && ny && py && nz && pz && (round || (round = widestGap(lo, hi) <= ONE_SIDE_GAP))) return 2;
+      if (two && nx && px && ny && py && nz && pz && m >= next && (round || (round = widestGap(lo, hi) <= ONE_SIDE_GAP))) {
+        if (samplesTouchBlock(seen, m, edges)) return 2;
+        next = 2 * m;
+      }
     }
-    return two && nx && px && ny && py && nz && pz ? 1 : 0; // 1: between holes along x, y and z, but all of them to one side
+    if (!(two && nx && px && ny && py && nz && pz)) return 0;
+    return (round || widestGap(lo, hi) <= ONE_SIDE_GAP) && samplesTouchBlock(seen, m, edges) ? 2 : 1; // 1: between holes along x, y and z, but all of them to one side
   };
 }
 
@@ -1346,7 +1359,7 @@ export function makeSupportClassifier(samplePoints, opts = {}) {
   // inside a 400 m search radius reported only one hole in its neighbourhood.
   const bracketMax = Math.max(maxSamples, Math.min(64, maxSamples * 4));
   const gather = makeNeighbourGatherer(samplePoints, { ...opts, maxSamples: bracketMax });
-  const holeBr = opts.holeBracket !== false ? makeHoleBracketer(samplePoints, { searchRadius, step: Math.max(bracketTol, 1), tol: bracketTol }) : null; // #3275
+  const holeBr = opts.holeBracket !== false ? makeHoleBracketer(samplePoints, { searchRadius, step: Math.max(bracketTol, 1), tol: bracketTol, half: opts.blockHalf }) : null; // #3275; blockHalf: #6135
   const pick = sampleChooser(samplePoints, opts); // #4710 — the estimator's rule
   const none = {
     cls: SUPPORT_UNSUPPORTED, code: 0, nearest: Infinity, nSamples: 0, nHoles: 0,
@@ -1391,7 +1404,7 @@ export function summarizeSupport(counts0, { tool = "estimate", beyond = 0 } = {}
   // TASKS.csv #3275 — the class is 'between holes' (the traces within the search surround the cell); the cells whose estimate drew on samples
   // (#5522: whose holes in the search are all to one side) are said apart. searchLimited (the 64 nearest composites surround it) stays for runs saved before.
   if (counts.oneSided) {
-    s += `. Of the interpolated cells (between holes along x, y and z), ${counts.oneSided.toLocaleString()} have the holes within the search on one side of them only, and are not counted as interpolated in a grade-tonnage table`;
+    s += `. Of the interpolated cells (between holes along x, y and z), ${counts.oneSided.toLocaleString()} have every sample within the search on one side of them, and are not counted as interpolated in a grade-tonnage table`;
   }
   if (counts.searchLimited) {
     s += `. Of the extrapolated cells, ${counts.searchLimited.toLocaleString()} DO have data surrounding them among the nearest composites the search read (up to 64) — the neighbourhood simply never reached it (every sample used came from nearer composites in fewer holes). ${tool === "shell" ? "Longer composites would convert those (a grade shell takes the 16 nearest samples per cell; Max samples and samples per hole are set in Estimate grade into block model)." : "Raising max samples, lengthening composites, or limiting samples per hole would convert those."}`;
@@ -1898,7 +1911,7 @@ export function estimateDenseGrid(samplePoints, opts) {
   const denseMask = denseReach ? denseReach.mask : null;
   const denseDone = opts.onProgress ? reachProgress(denseMask, nx, ny, nz) : null; // #3938
   const tw = twK || withTrend(samplePoints, opts); // #650
-  const est0 = makeCellEstimator(tw.pts, { ...estOpts, support: wantSupport, bracketTol: Math.min(dx, dy, dz) / 2 });
+  const est0 = makeCellEstimator(tw.pts, { ...estOpts, support: wantSupport, bracketTol: Math.min(dx, dy, dz) / 2, blockHalf: wantSupport ? halfEdgesOf(tw, opts, { dx, dy, dz }) : null /* #6135 */ });
   const est = askAt(tw, est0); // the real position too, for the drift: #6052
   const supportCode = wantSupport ? new Uint8Array(totalBlocks) : null; // 0 unsupported / 1 extrapolated / 2 interpolated
   const supportIdx = wantSupport ? new Float32Array(totalBlocks) : null;

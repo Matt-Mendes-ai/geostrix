@@ -46,5 +46,5 @@ test("the flag is in the CSV, so the table of interpolated blocks can be built a
 });
 
 test("the summary says what the count is", () => {
-  assert.match(summarizeSupport({ interpolated: 10, extrapolated: 5, unsupported: 0, oneSided: 3 }), /3 have the holes within the search on one side of them only/);
+  assert.match(summarizeSupport({ interpolated: 10, extrapolated: 5, unsupported: 0, oneSided: 3 }), /3 have every sample within the search on one side of them/);
 });

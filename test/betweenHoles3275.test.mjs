@@ -33,7 +33,7 @@ test("the same holes give the same 'between holes' share whatever the sampling (
   assert.ok(a.supportCounts.oneSided > 0 && a.supportCounts.oneSided <= a.supportCounts.interpolated);
   assert.equal(a.supportCounts.searchLimited, 0);
   const s = summarizeSupport(a.supportCounts);
-  assert.match(s, /Of the interpolated cells \(between holes along x, y and z\), [\d,]+ have the holes within the search on one side of them only/);
+  assert.match(s, /Of the interpolated cells \(between holes along x, y and z\), [\d,]+ have every sample within the search on one side of them/);
   assert.ok(!/DO have data surrounding them/.test(s));
 });
 

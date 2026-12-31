@@ -72,6 +72,7 @@ import { t as tr } from "../lib/i18n.js";
 import GeochemCompositingNote from "./GeochemCompositingNote.jsx"; // TASKS.csv #2224
 import CollarLevelsNote from "./CollarLevelsNote.jsx"; // TASKS.csv #2584 — the lowest collar used where collars stand on benches
 import { holeSpacingSummary, zeroBlockAdvice, searchFromSpacingM } from "../lib/holeSpacing.js"; // TASKS.csv #1738; searchFromSpacingM: #2420
+import { INTERPOLATED_RULE } from "../lib/samplesRound.js"; // TASKS.csv #6135
 import { SPARSE_SITES } from "../lib/siteYardstick.js"; // TASKS.csv #4293
 import { topCompositesWithoutBlocks } from "../lib/shellSupport.js"; // TASKS.csv #1735 // TASKS.csv #786
 import { domainLayerChoices, foldDomainRows } from "../lib/domainLayers.js"; // TASKS.csv #1571; foldDomainRows: #2427
@@ -863,7 +864,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
           tool: "Grade estimation", ...(sourceData ? {} : { assayStamp: await stamped }) /* #3686 — the assays it read (a log source is not the assays) */, element: symbol, method, samplesFrom: samplesFrom === "checked" && checkedHoleIds?.size ? `holes checked in the Holes list (${checkedCount} of ${collars.length})` : "every hole", /* #2544 */ cellSizeM: matched || cell3.dz !== cell3.dx ? [cell3.dx, cell3.dy, cell3.dz] : cellSize, paddingM: padding, // #2423: the #2544 note had commented out cellSizeM and paddingM
           ...(lattice ? { gridOrigin: [lattice.ox, lattice.oy, lattice.oz], gridMatched: matched ? matched.m.name : "typed origin" } : {}), // #724
           gridFrom: shellBox ? `box of the restricting solid "${shellBox.name}" within the drilling` : areaString ? `inside the closed design string "${areaString.name}" (${outsideArea} block(s) outside it dropped)` : gridMode === "checked" && checkedBounds ? `desurveyed traces of the ${checkedBounds.holes} checked hole(s)` : traceBounds ? `desurveyed traces of ${traceBounds.holes} assayed hole(s)` : "collar box (no hole could be desurveyed)", // #521; #1570
-          searchRadiusM: searchRadius > 0 ? searchRadius : Math.round(reachM), searchRadiusWasUnlimited: !(searchRadius > 0), ...(supportRef > 0 ? { supportScoredAgainstM: Math.round(supportRef) } : {}), // #1411
+          searchRadiusM: searchRadius > 0 ? searchRadius : Math.round(reachM), searchRadiusWasUnlimited: !(searchRadius > 0), ...(supportRef > 0 ? { supportScoredAgainstM: Math.round(supportRef) } : {}), ...(classifySupport ? { interpolatedRule: INTERPOLATED_RULE } : {}), // #1411; #6135
           minSamples, maxSamples, minHoles, maxSamplesPerHole: maxPerHole || null,
           ...(highGrade ? { highGradeSearch: { atOrAbove: highGrade.min, unit, withinFractionOfRadius: highGrade.factor, radiusM: Math.round(highGradeRadiusM) } } : {}), // #3816
           // TASKS.csv #3255 — the record says whether #1573's 5 % rule was on (two models differing only in it had identical parameters)
@@ -1418,7 +1419,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
               {BLOCK_MODEL_BUDGETS.map((b) => <option key={b} value={b}>{`${b.toLocaleString()} (${tr(blockModelBudgetNote(b)).split(" ").slice(0, 3).join(" ")})` /* the memory, short: "≈ 0.1 GB"; its tooltip says of what */}</option>)}
             </select></Field></div>
           {/* TASKS.csv #91/#92 — data support classification. */}
-          <div style={wide}><Tick checked={classifySupport} onChange={setClassifySupport} title={`${tr("Marks each block interpolated (composites from at least two holes on both sides along all three axes), extrapolated (all its data on one side) or unsupported (no estimate).")} ${tr("The Data Support Index (0–1) it adds is geometric, not a confidence interval, a probability or a kriging variance: it ignores how grade varies with distance.")}`}>{tr("Data support per block")}</Tick></div>
+          <div style={wide}><Tick checked={classifySupport} onChange={setClassifySupport} title={`${tr("Marks each block interpolated (samples from at least two holes round it), extrapolated (all its data on one side) or unsupported (no estimate).")} ${tr("The Data Support Index (0–1) it adds is geometric, not a confidence interval, a probability or a kriging variance: it ignores how grade varies with distance.")}`}>{tr("Data support per block")}</Tick></div>
         </TuneGroup>
         {kriged && ( /* a fifth group, for kriging only: blank = fitted to the composites when it runs */
           <TuneGroup title={tr("Variogram")}>

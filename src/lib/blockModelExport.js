@@ -265,7 +265,7 @@ export function blockModelParamLines(model, names = "datamine") { // names: the 
   if (hasUnmeasured(model.cells)) lines.push(`INSIDE_LIMIT: ${INSIDE_TEXT}`); // #5906
   if (model.supportCutoff > 0 && !model.seenBody && /^(mag|grav)$/.test(model.method)) lines.push(`SUPPORT: an older rule, the cell's sensitivity over the best-seen cell's; GeoStrix hides the cells under ${model.supportCutoff}`); // #5877
   if ((model.cells || []).some((c) => typeof c.support === "string")) lines.push(`SUPPORT_CODE: ${Object.entries(SUPPORT_CODES).map(([k, v]) => `${v} = ${k}`).join(", ")}`);
-  if ((model.cells || []).some((c) => c.oneSided === true)) lines.push("ONE_SIDED: 1 = the drill holes within the search are all on one side of the block; a grade-tonnage table of interpolated blocks leaves it out"); // #5522
+  if ((model.cells || []).some((c) => c.oneSided === true)) lines.push("ONE_SIDED: 1 = the samples within the search are all on one side of the block; a grade-tonnage table of interpolated blocks leaves it out"); // #5522
   Object.entries(p).forEach(([k, v]) => {
     if (v == null || typeof v === "object" || k === "maxSamplesPerHole") return; // the per-hole cap: once, as applied (below)
     lines.push(`${k}: ${v}`);
