@@ -12,6 +12,7 @@ import { normalizeCommaDecimals, commaColumns, commaConverter } from "./numberLo
 import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the interface language
 import { stackedHeader } from "./stackedHeader.js"; // TASKS.csv #4146
 import { arrMax } from "./arrayStats.js"; // TASKS.csv #3031
+import { nextTask } from "./compactTable.js"; // TASKS.csv #6102 — a pause, not a timer: a minimized window's timers run about once a second
 import { askConfirm } from "./confirmDialog.js"; // TASKS.csv #3957
 import { sl3ToTable } from "./sl3Table.js"; // TASKS.csv #4060 — Queensland's SL3 'H / D' tables
 import { addMissingHeader } from "./headerlessText.js"; // TASKS.csv #4067 — a table with no header row
@@ -387,7 +388,7 @@ export async function parseTableTextSliced(text, opts = {}) {
     for (const e of r.errors || []) errors.push(typeof e.row === "number" ? { ...e, row: e.row + base } : e);
     for (const row of r.data) data.push(row);
     pos = end;
-    if (pos < t.length) await new Promise((res) => setTimeout(res, 0));
+    if (pos < t.length) await nextTask();
   }
   return tableEpilogue({ data, errors, meta }, t, prep, {});
 }

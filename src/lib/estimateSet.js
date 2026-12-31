@@ -4,6 +4,7 @@
 import { blockModelLattice } from "./estimationMeta.js";
 import { sameLattice, latticeKeyer } from "./densityFromModel.js"; // latticeKeyer: TASKS.csv #4863
 import { valueColumnName } from "./blockModelExport.js"; // #3014 part c
+import { budgetPause } from "./compactTable.js"; // TASKS.csv #6102 — a pause, not a timer: a minimized window's timers run about once a second
 
 export const MAX_SET_ELEMENTS = 8; // the primary and up to seven others: each is a run of its own
 
@@ -48,7 +49,7 @@ export function trimLike(cells, { inShell = null, inArea = null, groundAt = null
 // pass of the solid's inside test (a ray cast per block). The same filter in slices of about `ms` milliseconds, the window painting between them (a pause that
 // answers null when it is not due, as compactTable's budgetPause). The one-pass answer exactly. -> the kept elements
 export async function filterSliced(items, keep, { ms = 12, pause = null, signal = null } = {}) {
-  const out = [], p = pause || (() => { const t0 = performance.now(); let last = t0; return () => (performance.now() - last < ms ? null : new Promise((r) => setTimeout(r, 0)).then(() => { last = performance.now(); })); })();
+  const out = [], p = pause || budgetPause(ms);
   for (let i = 0; i < items.length; i++) {
     if (keep(items[i], i)) out.push(items[i]);
     if ((i & 63) === 63) { const w = p(); if (w) { await w; if (signal?.aborted) { const e = new Error("cancelled"); e.cancelled = true; throw e; } } }

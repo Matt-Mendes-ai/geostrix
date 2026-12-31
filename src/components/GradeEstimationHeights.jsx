@@ -6,6 +6,7 @@ import { surfaceOptionLabels } from "../lib/viewer/surfaceLabels.js";
 import { gridShape } from "../lib/blockReach.js";
 import { heightsOfSurface, heightsOfGround, heightSurfaces, heightsRefusal, placeOnHeights, columnHeights, blocksWithoutHeight, STEEP_DEG } from "../lib/estimationHeights.js";
 import { heightsPrint } from "../lib/heightsPrint.js";
+import { nextTask } from "../lib/compactTable.js"; // TASKS.csv #6102 — a pause, not a timer: a minimized window's timers run about once a second
 
 // from: "" (sea level) | "ground" | "surface:<id>"; samples: every sample of the element, for the count before the run
 export function useEstimationHeights({ from, surfaces, terrain, groundAt, groundSource, samples }) {
@@ -30,7 +31,7 @@ export function useEstimationHeights({ from, surfaces, terrain, groundAt, ground
         points: placed.points, opts: { heights: { level: columns.level } }, member: (pts) => placeOnHeights(pts, at),
         // what the model keeps (params.heightsFrom), once the run's own limits are known. all: every sample; keep: those limits
         async record(all, o, keep) {
-          const { lost, reached } = await blocksWithoutHeight(all, { ...o, bounds, cellSize, level: columns.level }, keep, () => new Promise((r) => setTimeout(r, 0)));
+          const { lost, reached } = await blocksWithoutHeight(all, { ...o, bounds, cellSize, level: columns.level }, keep, nextTask);
           return { from, name, print: this.print, samples: all.length, samplesLeftOut: out, ...(placed.many ? { samplesUnderAFold: placed.many } : {}), blocksWithoutHeight: lost, blocksInReach: reached, ...(columns.steep ? { steeperThan45: +(columns.steep / withOne).toFixed(3) } : {}) };
         },
         print: heightsPrint(from, { surfaces, terrain }),

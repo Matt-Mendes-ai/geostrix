@@ -7,6 +7,7 @@ import { buildMeshQuery, isPointInsideMesh, isMeshClosed } from "../lib/meshQuer
 import { meshVolume } from "../lib/unitVolumes.js"; // TASKS.csv #4232 (10)
 import { validateSolidAsync } from "../lib/solidValidateClient.js"; // TASKS.csv #860, #3791 — the solid's check in a worker, kept for the session
 import { compositeDownholeSliced, samplePointsSliced } from "../lib/compositeSliced.js"; // TASKS.csv #3105 — compositing in slices of holes; placing: #3111
+import { nextTask } from "../lib/compactTable.js"; // TASKS.csv #6102 — a pause, not a timer: a minimized window's timers run about once a second
 import { rawSampleIntervals, capAudit, lengthWeightedPercentile, gradeUnitLabel, resolvedSegments } from "../lib/geochem.js"; // gradeUnitLabel: #2218; // rawSampleIntervals: #571; lengthWeightedPercentile: #1573
 import { useCapAudit } from "./CapAuditHint.jsx"; // TASKS.csv #533
 import MetalAtRiskTable from "./MetalAtRiskTable.jsx"; // TASKS.csv #5779 — in view before the run
@@ -688,7 +689,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
           intervals = raw.intervals;
           rawStats = raw.stats;
         }
-        await new Promise((r) => setTimeout(r, 0)); // TASKS.csv #3060 — compositing, placing the points and the unsampled metres were one ~1 s task: the window paints between them
+        await nextTask(); // TASKS.csv #3060 — compositing, placing the points and the unsampled metres were one ~1 s task: the window paints between them
         let { points, dropped, clamped, beyondTrace } = await samplePointsSliced(intervals, collars, survey, desurveyHole, desurveyMethod); // #135; in slices of holes: #3111 (#3105's follow-up)
         // TASKS.csv #2721 — each composite's share of its metres filled from the picked log (its value is partly the log's)
         const logFills = uns.mode === "log" ? (filled.fills || []).filter((f) => f.unsampledFill === "log") : [];
@@ -741,7 +742,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
           if (nn.length) supportRef = Math.max(2 * nn[nn.length >> 1], 2 * Math.max(cell3.dx, cell3.dy, cell3.dz));
         }
         const ac = new AbortController(); abortRef.current = ac;
-        await new Promise((r) => setTimeout(r, 0)); // #3060
+        await nextTask(); // #3060
         // TASKS.csv #2596 (review #2486, WA lithium) — every hole's drilled metres with no sample of this element (barren-filled metres count
         // as sampled: #2417), so each block can be flagged when such a metre is nearer to it than its nearest sample
         const unsampledPointsFor = (rows, el, u) => { // #3014 — per element: a set's members get their own
@@ -755,7 +756,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
           return unsampledDrillPoints(traces, sampled, step, { xmin: bounds.xmin - pad, xmax: bounds.xmax + pad, ymin: bounds.ymin - pad, ymax: bounds.ymax + pad, zmin: bounds.zmin - pad, zmax: bounds.zmax + pad });
         };
         const unsPts = unsampledPointsFor(runAssays, symbol, unit);
-        await new Promise((r) => setTimeout(r, 0)); // #3060
+        await nextTask(); // #3060
         // #3014 — the grid, search and domain rule, shared by a set's members
         const trendOpts = trend ? { basis: trendBasis(trend), scales: trendSearchScales(trend) } : null;
         const baseOpts = {
@@ -911,7 +912,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
           est.blocksEstimated = est.cells.length;
           est.cutOutsideArea = outsideArea;
         }
-        await new Promise((r) => setTimeout(r, 0)); // TASKS.csv #3060 — the ground cut (a terrain lookup per block) is a task of its own
+        await nextTask(); // TASKS.csv #3060 — the ground cut (a terrain lookup per block) is a task of its own
         // TASKS.csv #3589 (Macpass Tom West: 195 drilled blocks dropped as 'above the ground' by the collar surface through the adit's collars) —
         // the collar surface, an estimate of the ground, is raised over the samples above it as the grade shell's is (#3580, lib/groundNotBelowSamples.js):
         // the block that holds one is not taken for air, unless its centre is above that hole's own collar (#5520). A terrain is not changed.
@@ -963,24 +964,24 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
         }
         // TASKS.csv #1735 (review #1645, Copley) — the highest composites with no estimated block within a cell of them: the
         // two-hole rule left the only Cu intercept without a block and put the copper 90-110 m away
-        await new Promise((r) => setTimeout(r, 0)); // TASKS.csv #2547 — the checks after the worker answers run as separate tasks, so the window paints between them
+        await nextTask(); // TASKS.csv #2547 — the checks after the worker answers run as separate tasks, so the window paints between them
         est.topUnsupported = topCompositesWithoutBlocks(points, est.cells, Math.max(cell3.dx, cell3.dy, cell3.dz), { bounds }); // #2418: the real cell; bounds: #2456
         { let all = 0, out = 0; for (const c of est.cells) { const m = Math.max(0, c.value) * c.dx * c.dy * c.dz; all += m; if (c.beyond) out += m; } est.beyondShare = all > 0 ? out / all : 0; } // #2417 — metal share above / below every informing sample
         { let all = 0, near = 0, nb = 0; for (const c of est.cells) { const m = Math.max(0, c.value) * c.dx * c.dy * c.dz; all += m; if (c.nearUnsampled) { near += m; nb++; } } est.nearUnsampledShare = all > 0 ? near / all : 0; est.nearUnsampledCount = nb; } // #2596 — the kept blocks
         if (logFills.length) { let all = 0, lg = 0; for (const c of est.cells) { const m = Math.max(0, c.value) * c.dx * c.dy * c.dz; all += m; lg += m * (c.fromLog || 0); } est.fromLogShare = all > 0 ? lg / all : 0; } // #2721
-        await new Promise((r) => setTimeout(r, 0)); // #2547
+        await nextTask(); // #2547
         est.belowDrilling = belowDrilling(est.cells, points, Number(searchRadius) || 0); // TASKS.csv #2546
         // TASKS.csv #3060 — the check against the NN model and the first swath (Easting) worked out here, a task each, so the result's first
         // render reads them (lib/estimateCheck.js keeps them) instead of joining every block inside it
         const nnCheck = method === "nn" ? est.cells : nnEst.checkColumns;
-        await new Promise((r) => setTimeout(r, 0));
+        await nextTask();
         // TASKS.csv #3784 — what qualifies the tonnage, kept on the model for Grade-tonnage: the check against the NN model, the composites' grades,
         // and how few composites carry the metal (project data: English)
         { const ck = estimateCheck(est.cells, nnCheck, points);
           const mean = meanRecord(ck); if (mean) params.estimateCheck = mean;
           Object.assign(params, metalRecord(symbol, estPts, est.carry, carryInside && shellInfo?.name)); }
-        await new Promise((r) => setTimeout(r, 0)); swath(est.cells, nnCheck, points, "x");
-        await new Promise((r) => setTimeout(r, 0)); 
+        await nextTask(); swath(est.cells, nnCheck, points, "x");
+        await nextTask(); 
         // TASKS.csv #3014 — the set's other elements: the same grid (bounds, cell size and budget: the same lattice), search, trend and domain
         // rule. Each is composited on its own (a sample missing the element is left out for it), takes the unsampled-metres choice saved for it
         // here (else left out), its own top cut (#3271: its P99 when its CV is over 150 %, as shown and edited in the dialog), and kriging fits
@@ -991,7 +992,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
         for (let k = 0; k < others.length; k++) {
           const { el, u, unsM, fm, mCap, mp, mUns, msh, mCov, mBare /* #5543 */, mOutside } = prep[k]; // #3163 — composited and placed before the primary's run; msh: its restricting solid (#3802)
           setStage(el);
-          await new Promise((r) => setTimeout(r, 0));
+          await nextTask();
           if (!mp.length) { members.push({ ...memberSummary(el, u, [], 0), cells: [], cap: mCap }); continue; }
           const j = sharedIdx.indexOf(k); // #3163 — estimated in the primary's search
           const mMethod = memberMethodOf(el); // #3164 — its own method, or the primary's
@@ -1010,14 +1011,14 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
           const t = await trimLikeSliced(me.cells, { inShell: msh ? msh.inShell : inShell, inArea, groundAt: cutGround }, { signal: ac.signal }); // #3589; sliced: #3791: the same raised ground
           // #3271 — the member's own check: composites, nearest neighbour and estimate means over its blocks
           const mNn = mMethod === "nn" /* #3164 */ ? null : j >= 0 ? { checkColumns: nnEst.memberCheckColumns[j] } /* #3163 */ : await runEstimation("block", mp, nnOpts, { signal: ac.signal, checkOnly: true });
-          await new Promise((r) => setTimeout(r, 0));
+          await nextTask();
           const mCheck = t.cells.length ? estimateCheck(t.cells, mNn ? mNn.checkColumns : t.cells, mp) : null;
-          await new Promise((r) => setTimeout(r, 0));
+          await nextTask();
           const mFar = j >= 0 && !msh?.own ? params.farShare : farRecord(farShares(t.cells, mp, searchFrom?.medianM)?.all, searchFrom?.medianM).farShare, mPierced = j >= 0 ? params.drilledBlocks : me.piercedBlocks && drilledRecord(me.piercedBlocks); // #6077 — in the primary's search: the same samples and blocks
           const mAudit = mCap != null ? capAudit(srcAssays, el, u, elementUnits, mCap) : null;
           let supportCounts = me.supportCounts, dominated = me.dominatedCells;
           if (t.dropped) { const rt = retallyKeptCells(t.cells, { method: mMethod /* #3164 */, supportCounts, dropUnsupported: !!inShell }); if (rt.supportCounts) supportCounts = rt.supportCounts; dominated = rt.dominatedCells; }
-          await new Promise((r) => setTimeout(r, 0));
+          await nextTask();
           const mKept = cutGround && cutGround !== groundAt ? t.cells.reduce((n, c) => n + (isAir(c.z, groundAt(c.x, c.y)) ? 1 : 0), 0) : 0;
           const mParams = { ...params };
           for (const key of MEMBER_OWN_KEYS) delete mParams[key];

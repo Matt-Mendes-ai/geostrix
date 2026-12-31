@@ -36,6 +36,7 @@ import { gradeSpread } from "./suspectGrades.js"; // TASKS.csv #5531
 import { ivKey } from "./depthKey.js"; // TASKS.csv #5745
 import { farCollars, projectedProject } from "./degreeCoords.js"; // TASKS.csv #5593
 import { xyLookLikeDegrees } from "./stationDegrees.js";
+import { nextTask } from "./compactTable.js"; // TASKS.csv #6102 — a pause, not a timer: a minimized window's timers run about once a second
 
 // TASKS.csv #2939 — a hole's direction as a unit vector (E, N, up) from its azimuth and dip below the horizontal (up: an uphole), and the
 // angle between two such directions in degrees
@@ -901,10 +902,10 @@ export function runDataQCSliced(args, { sliceMs = 12, onProgress = null, cancell
         let r;
         const work = () => { do { r = g.next(); if (r.value && !r.done) onProgress?.(r.value); } while (!r.done && performance.now() < end); };
         if (english) inEnglish(work); else work(); // within one slice, so nothing is drawn in between
-        if (r.done) resolve(r.value); else setTimeout(slice, 0);
+        if (r.done) resolve(r.value); else nextTask().then(slice);
       } catch (e) { reject(e); }
     };
-    setTimeout(slice, 0);
+    nextTask().then(slice);
   });
 }
 

@@ -20,6 +20,7 @@ import { capFieldAtColumns, sumInsideShell } from "../groundCap.js";
 import { samplesInsideShell } from "../shellSupport.js";
 import { farFromSamples } from "../haloSupport.js";
 import { gridShape } from "../blockReach.js";
+import { nextTask } from "../compactTable.js"; // TASKS.csv #6102 — a pause, not a timer: a minimized window's timers run about once a second
 import { reachCutField } from "./shellPlane.js"; // TASKS.csv #3655
 import { holeRuns, bodyHoles, trimOneHoleBodies, dropEmptyBodies } from "./shellBodies.js"; // TASKS.csv #3785; trimOneHoleBodies: #3876; dropEmptyBodies: #5852
 import { cleanField, coarsenFactor, coarsenField, taubinSmooth } from "./shellEnvelope.js"; // TASKS.csv #3673
@@ -107,7 +108,7 @@ export function shellPost(grid, post) {
 
 // the ground per column of the lattice a dense grid over `bounds` at `cellSize` will have (estimation.js: gridShape, origin at the lower bound plus
 // half a cell), in slices of `slice` columns with the window painting between them. groundAt(x, y) -> elevation or NaN. -> Float64Array(nx * ny)
-export async function groundColumns(groundAt, bounds, cellSize, { slice = 20000, pause = () => new Promise((r) => setTimeout(r, 0)) } = {}) {
+export async function groundColumns(groundAt, bounds, cellSize, { slice = 20000, pause = nextTask } = {}) {
   const { dx, dy, nx, ny } = gridShape(bounds, cellSize), ox = bounds.xmin + 0.5 * dx, oy = bounds.ymin + 0.5 * dy;
   const G = new Float64Array(nx * ny);
   for (let at = 0; at < nx * ny; at++) {

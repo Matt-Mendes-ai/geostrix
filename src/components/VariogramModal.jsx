@@ -7,6 +7,7 @@ import { makeVariogramClient } from "../lib/variogramClient.js"; // TASKS.csv #3
 import { Play } from "./icons.js";
 import { gradeUnitLabel } from "../lib/geochem.js";
 import { compositeDownholeSliced, samplePointsSliced } from "../lib/compositeSliced.js"; // TASKS.csv #3111 — compositing and placing in slices of holes // gradeUnitLabel: #2429
+import { nextTask } from "../lib/compactTable.js"; // TASKS.csv #6102 — a pause, not a timer: a minimized window's timers run about once a second
 import { heightsPrint } from "../lib/heightsPrint.js"; // TASKS.csv #5543
 import { sendVariogramToEstimation, sendFlatSearchToEstimation, anisotropyFromFits, rememberAnisotropy, forgetAnisotropy, anisotropyPopulationKey, keepAnisotropyFit } from "../lib/estimateMemory.js"; // TASKS.csv #3273; the rest: #3079 / #3080; population: #4850
 import { excludeQAQC, labAssays } from "../lib/qaqc.js"; // TASKS.csv #266 — same QAQC exclusion the estimator uses; labAssays: #1744
@@ -193,7 +194,7 @@ export default function VariogramModal({ assays: assaysAll, assayElements, layer
             domainRows: domainChoice ? domainChoice.rows : null, // #1571
           });
           if (!intervals.length) return { filled, intervals };
-          await new Promise((r) => setTimeout(r, 0));
+          await nextTask();
           const { points: placed3d, dropped: dropped3d } = await samplePointsSliced(intervals, collars, survey, desurveyHole, desurveyMethod); // #135
           // TASKS.csv #1843 — Downhole only needs depths: the holes that could not be placed in 3D are placed by depth along the hole
           const byDepth = holeMode === "downhole" ? downholeLinePoints(intervals, new Set(placed3d.map((p) => p.hole_id))) : { points: [], holes: 0 };

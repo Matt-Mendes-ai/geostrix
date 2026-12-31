@@ -5,8 +5,7 @@
 import { parseAssayValue, isBlankAssayCell, isOverLimitCode, isNoDataCode, isElementColumn, isResultValue, limitOfCounts } from "./geochem.js"; // isNoDataCode: #2336; isResultValue: #3213
 import { splitAssay } from "./assayCells.js"; // TASKS.csv #5851
 import { gradeSpread } from "./suspectGrades.js"; // TASKS.csv #5531
-
-const yieldToWindow = () => new Promise((resolve) => setTimeout(resolve, 0));
+import { nextTask } from "./compactTable.js"; // TASKS.csv #6102 — a pause, not a timer: a minimized window's timers run about once a second
 
 // rows x headers -> Map(header -> { max, negs: [negative values], zeros, blank: Uint8Array(rows) }), or null when cancelled.
 // max is the column's largest positive value (#1648); a zero is any cell that reads as 0 ("0", "<0" -> 0 / 2), as the dialog
@@ -36,7 +35,7 @@ export async function scanAssayColumns(rows, headers, { chunk = 25000, onProgres
     }
     if (end < n) {
       onProgress?.(end / n);
-      await yieldToWindow();
+      await nextTask();
       if (isCancelled?.()) return null;
     }
   }
@@ -109,7 +108,7 @@ export async function elementColumnStats(rows, headers, { chunk = 25000, onProgr
         if (isResultValue(v)) { const s = st[j]; s.n++; if (v > s.max) s.max = v; } // #3213 — as pickElementColumns: a -999 code is no result
       }
     }
-    if (end < n) { onProgress?.(end / n); await yieldToWindow(); }
+    if (end < n) { onProgress?.(end / n); await nextTask(); }
   }
   return new Map(hs.map((h, j) => [h, st[j]]));
 }

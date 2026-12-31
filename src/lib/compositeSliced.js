@@ -5,9 +5,9 @@
 // batches; a domain log is handed to each batch for its own holes only.
 import { compositeDownhole } from "./geochem.js";
 import { samplePointsFromIntervals } from "./estimation.js"; // #3111 — the placing, sliced the same way
+import { nextTask } from "./compactTable.js"; // TASKS.csv #6102 — a pause, not a timer: a minimized window's timers run about once a second
 
 const holeOrder = (a, b) => (a < b ? -1 : a > b ? 1 : 0); // compositeDownhole's own comparison of hole ids
-const nextTask = () => new Promise((r) => setTimeout(r, 0));
 
 export async function compositeDownholeSliced(assays, symbol, unit, elementUnits, opts = {}, { rowsPerSlice = 20000, yieldFn = nextTask, signal = null } = {}) {
   const byHole = new Map();

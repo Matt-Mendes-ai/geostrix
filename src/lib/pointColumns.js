@@ -2,6 +2,8 @@
 // cost the main thread about 0.9 s per run, twice (the estimate and its nearest-neighbour check). Numbers go as Float64Arrays (with a mask
 // where a value was null), anything else as a plain array per field; the worker rebuilds the same objects. Kept per points array, so the
 // second run reuses the first packing. Pure.
+import { nextTask } from "./compactTable.js"; // TASKS.csv #6102 — a pause, not a timer: a minimized window's timers run about once a second
+
 const packed = new WeakMap();
 
 // TASKS.csv #3389 — a column of strings (hole_id, a domain code) goes as a table of its distinct values and an Int32Array of codes (-1: the field is
@@ -50,7 +52,7 @@ const addKeys = (points, a, e, keys) => { for (let i = a; i < e; i++) for (const
 const scanSlice = (points, k, a, e, state) => { for (let i = a; i < e; i++) { const v = points[i][k]; if (v == null) { state.anyNull = true; continue; } if (typeof v !== "number") { state.numeric = false; return; } } };
 const fillNum = (points, k, col, mask, a, e) => { for (let i = a; i < e; i++) { const v = points[i][k]; if (v == null) { col[i] = NaN; mask[i] = v === undefined ? 2 : 1; } else col[i] = v; } };
 const fillAny = (points, k, col, a, e) => { for (let i = a; i < e; i++) col.push(points[i][k]); };
-export async function packPointsSliced(points, { pause = () => new Promise((r) => setTimeout(r, 0)), budgetMs = 12, sliceRows = 8000, signal = null } = {}) {
+export async function packPointsSliced(points, { pause = nextTask, budgetMs = 12, sliceRows = 8000, signal = null } = {}) {
   if (packed.has(points)) return packed.get(points);
   const n = points.length;
   let last = performance.now();

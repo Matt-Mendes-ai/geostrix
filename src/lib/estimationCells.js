@@ -1,8 +1,10 @@
 // TASKS.csv #661 — a block model's cells as typed COLUMNS, the form the estimation worker hands back. Building one
 // object per block in the worker and then structured-cloning them to the window cost 243-295 bytes per block in EACH
 // (worker and renderer) plus ~5 s of cloning per million blocks; the columns are ~53 bytes per block and are
-// transferred, not copied. The window then builds the cell objects the rest of the app reads, once. No imports, so
-// the window does not load the estimator to read a result.
+// transferred, not copied. The window then builds the cell objects the rest of the app reads, once. It imports only the
+// pause, so the window does not load the estimator to read a result.
+import { nextTask } from "./compactTable.js"; // TASKS.csv #6102 — a pause, not a timer: a minimized window's timers run about once a second
+
 export const SUPPORT_BY_CODE = ["unsupported", "extrapolated", "interpolated"]; // estimation.js SUPPORT_CODES, inverted
 
 // cols: { n, dx, dy, dz, x, y, z, value (Float64Array), nSamples, nHoles (Uint16Array),
@@ -14,7 +16,7 @@ export function cellsFromColumns(cols) {
 }
 // TASKS.csv #3060 — the same cells, built in slices of `slice` blocks with a yield between them, so a whole-field result (627,000 blocks:
 // 0.5 s in one task) does not freeze the window. `signal` aborted: rejects with .cancelled, like runEstimation.
-export async function cellsFromColumnsSliced(cols, { slice = 40000, signal = null, pause = () => new Promise((r) => setTimeout(r, 0)) } = {}) {
+export async function cellsFromColumnsSliced(cols, { slice = 40000, signal = null, pause = nextTask } = {}) {
   const cells = new Array(cols.n);
   for (let a = 0; a < cols.n; a += slice) {
     if (signal?.aborted) throw Object.assign(new Error("Cancelled."), { cancelled: true });
