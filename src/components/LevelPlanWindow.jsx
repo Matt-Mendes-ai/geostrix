@@ -66,6 +66,7 @@ function saveLevelPlanSize(w, h) { try { localStorage.setItem(LP_SIZE_KEY, JSON.
 
 // leftOut (#3029): holes whose collar elevation is suspect (#3004), left out of the RL range; said beside the slider
 // TASKS.csv #3064 — the plan before the first build: nothing in it
+const HALO = { stroke: "#ffffff", strokeWidth: 2.5, paintOrder: "stroke" }; // TASKS.csv #5877 — what is drawn over a solid model: a white edge, as the hole ids have
 const emptyPlan = ({ rl, half }) => ({ rl: Number(rl), half: Number(half), holes: [], intervals: [], assayLegends: {}, points: [], structures: [], voxelSlices: [], surfaceCuts: [], planned: [], legendItems: [] });
 
 export default function LevelPlanWindow({ planCtx, zRange, defaultRl, onClose, onSaveBoundary, onAddToLayout, leftOut = 0 }) {
@@ -316,16 +317,17 @@ export default function LevelPlanWindow({ planCtx, zRange, defaultRl, onClose, o
   const inputs = ctxRef.current(), countsRoom = 330 + ((inputs.voxelModels || []).length ? 105 : 0) + (Object.keys(inputs.implicitMeshes || {}).length ? 115 : 0);
   const figure = (
         <svg ref={svgRef} width={W} height={H} viewBox={`0 0 ${W} ${H}`} fontFamily="'Segoe UI', system-ui, Arial, sans-serif" role="img" aria-label={tr("Level plan at {rl} m", { rl })} onClick={onClick} onMouseDown={onDown} onMouseMove={onMove} onMouseUp={onUp} onDoubleClick={() => !drawing && setView(null)} style={{ display: "block", background: "#ffffff", border: "1px solid var(--color-border)", borderRadius: 6, cursor: drawing ? "crosshair" : "grab", position: "absolute", left: 0, top: 0 }}>
-          {/* grid */}
-          {gx.map((x) => <g key={`gx${x}`}><line x1={X(x)} y1={PAD / 2} x2={X(x)} y2={H - PAD / 2} stroke="#eceef2" />{eastingShown(x, gridStep) && <text x={X(x)} y={H - 6} fontSize="10" fill="#7a8494" textAnchor="middle">{Math.round(x)}E</text>}</g>)}
-          {gy.map((y) => <g key={`gy${y}`}><line x1={PAD / 2} y1={Y(y)} x2={W - PAD / 2} y2={Y(y)} stroke="#eceef2" /><text x={4} y={Y(y) - 3} fontSize="10" fill="#7a8494">{Math.round(y)}N</text></g>)}
           <g key={`plan${dataKey}`}>{/* #2929 — one build's layers, replaced whole on an RL change */}
-          {/* block-model cells at the RL */}
+          {/* block-model cells at the RL: solid, as in the 3D View and a section (#5877) */}
           {bands.length > 0 && <defs dangerouslySetInnerHTML={{ __html: patternSvg(stripeId) }} />}{/* #5877 */}
-          {data.voxelSlices.map((v) => <g key={v.id}>{v.rects.map((r, i) => !r.band && <rect key={i} x={X(r.x0)} y={Y(r.y1)} width={(r.x1 - r.x0) * s + 0.4} height={(r.y1 - r.y0) * s + 0.4} fill={r.color} opacity={0.55} />)}
-            {v.rects.some((r) => r.band) && <g opacity={0.55}>{/* the grey solid over the colour, then both see-through */}{v.rects.map((r, i) => r.band && <rect key={i} x={X(r.x0)} y={Y(r.y1)} width={(r.x1 - r.x0) * s + 0.4} height={(r.y1 - r.y0) * s + 0.4} fill={r.band} />)}<path data-stripes="" fill={`url(#${stripeId})`} pointerEvents="none" d={v.rects.filter((r) => r.band).map((r) => `M${X(r.x0).toFixed(1)} ${Y(r.y1).toFixed(1)}H${X(r.x1).toFixed(1)}V${Y(r.y0).toFixed(1)}H${X(r.x0).toFixed(1)}Z`).join("")} /></g>}</g>)}
+          {data.voxelSlices.map((v) => <g key={v.id}>{v.rects.map((r, i) => !r.band && <rect key={i} x={X(r.x0)} y={Y(r.y1)} width={(r.x1 - r.x0) * s + 0.4} height={(r.y1 - r.y0) * s + 0.4} fill={r.color} />)}
+            {v.rects.some((r) => r.band) && <g>{v.rects.map((r, i) => r.band && <rect key={i} x={X(r.x0)} y={Y(r.y1)} width={(r.x1 - r.x0) * s + 0.4} height={(r.y1 - r.y0) * s + 0.4} fill={r.band} />)}<path data-stripes="" fill={`url(#${stripeId})`} pointerEvents="none" d={v.rects.filter((r) => r.band).map((r) => `M${X(r.x0).toFixed(1)} ${Y(r.y1).toFixed(1)}H${X(r.x1).toFixed(1)}V${Y(r.y0).toFixed(1)}H${X(r.x0).toFixed(1)}Z`).join("")} /></g>}</g>)}
+          {/* grid: over the solid model (#5877) */}
+          {gx.map((x) => <g key={`gx${x}`}><line x1={X(x)} y1={PAD / 2} x2={X(x)} y2={H - PAD / 2} stroke="#eceef2" />{eastingShown(x, gridStep) && <text x={X(x)} y={H - 6} fontSize="10" fill="#7a8494" textAnchor="middle" {...HALO}>{Math.round(x)}E</text>}</g>)}
+          {gy.map((y) => <g key={`gy${y}`}><line x1={PAD / 2} y1={Y(y)} x2={W - PAD / 2} y2={Y(y)} stroke="#eceef2" /><text x={4} y={Y(y) - 3} fontSize="10" fill="#7a8494" {...HALO}>{Math.round(y)}N</text></g>)}
           {/* model surfaces / solids cut by the plane */}
           {data.surfaceCuts.map((sc) => <g key={sc.id}>{sc.segs.map((g, i) => <line key={i} x1={X(g[0])} y1={Y(g[1])} x2={X(g[2])} y2={Y(g[3])} stroke={sc.color} strokeWidth={2} />)}</g>)}
+          {data.voxelSlices.length > 0 && idLabels && <path data-leader-edges="" d={idLabels.placed.filter((l) => l.leaderFrom).map((l) => `M${f1(l.leaderFrom.x)} ${f1(l.leaderFrom.y)}L${f1(l.x)} ${f1(l.y - 4)}`).join("")} stroke="#ffffff" strokeWidth={2.6} fill="none" />}{/* #5877 */}
           {/* hole context (whole trace, faint) and collars */}
           {dw.ctx && <path d={dw.ctx} stroke="#c9ced6" strokeWidth={1} fill="none" />}
           {dw.collars && <path d={dw.collars} stroke="#9aa3b0" strokeWidth={3.6} strokeLinecap="round" fill="none" />}{/* r 1.8 dots */}
@@ -346,7 +348,7 @@ export default function LevelPlanWindow({ planCtx, zRange, defaultRl, onClose, o
             return <g key={`s${i}`} stroke={st.color} strokeWidth={1.6}><line x1={X(sym.strike[0])} y1={Y(sym.strike[1])} x2={X(sym.strike[2])} y2={Y(sym.strike[3])} /><line x1={X(sym.tick[0])} y1={Y(sym.tick[1])} x2={X(sym.tick[2])} y2={Y(sym.tick[3])} /><title>{`${st.hole_id} @ ${st.depth} m — ${st.label}, ${Math.round(st.dip)}° → ${Math.round(st.dipDir)}°`}</title></g>;
           })}
           {/* planned holes */}
-          {data.planned.map((p) => <g key={`pl${p.name}`}><path d={path(p.context)} stroke={colors.planned} strokeWidth={1} strokeDasharray="4 3" fill="none" opacity={0.6} />{p.lines.map((l, i) => <path key={i} d={path(l)} stroke={colors.planned} strokeWidth={plannedStroke(2.4, p.width)} strokeDasharray={plannedDash([5, 3], 2.4, p.width)} fill="none" /* #4165 */ />)}{p.pierce.map((pc, i) => <g key={`pp${i}`}><rect x={X(pc.x) - 4} y={Y(pc.y) - 4} width={8} height={8} fill="#ffffff" stroke={colors.planned} strokeWidth={1.6} /><title>{tr("Planned {name}: pierces {rl} m at {md} m", { name: p.name, rl, md: pc.md.toFixed(1) })}</title></g>)}{labels && p.pierce[0] && <text x={X(p.pierce[0].x) + 6} y={Y(p.pierce[0].y) + 3} fontSize="10" fill={colors.planned}>{p.name}</text>}</g>)}
+          {data.planned.map((p) => <g key={`pl${p.name}`}><path d={path(p.context)} stroke={colors.planned} strokeWidth={1} strokeDasharray="4 3" fill="none" opacity={0.6} />{p.lines.map((l, i) => <path key={i} d={path(l)} stroke={colors.planned} strokeWidth={plannedStroke(2.4, p.width)} strokeDasharray={plannedDash([5, 3], 2.4, p.width)} fill="none" /* #4165 */ />)}{p.pierce.map((pc, i) => <g key={`pp${i}`}><rect x={X(pc.x) - 4} y={Y(pc.y) - 4} width={8} height={8} fill="#ffffff" stroke={colors.planned} strokeWidth={1.6} /><title>{tr("Planned {name}: pierces {rl} m at {md} m", { name: p.name, rl, md: pc.md.toFixed(1) })}</title></g>)}{labels && p.pierce[0] && <text x={X(p.pierce[0].x) + 6} y={Y(p.pierce[0].y) + 3} fontSize="10" fill={colors.planned} {...HALO}>{p.name}</text>}</g>)}
           {/* pierce points */}
           <g onMouseMove={(e) => { const q = svgXY(e), it = dw.pierce[dw.findPc(q.x, q.y, 6)]; if (!it) return; const { h, pc } = it; hoverTitle(e.target, [tr("{hole_id} pierces {rl} m at {md} m", { hole_id: h.hole_id, rl, md: pc.md.toFixed(1) }), ...(pc.logs || []).filter((l) => !l.layer?.startsWith("assay:")).map((l) => l.label), ...(pc.assays || [])].join("\n")); }}>
             {/* filled with the chosen log's colour at the RL (white: not logged there) */}
@@ -362,10 +364,10 @@ export default function LevelPlanWindow({ planCtx, zRange, defaultRl, onClose, o
           {pts.length > 0 && <path d={path(hover && drawing ? [...pts, hover] : pts) + (pts.length > 2 && !drawing ? " Z" : "")} stroke="#d1495b" strokeWidth={1.8} fill="rgba(209,73,91,0.08)" />}
           {pts.map((p, i) => <circle key={`d${i}`} cx={X(p[0])} cy={Y(p[1])} r={2.6} fill="#d1495b" />)}
           {/* title, north arrow, scale bar */}
-          <text x={PAD / 2} y={16} fontSize="13" fontWeight="600" fill="#1a2028">{tr("Level plan RL {rl} m (slab ±{half} m)", { rl: data.rl, half: data.half }) /* #2518: the plan drawn, not the box being typed */}</text>
-          {figureWarning() && <text data-wrong-paths="" x={PAD / 2} y={30} fontSize="11" fill="#8a5a00">{figureWarning()}</text>}{/* #5393 */}
-          <g transform={`translate(${W - 26},${PAD + 6})`}><path d="M0,-14 L6,6 L0,2 L-6,6 Z" fill="#1a2028" /><text x={0} y={18} fontSize="11" fontWeight="700" textAnchor="middle" fill="#1a2028">N</text></g>
-          <g transform={`translate(${W - PAD - barM * s},${H - 22})`}><rect width={barM * s} height={5} fill="#1a2028" /><rect width={(barM * s) / 2} height={5} fill="#ffffff" stroke="#1a2028" strokeWidth={0.8} /><text x={(barM * s) / 2} y={-3} fontSize="10" textAnchor="middle" fill="#1a2028">{otherUnit(barM) /* #5366 */ || `${barM} m`}</text></g>
+          <text x={PAD / 2} y={16} fontSize="13" fontWeight="600" fill="#1a2028" {...HALO}>{tr("Level plan RL {rl} m (slab ±{half} m)", { rl: data.rl, half: data.half }) /* #2518: the plan drawn, not the box being typed */}</text>
+          {figureWarning() && <text data-wrong-paths="" x={PAD / 2} y={30} fontSize="11" fill="#8a5a00" {...HALO}>{figureWarning()}</text>}{/* #5393 */}
+          <g transform={`translate(${W - 26},${PAD + 6})`}><path d="M0,-14 L6,6 L0,2 L-6,6 Z" fill="#1a2028" {...HALO} /><text x={0} y={18} fontSize="11" fontWeight="700" textAnchor="middle" fill="#1a2028" {...HALO}>N</text></g>
+          <g transform={`translate(${W - PAD - barM * s},${H - 22})`}><rect width={barM * s} height={5} fill="#1a2028" {...HALO} /><rect width={(barM * s) / 2} height={5} fill="#ffffff" stroke="#1a2028" strokeWidth={0.8} /><text x={(barM * s) / 2} y={-3} fontSize="10" textAnchor="middle" fill="#1a2028" {...HALO}>{otherUnit(barM) /* #5366 */ || `${barM} m`}</text></g>
         </svg>
   );
   const screen = () => (
