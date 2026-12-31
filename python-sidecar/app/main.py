@@ -404,6 +404,9 @@ def _validate_dcip3d(req):
     u_ip = req.get("ipUse")
     if u_ip is not None and (not isinstance(u_ip, list) or len(u_ip) != len(r) or not all(isinstance(v, bool) for v in u_ip) or not any(u_ip)):
         raise HTTPException(400, "ipUse must hold true / false per reading, with at least one true.")
+    start = req.get("ipStart")  # TASKS.csv #6113 — optional, mV/V: where the chargeability starts in place of the readings' median
+    if start is not None and (isinstance(start, bool) or not isinstance(start, (int, float)) or not 0 < start <= 1000):
+        raise HTTPException(400, "ipStart must be above 0 and at most 1000 mV/V.")
     t = req.get("lineTest")  # TASKS.csv #6112 — optional: each line's chargeability left out in turn (dcip3d.py line_test)
     if t is not None:
         on, hide = (t.get("lineOf"), t.get("hide")) if isinstance(t, dict) else (None, None)

@@ -203,7 +203,7 @@ export function ipFitOf(result) {
 export function ipFitStored(result) { const f = ipFitOf(result); delete f.shown; return f; }
 // #5978 — what a record keeps of an IP fit: also the readings it was judged on and how many had no chargeability to use
 const ipFitCount = (result) => { const target = ipTarget(result), left = Math.round(result.target - target); return { target, ...(left > 0 ? { readingsLeftOut: left } : {}) }; };
-export const ipFitRecord = (result) => ({ phiD: result.ip.phi_d, ...ipFitCount(result), iterations: result.ip.iterations, ...(result.ip.zeroModel ? { zeroModel: { phiD: result.ip.zeroModel.phi_d, readingsZero: result.ip.zeroModel.readingsZero } } : {}), ...ipFitStored(result) }); // zeroModel: #5986
+export const ipFitRecord = (result) => ({ phiD: result.ip.phi_d, ...ipFitCount(result), iterations: result.ip.iterations, ...(result.ip.zeroModel ? { zeroModel: { phiD: result.ip.zeroModel.phi_d, readingsZero: result.ip.zeroModel.readingsZero } } : {}), ...(result.ip.start ? { startValue: result.ip.start.value, startFrom: "median of the readings used" } : {}), ...ipFitStored(result) }); // zeroModel: #5986; startValue: #6113, in the readings' unit
 
 // TASKS.csv #775 — SimPEG's magnetic tutorials: "a constant floor of 2 % of the maximum |TMI|, percent uncertainties
 // avoided". Shown as a HINT beside the field, never filled in (#564: nothing physical is defaulted). The anomaly is

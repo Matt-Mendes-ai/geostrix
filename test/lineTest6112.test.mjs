@@ -8,6 +8,7 @@ import { alongLine, hasLineTest, lineTestCsv, lineTestOf, lineTestRecord, lineTe
 import { compactVoxelModels, expandVoxelModels } from "../src/lib/projectFields.js";
 import { reciprocalModel } from "../src/lib/reciprocalModel.js";
 import { f32ToB64 } from "../src/lib/base64.js";
+import { ipFitRecord } from "../src/lib/inversion.js";
 
 // three made-up lines east-west, 100 m apart, pole-dipole; chargeability 4, 10 and 4 mV/V, one reading of the first without
 const readings = [];
@@ -41,13 +42,23 @@ const tested = (o, m = made()) => { const request = lineTestRequest(m.run, LINES
 
 test("#6112 the request is the run's own, with the lines to hide", () => {
   const { run, request } = made(), r = lineTestRequest(run, [...LINES].reverse(), null, [1]);
-  const { lineTest, ...rest } = r;
+  const { lineTest, ipStart, ...rest } = r;
   assert.deepEqual(rest, request, "the same readings, errors, mesh and settings");
   assert.deepEqual(lineTest.hide, [1]);
   assert.equal(lineTest.cut, 0.5);
   assert.equal(lineTest.lineOf.length, request.rho.length);
   assert.deepEqual([...new Set(lineTest.lineOf)], [0, 1, 2]);
   assert.equal(request.ipUse.filter((v) => !v).length, 1);
+});
+
+test("#6113 a line test starts where its run started: at 1 before the median, at the median since", () => {
+  const { run } = made(), ip = { phi_d: 9, target: 9, reachedTarget: true, iterations: 3 };
+  assert.equal(lineTestRequest(run, LINES, null, [0]).ipStart, 1);
+  const record = ipFitRecord({ target: 9, ip: { ...ip, start: { value: 3.07, from: "median" } } });
+  assert.deepEqual([record.startValue, record.startFrom], [3.07, "median of the readings used"]);
+  assert.ok(!("startFrom" in ipFitRecord({ target: 9, ip })), "2D, and a model of zero, say nothing of it");
+  const since = { ...run, params: { ...run.params, fit: { ...run.params.fit, ip: { ...run.params.fit.ip, ...record } } } };
+  assert.ok(!("ipStart" in lineTestRequest(since, LINES, null, [0])));
 });
 
 test("#6112 a run on every 2nd current position is tested on those", () => {

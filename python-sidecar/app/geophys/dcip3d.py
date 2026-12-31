@@ -22,7 +22,8 @@ Method, as prototyped in #643 and as the 2D inversion does it:
   * DC: Simulation3DNodal on log conductivity, smooth L2 regularisation, reference / start = the median apparent
     resistivity, beta cooling to chi = 1 (#536: the iterate that fits to the stated uncertainty is returned);
     sensitivity weights (#771); the stored sensitivity matrix (storeJ) so each Gauss-Newton step reuses it;
-  * IP (with chargeability): Simulation3DNodal for eta on the recovered conductivity, bounded 0..1 V/V;
+  * IP (with chargeability): Simulation3DNodal for eta on the recovered conductivity, bounded 0..1 V/V, start / reference = the
+    median of the readings used, 0.01 mV/V at least (#6113; ipStart, mV/V: that value instead);
   * support = the uncertainty-weighted sensitivity per cell, normalised (#505).
 Reciprocity (the main cost saving): SimPEG's own 3D nodal simulation solves once per current position for the data
 and once per READING for the sensitivities, with Python work per source on top (Woodjam, 6 lines, 2,249 readings: no
@@ -457,6 +458,9 @@ def length_scales(mesh, metres):
 # TASKS.csv #6112 — how well the other lines give a line's chargeability back: it is left out, the rest is inverted again on the same resistivity (every
 # reading of it kept), and the line is predicted. test: { lineOf: each reading's line, in the request's order, hide: the lines left out, one at a time, cut: the
 # support from which a block counts as seen }. The highest block is looked for in the same blocks every time: those the whole survey sees. No model is returned.
+IP_START_MIN = 1e-5  # V/V (#6113, run_job)
+
+
 def line_test(test, ip_fit, keep, order, back, whole, dc_pred, centres, support, seconds):
     on, seen = np.asarray(test["lineOf"])[order], support >= float(test.get("cut") or 0)
     if not seen.any():
@@ -469,7 +473,7 @@ def line_test(test, ip_fit, keep, order, back, whole, dc_pred, centres, support,
     lines = []
     for k in test["hide"]:
         used = keep & (on != k)
-        m, hist, _, _, p, phi = ip_fit(used)
+        m, hist, _, _, p, phi, _ = ip_fit(used)
         gc.collect()  # the copy of the matrix without this line, before the next one
         lines.append({"line": int(k), "predicted": [float(v) * 1000 if hid else None for v, hid in zip(p[back], (keep & (on == k))[back])],
                       "phi_d": phi, "target": float(used.sum()), "iterations": len(hist), "top": top(m)})
@@ -659,26 +663,30 @@ def run_job(req, progress, cap_bytes=None):
         sim._J = sim._Jkey = sim._E = sim._Ekey = None
 
         def ip_fit(keep):
-            """The chargeability from the readings in keep -> model, history, how it was chosen, a model of zero (#5986), every reading predicted, the misfit of those kept."""
+            """The chargeability from the readings in keep -> model, history, how it was chosen, a model of zero (#5986), every reading predicted, the misfit of those kept, the value it started from (V/V; None: a model of zero, no run)."""
             ip_sim = _linear_class()(G=G_ip if keep.all() else G_ip[keep], model_map=maps.IdentityMap(nP=n_act))
             ip_data = sdata.Data(ip_sim.survey, dobs=eta_obs[keep], standard_deviation=ip_std[keep])
             ip_reg = regularization.WeightedLeastSquares(mesh, active_cells=active, mapping=maps.IdentityMap(nP=n_act), **scales)
             ip_opt = optimization.ProjectedGNCG(maxIter=max_iter, lower=0.0, upper=1.0, cg_maxiter=10, cg_atol=1e-3, cg_rtol=0.0)
             null = fit_target.zero_model(eta_obs[keep], ip_std[keep])  # #5986
+            # TASKS.csv #6113 (Matt's yes, 2026-12-30) — ground no reading sees keeps the value the inversion starts from. It was 1 mV/V for every survey, so between lines far apart a survey
+            # that reads 3 mV/V came back as 1. Now the median of the readings used, as the resistivity starts; ipStart (mV/V): the start of the run a line test belongs to.
+            # Never 0 or below: with every cell on its lower limit the solver's first step is zero, and a body under readings with a median of 0 or less came back as an empty model
+            start = max(float(np.median(eta_obs[keep])) if req.get("ipStart") is None else float(req["ipStart"]) / 1000.0, IP_START_MIN)
             if null and null["readingsZero"]:
-                m, hist, fit = np.zeros(n_act), [], {"how": "zero"}
+                m, hist, fit, start = np.zeros(n_act), [], {"how": "zero"}, None
             else:
-                m, hist, fit = inv_run(data_misfit.L2DataMisfit(data=ip_data, simulation=ip_sim), ip_reg, ip_opt, np.full(n_act, 1e-3), "ip", float(keep.sum()),
+                m, hist, fit = inv_run(data_misfit.L2DataMisfit(data=ip_data, simulation=ip_sim), ip_reg, ip_opt, np.full(n_act, start), "ip", float(keep.sum()),
                                        phi_fn=lambda mm: float(np.sum(((eta_obs[keep] - ip_sim.dpred(mm)) / ip_std[keep]) ** 2)),
                                        opt_factory=lambda: optimization.ProjectedGNCG(maxIter=1, lower=0.0, upper=1.0, cg_maxiter=10, cg_atol=1e-3, cg_rtol=0.0))
             p = G_ip @ m  # every reading, used or not (an unused one's prediction is still shown)
-            return m, hist, fit, null, p, float(np.sum((((eta_obs - p) / ip_std)[keep]) ** 2))
+            return m, hist, fit, null, p, float(np.sum((((eta_obs - p) / ip_std)[keep]) ** 2)), start
         n_ip = int(ip_keep.sum())
-        m_ip, hist_ip, fit_ip, null, ip_pred, ip_phi = ip_fit(ip_keep)
+        m_ip, hist_ip, fit_ip, null, ip_pred, ip_phi, ip_start = ip_fit(ip_keep)
         if req.get("lineTest"):
             return line_test(req["lineTest"], ip_fit, ip_keep, order, back, (m_ip, ip_pred, ip_phi), pred, mesh.cell_centers[active], sens if sens_ip is None else sens_ip, time.time() - t0)
         out_ip = {"model": m_ip, "predicted": (ip_pred[back] * 1000).tolist(), "phi_d": ip_phi, "target": float(n_ip), "readingsUsed": n_ip, "reachedTarget": ip_phi <= 1.05 * n_ip, "iterations": len(hist_ip),
-                  "history": hist_ip, "standardDeviation": (ip_std[back] * 1000).tolist(), "fitChoice": fit_ip, **({"zeroModel": null} if null else {})}
+                  "history": hist_ip, "standardDeviation": (ip_std[back] * 1000).tolist(), "fitChoice": fit_ip, **({"zeroModel": null} if null else {}), **({} if ip_start is None else {"start": {"value": ip_start * 1000, "from": "median" if req.get("ipStart") is None else "given"}})}
 
     # cells: below ground, within 300 m of the electrodes' footprint and down to depth + 300 m below the lowest electrode
     cc = mesh.cell_centers[active]

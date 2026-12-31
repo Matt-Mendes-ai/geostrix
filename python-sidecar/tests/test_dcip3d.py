@@ -508,7 +508,7 @@ def _ip_cases(run, n, body, uncertainty):
     ip = zero["ip"]
     assert set(zero["cells"]["chargeability"]) == {0.0}, max(zero["cells"]["chargeability"])  # the solver's start, 1 mV/V, was what came back
     assert ip["phi_d"] == 0 and set(ip["predicted"]) == {0.0} and ip["reachedTarget"] and ip["target"] == n and ip["iterations"] == 0
-    assert ip["zeroModel"] == {"phi_d": 0.0, "readingsZero": True}
+    assert ip["zeroModel"] == {"phi_d": 0.0, "readingsZero": True} and "start" not in ip
     # a quarter of the readings have none: placeholders, never read as zero and never fitted
     use = [i % 4 != 0 for i in range(n)]
     part = run([0.0 if u else 300.0 for u in use], ipUse=use)
@@ -532,6 +532,31 @@ def test_ip_without_a_signal():
     _ip_cases(lambda c, **more: D.run_job({**req, "rho": rho.tolist(), "ipUncertainty": un, "chargeability": [float(v) for v in c], "maxIter": 4, **more}, lambda e: None), len(rows), ip.tolist(), un)
     none = D.run_job({**req, "rho": rho.tolist(), "maxIter": 2}, lambda e: None)  # no IP at all: no model of zero
     assert none["ip"] is None and "chargeability" not in none["cells"]
+
+
+def test_ip_start():
+    """TASKS.csv #6113 — ground no reading sees keeps the value the inversion starts from: the median of the readings used, and not 1 mV/V for every survey."""
+    rows, chain = _readings(False)
+    req, rho, ip = _synthetic_data(rows, chain)
+    n = len(rows)
+    run = lambda c, **more: D.run_job({**req, "rho": rho.tolist(), "ipUncertainty": {"percent": 3, "floor": 0.5}, "chargeability": [float(v) for v in c], "maxIter": 4, **more}, lambda e: None)
+    unseen = lambda r: float(np.median(np.array(r["cells"]["chargeability"])[np.array(r["cells"]["support"]) < 0.02]))
+    even = [7.0 + 0.4 * (-1) ** i for i in range(n)]
+    now = run(even)
+    assert abs(now["ip"]["start"]["value"] - np.median(even)) < 1e-9 and now["ip"]["start"]["from"] == "median" and abs(unseen(now) - 7) < 0.5, (now["ip"]["start"], unseen(now))
+    use = [i % 4 != 0 for i in range(n)]
+    part = run([v if u else 300.0 for u, v in zip(use, even)], ipUse=use)  # a placeholder is not a reading
+    assert abs(part["ip"]["start"]["value"] - np.median([v for u, v in zip(use, even) if u])) < 1e-9
+    # a body under readings with a median below 0: a start of exactly 0 stops the solver, and the model came back empty
+    low = ip - np.median(ip) - 0.5
+    below, one = run(low), run(low, ipStart=1)
+    assert abs(below["ip"]["start"]["value"] - 0.01) < 1e-12 and min(below["cells"]["chargeability"]) >= 0
+    high, before = max(below["cells"]["chargeability"]), max(one["cells"]["chargeability"])
+    assert high > 20 and abs(high - before) < 0.2 * before and below["ip"]["phi_d"] < 1.2 * one["ip"]["phi_d"], (high, before, below["ip"]["phi_d"], one["ip"]["phi_d"])
+    print(f"  median below 0: highest {high:.1f} from 0.01 mV/V, {before:.1f} from 1; misfit {below['ip']['phi_d']:.0f} and {one['ip']['phi_d']:.0f}")
+    was = run(even, ipStart=1)
+    assert was["ip"]["start"] == {"value": 1.0, "from": "given"} and unseen(was) < 2, unseen(was)
+    print(f"  ground no reading sees, every reading about 7 mV/V: {unseen(now):.2f} from the median, {unseen(was):.2f} from 1; fit {now['ip']['phi_d'] / n:.2f} and {was['ip']['phi_d'] / n:.2f} of the target")
 
 
 def test_line_test():
@@ -570,6 +595,13 @@ def _check_line_test(rows, on, base, ip, validate, refused):
         except refused:
             continue
         raise AssertionError(f"not refused: {str(t)[:60]}")
+    validate({**good, "ipStart": 1})  # #6113
+    for start in (-1, 0, "1", True, float("nan"), 1001):
+        try:
+            validate({**good, "ipStart": start})
+        except refused:
+            continue
+        raise AssertionError(f"not refused: ipStart {start!r}")
     first = [v == 0 for v in on]
     for more in ({"ipUse": first}, {"chargeability": None}):  # the only line with a chargeability; none at all
         try:

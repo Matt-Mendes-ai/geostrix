@@ -35,7 +35,8 @@ export function lineTestRequest(run, dcipLines, terrain, hide) {
   const request = build3dRequest(lines, terrain, { core: p.mesh?.coreM, depth: p.mesh?.coreDepthM, step, pct: u.resistivityPercent, floor: u.resistivityFloor, ipPct: u.chargeabilityPercent, ipFloor: u.chargeabilityFloorMvV,
     maxIter: p.fit?.maxIterations, geometricFactor: p.geometricFactor || "flat" });
   if (!request.chargeability || !same(ip, request, request.chargeability, request.ipUse) || (dc && !same(dc, request, request.rho))) return null;
-  return { ...request, lineTest: { lineOf: lines.flatMap((l, k) => thin(l, step).rho.map(() => k)), hide, cut: Number(p.supportCutoff) || 0 } };
+  // #6113 — a run made before the chargeability started at the median of its readings started at 1: its lines are tested from there too
+  return { ...request, ...(p.fit?.ip?.startFrom ? {} : { ipStart: 1 }), lineTest: { lineOf: lines.flatMap((l, k) => thin(l, step).rho.map(() => k)), hide, cut: Number(p.supportCutoff) || 0 } };
 }
 
 const off = (predicted, d) => Math.sqrt(d.observed.reduce((s, _, i) => s + ((predicted[i] - d.predicted[i]) / d.error[i]) ** 2, 0) / d.n);
