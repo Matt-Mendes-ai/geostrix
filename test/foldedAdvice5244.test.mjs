@@ -62,7 +62,7 @@ test("#5244 geoML: a unit cut twice in most holes is layers when bedding dips bo
 
 test("#5244 the stack says it once, leaves out the steep-body advice and the repeats question, and passes the reading on", () => {
   const runs = readFileSync(new URL("../src/modules/viewer/modellingRuns.js", import.meta.url), "utf8");
-  assert.match(runs, /gatherLithoSurfaceSpec\(target, traces, \{ silent: true, pileOrder, underOverburden: under, extraBases, stackPile, folded: !!fold \}\)/);
+  assert.match(runs, /gatherLithoSurfaceSpec\(target, traces, \{ silent: true, pileOrder, underOverburden: under, extraBases,.* stackPile, folded: !!fold \}\)/);
   assert.match(runs, /if \(multi\.length && !folded\)/);
   assert.match(runs, /if \(folded\) \{ \/\* #5244[^}]*\} else if \(per\.size >= 4/);
   assert.match(runs, /if \(!fold && rep\.holes >= 3/);

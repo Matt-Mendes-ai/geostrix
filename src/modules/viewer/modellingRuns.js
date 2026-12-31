@@ -1382,7 +1382,7 @@ export function createModellingRuns(ctx, mcRef) {
   // the one contact every hole shares), as "Base of OVB", not from its collars. `underOverburden`: in a stack, the unit directly
   // below the overburden takes the contacts under it as its tops (that contact IS the base of overburden); `extraBases` are the
   // overburden bases resting on OTHER units, added to that same top so it is the whole erosional surface.
-  const gatherLithoSurfaceSpec = (target, traces, { silent = false, mapConstraint: mapC = null, pileOrder = null, underOverburden = false, extraBases = null, stackPile = null, folded = false /* #5244 */ } = {}) => {
+  const gatherLithoSurfaceSpec = (target, traces, { silent = false, mapConstraint: mapC = null, pileOrder = null, underOverburden = false, extraBases = null, givenBases = null /* #6114: the starts the unit under the overburden takes, not said as unused */, stackPile = null, folded = false /* #5244 */ } = {}) => {
     const isMcode = typeof target === "object" && target !== null && target.kind === "mcode";
     const isGroup = typeof target === "object" && target !== null && !isMcode;
     const unitName = isGroup || isMcode ? target.name : target;
@@ -1480,6 +1480,7 @@ export function createModellingRuns(ctx, mcRef) {
       const why = [skipped.belowRole ? `${skipped.belowRole} below casing or an intrusion / cross-cutting unit` : null, skipped.holeStart ? `${skipped.holeStart} at a hole start` : null,
         skipped.gap ? `${skipped.gap} below an unlogged gap` : null, skipped.olderAbove ? `${skipped.olderAbove} below an OLDER unit (overturned, repeated or up-hole)` : null].filter(Boolean);
       underOvbSkipped = skipped.underOverburden; // #1684: said below, with the route to that surface
+      if (givenBases) underOvbSkipped -= runs.filter((x) => x.code === unitName && givenBases.has(interceptId("litho", x.rows[0]))).length; // #6114
       const infoOf = (c) => codeInfo(mc, c, mcodeDefaultRole);
       invertedTops(runs, unitName, (c) => infoOf(c).order, { isLayer: (c) => infoOf(c).role === "stratigraphic" }).forEach((run) => pushInverted(run, byHole));
       if (!silent || why.length) setNotices((p) => [...p, notice("{unitName}: {tops} contact(s) where it starts below a younger stratigraphic unit.{v}", { unitName, tops: tops.length, v: why.length ? tr(" Not used as contacts: {why}.", { why: why.join("; ") }) : "" })]);
@@ -1500,7 +1501,7 @@ export function createModellingRuns(ctx, mcRef) {
         // #1367 — under a fault, breccia, vein, dyke, no recovery or casing the start is not a top (the roles of Modelling codes)
         const aboveVals = top.upHole ? depthIndexAt(rawStarts, r.hole_id, r.to) : depthIndexAt(rawEnds, r.hole_id, r.from); // #2931
         if (!top.upHole && !(aboveVals && aboveVals.length)) { if (Number(r.from) <= (firstFrom.get(r.hole_id) ?? Infinity) + 1e-6) holeStartSkipped++; else gapSkipped++; return; } // #2527
-        if (startsBelowNonUnit(aboveVals, modellingCodes, mcodeGroupOf, mcodeDefaultRole, { underOverburden })) { if (startsBelowOverburden(aboveVals, modellingCodes, mcodeGroupOf, mcodeDefaultRole)) underOvbSkipped++; else belowRoleSkipped++; return; } // #1684
+        if (startsBelowNonUnit(aboveVals, modellingCodes, mcodeGroupOf, mcodeDefaultRole, { underOverburden })) { if (startsBelowOverburden(aboveVals, modellingCodes, mcodeGroupOf, mcodeDefaultRole)) { if (!givenBases?.has(interceptId("litho", r))) underOvbSkipped++; } else belowRoleSkipped++; return; } // #1684
         // TASKS.csv #84 — a boundary intercept the user has explicitly reviewed and excluded (via the
         // Contact picks table) never feeds a modelling run, same as if the row didn't exist.
         if (excludedIntercepts.includes(interceptId("litho", r))) return;
@@ -1864,12 +1865,16 @@ export function createModellingRuns(ctx, mcRef) {
     // TASKS.csv #1684 — overburden in a stack: not a surface of its own (its base would coincide with the next unit's top in one
     // field); the unit directly below it takes every contact under the overburden as its top, the base of overburden
     const targets = unitNames.map((u) => resolveLithoTarget(u));
-    const ovbAt = targets.findIndex((t) => unitRoleOf(t) === "overburden");
-    let ovbBases = null;
+    // #6114 — a logged code's role is the one set under Modelling codes (by its group's name when grouped), as startsBelowNonUnit reads it: by its name alone
+    // the contacts under it went to no unit. A unit that is overburden by its name comes first, as before: with a second cover above it, its base stays the next unit's top
+    const ovbNamed = targets.findIndex((t) => unitRoleOf(t) === "overburden");
+    const ovbAt = ovbNamed >= 0 ? ovbNamed : targets.findIndex((t) => typeof t === "string" && codeInfo(modellingCodes, mcodeGroupOf(t) || t, mcodeDefaultRole).role === "overburden");
+    let ovbBases = null, givenBases = null;
     if (ovbAt >= 0) {
       const ovb = targets[ovbAt], ovbName = typeof ovb === "object" ? ovb.name : ovb, ovbCodes = new Set(typeof ovb === "object" && !ovb.kind ? ovb.codes || [] : [ovbName]);
       const runs = codedRuns(layers.litho, modellingCodes, mcodeGroupOf);
       ovbBases = overburdenBases(runs, modellingCodes, mcodeDefaultRole, (run) => run.code === ovbName || ovbCodes.has(run.code) || run.rows.every((r) => ovbCodes.has(r.value))).bases;
+      if (targets[ovbAt + 1]) givenBases = new Set(ovbBases.map((b) => interceptId("litho", b.row))); // #6114
       const next = targets[ovbAt + 1], nextName = next ? (typeof next === "object" ? next.name : next) : null;
       setNotices((p) => [...p, nextName
         ? notice("{ovb}: not a surface of its own in the stack. Its base is the top of {next}, the unit under it: the contact every hole shares.", { ovb: ovbName, next: nextName })
@@ -1919,7 +1924,7 @@ export function createModellingRuns(ctx, mcRef) {
       const under = ovbAt >= 0 && i === ovbAt + 1; // #1684
       const myCodes = under ? new Set(typeof target === "object" && !target.kind ? target.codes || [] : [typeof target === "object" ? target.name : target]) : null;
       const extraBases = under ? ovbBases.filter((b) => !myCodes.has(b.below) && !myCodes.has(b.row.value) && !(typeof target === "object" && !target.kind && mcodeGroupOf(b.row.value) === target.name)) : null;
-      let spec = target ? gatherLithoSurfaceSpec(target, traces, { silent: true, pileOrder, underOverburden: under, extraBases, stackPile, folded: !!fold }) : null;
+      let spec = target ? gatherLithoSurfaceSpec(target, traces, { silent: true, pileOrder, underOverburden: under, extraBases, givenBases: under ? null : givenBases, stackPile, folded: !!fold }) : null;
       if (spec && i === coverAt && coverCC?.cover && spec.points.length < 3) spec = null; // #3997
       if (spec) { specs.push(spec); specKey.set(u, spec); } else skipped.push(target && typeof target === "object" ? target.name : target || "(deleted group)");
     });
