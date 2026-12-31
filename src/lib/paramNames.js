@@ -154,6 +154,7 @@ cutter|Cut by
 clippedToTopography|Cut at the terrain|cut
 cutAtTopography|Cut at the terrain|cut
 cutAtGround|Cut at the terrain
+groundUsed|Ground|ground
 cutAtTerrain|Cut at the terrain
 clippedToDomain|Cut to the domain
 boundary|Boundary
@@ -238,6 +239,8 @@ export const WORDS = {
   Lithology: "Lithology", Alteration: "Alteration", Veins: "Veins", Weathering: "Weathering", "Modelling codes": "Modelling codes", // the logs the app names itself
   "deep (fold-following)": "Fold-following",
 };
+// #6111: the ground a run cut its air with (collarHandOff.js groundRecord)
+export const GROUND = { terrain: "Terrain", gap: "no terrain", collars: "Collars", typed: "typed", none: "No ground", underground: "Underground" };
 // the tool a surface was made with, by how its record starts
 export const TOOLS = [["implicit surface", "Implicit surface"], ["stratigraphic stack (layer-cake)", "Stratigraphic stack (layer-cake)"], ["stratigraphic stack", "Stratigraphic stack"], /* #6001 */ ["numeric grade shell", "Grade shell"], ["alteration halo", "Alteration halo"], ["unit body", "Closed body"], ["vein solid", "Vein solid"], ["vein/dyke", "Vein / dyke"],
   ["explicit surface", "Explicit surface"], ["triangulated points", "Explicit surface"], ["conceptual pit shell", "Pit shell"], ["benched pit design", "Pit design"], ["stope outlines", "Stopes"], ["dump / stockpile", "Dump / stockpile"],

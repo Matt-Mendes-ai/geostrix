@@ -50,3 +50,13 @@ export function collarSurface(collars, survey) {
   const v = collarVerdict(collars, survey);
   return { ...v, at: v.why ? null : idwGround(v.used) };
 }
+
+// TASKS.csv #6111 (Matt, 2026-12-30) — which ground a run cut its air with, for the record of what it made (a saved solid did not say). From the run, not from what is loaded
+// later: terrain, the terrain it had; verdict, collarVerdict's when it had none; noGround, the share of the unit's blocks (0 to 1) the terrain gives no elevation for.
+// -> { from: "terrain", name?, noTerrainPct? } | { from: "collars", real, of, typed? } | { from: "none", real?, of? (too few real ones), why?: "underground" }
+export function groundRecord(terrain, verdict, noGround = 0) {
+  if (terrain) return { from: "terrain", ...(terrain.name ? { name: terrain.name } : {}), ...(noGround > 0 ? { noTerrainPct: +(100 * noGround).toFixed(1) || 0.1 } : {}) };
+  const { why = "none", real = 0, typed = 0, of = 0 } = verdict || {};
+  if (!why) return { from: "collars", real, of, ...(typed ? { typed } : {}) };
+  return { from: "none", ...(why === "few" ? { real, of } : why === "underground" ? { why } : {}) };
+}

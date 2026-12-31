@@ -4,7 +4,7 @@
 // stored its origin (extentOrigin, from this change on) and no trend warp applies; otherwise it says which frame it is in.
 // -> [{ key, label, text }] in the page's language; a key without a name in paramNames.js is left out (#5893); pure, no React.
 import { shownMinute } from "./localDate.js"; // TASKS.csv #5871
-import { NAMES, WORDS, TOOLS, CAUTION } from "./paramNames.js"; // TASKS.csv #5893
+import { NAMES, WORDS, TOOLS, CAUTION, GROUND /* #6111 */ } from "./paramNames.js"; // TASKS.csv #5893
 import { t as tr, fmtNum } from "./i18n.js";
 import { updateVolume, wholeCells } from "./viewer/domainUpdateVolume.js"; // TASKS.csv #5969
 import { gradeUnitLabel } from "./geochemColumns.js"; import { isPlainUnit, toDisplay } from "./displayUnits.js"; // TASKS.csv #5779
@@ -64,6 +64,10 @@ export function paramRows(params) {
     dip: (v) => (v && typeof v === "object" ? (Number.isFinite(v.dipDeg) ? `${num(v.dipDeg)}° → ${num(v.dipDirDeg)}°` : null) : plain(v)), floor: (v) => (v?.field ? `${v.field} ≥ ${plain(v.atLeast ?? v.alteredAtLeast) ?? ""}` : null),
     volume: (v) => { const u = updateVolume(v); return u ? `${num(u.m3)}${u.cells ? ` (${wholeCells()})` : ""}` /* #5969 */ : plain(v); }, evidence: (v) => names(v?.items), cutters: (v) => (Array.isArray(v) ? [...new Set(v.map((x) => x?.cutter).filter(Boolean))].join(", ") || null : null),
     cut: (v) => (v && typeof v === "object" ? word(v.terrain) : typeof v === "string" ? word(v.replace(/: \d+ grid node.*$/, "")) : plain(v)), profile: (v) => list([v?.width, v?.height], " × "), metal: (v) => (Number.isFinite(v) ? `${num(v)} ${p.containedMetalUnit || ""}`.trim() : null),
+    ground: (v) => { // #6111: collarHandOff.js groundRecord
+      const collars = Number.isFinite(v?.of) ? `${tr(GROUND.collars)}: ${ofAll(v.real, v.of)}` : null, parts = { terrain: [v?.name ?? tr(GROUND.terrain), Number.isFinite(v?.noTerrainPct) ? `${tr(GROUND.gap)}: ${num(v.noTerrainPct)} %` : null],
+        collars: [collars, v?.typed ? `${tr(GROUND.typed)}: ${num(v.typed)}` : null], none: [tr(GROUND.none), collars ?? (v?.why === "underground" ? tr(GROUND.underground) : null)] }[v?.from];
+      return Array.isArray(parts) ? parts.filter(Boolean).join(" · ") : null; },
     precision: (v) => (PRECISION[v] ? tr(PRECISION[v]) : plain(v)), caution: (v) => (/Mineral Re/.test(v) ? tr(CAUTION) : null),
   };
   for (const [k, v] of Object.entries(p)) {

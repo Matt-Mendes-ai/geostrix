@@ -21,7 +21,7 @@ import { unitShell } from "../lib/unitVolumes.js";
 import { defaultCellSize, defaultCoverM, undrilledBlockCount, shellOwnCells, shellOrigin /* #5727 */, shellFills /* #5758 */, shellCellsVolume /* #2966 */ } from "../lib/undrilledZones.js"; // defaultCoverM: #2452; the run itself is in a worker (#2258)
 import { drilledSiteSpacing, holeTraces } from "../lib/evidenceSources.js"; // TASKS.csv #2452; drilledSiteSpacing: #2949; holeTraces: #3820
 import { traceSpacing, effectiveSpacing } from "../lib/traceSpacing.js"; // TASKS.csv #3820
-import { groundForWorker, collarVerdict } from "../lib/collarHandOff.js"; // TASKS.csv #6082
+import { groundForWorker, collarVerdict, groundRecord /* #6111 */ } from "../lib/collarHandOff.js"; // TASKS.csv #6082
 import { collarsLookUnderground } from "../lib/pitShell.js"; // TASKS.csv #1557 — the ground between the collars (collarGround, in the worker since #2258); #2249: unless they are underground
 import { unitSupport } from "../lib/unitSupport.js"; // TASKS.csv #1725 — a one-hole / extrapolated shell is said
 import { t as tr } from "../lib/i18n.js";
@@ -148,7 +148,7 @@ export default function UndrilledZonesPane({ solids = [], onAdd, onClose, onPlan
     keep({ job: j, inputs, result: null, msg: null });
     j.promise.then((r) => {
       if (now().job !== j || r?.cancelled) return;
-      setResult({ ...r, unitName, coverM: Number(coverM), insideOnly, holes: t, groundFrom: terrain ? "terrain" : onCollars ? "collars" : null, fewReal: made?.why === "few" ? made : null /* #6082 */, underground: ug?.underground ? ug : null, inputs /* #1732 */ });
+      setResult({ ...r, groundUsed: groundRecord(terrain, made, r.unitCells > 0 ? r.noGroundCells / r.unitCells : 0) /* #6111: this run's */, unitName, coverM: Number(coverM), insideOnly, holes: t, groundFrom: terrain ? "terrain" : onCollars ? "collars" : null, fewReal: made?.why === "few" ? made : null /* #6082 */, underground: ug?.underground ? ug : null, inputs /* #1732 */ });
     }).catch((e) => { if (now().job === j) setMsg({ ok: false, notice: failedNotice(tr("The undrilled zones run failed."), e) }); })
       .finally(() => { pj.end(); if (now().job === j) keep({ job: null }); });
   };
@@ -164,7 +164,7 @@ export default function UndrilledZonesPane({ solids = [], onAdd, onClose, onPlan
       name, positions: s.positions, indices: s.indices, volumeM3: no.volumeWithheld ? null : volumeM3,
       tip: no.volumeWithheld ? `${name}\n${part(volumeM3)}` : tr(r.zones.length === 1 ? "{name}\n{v} in 1 zone, {pct}% of the unit" : "{name}\n{v} in {n} zones, {pct}% of the unit", { name, v: mm3(volumeM3), n: r.zones.length, pct: ((100 * volumeM3) / (r.unitCells * r.cellVolume)).toFixed(1) }),
       // project data: English, like every other solid's params (#786)
-      params: { tool: "undrilled zones (#1139)", unit: r.unitName, coverageDistanceM: r.coverM, blockSizeM: [r.cellM, r.cellM, r.cellZM || r.cellM].map((v) => +v.toFixed(2)) /* [dx, dy, dz] like a unit volume; dz: #2966 */, onlyHolesInsideUnit: r.insideOnly,
+      params: { tool: "undrilled zones (#1139)", unit: r.unitName, coverageDistanceM: r.coverM, blockSizeM: [r.cellM, r.cellM, r.cellZM || r.cellM].map((v) => +v.toFixed(2)) /* [dx, dy, dz] like a unit volume; dz: #2966 */, onlyHolesInsideUnit: r.insideOnly, ...(r.groundUsed ? { groundUsed: r.groundUsed } : {}) /* #6111 */,
         drilledHoles: r.holes.drilled, plannedHolesCounted: r.holes.planned, ...(r.holes.assumed ? { drilledHolesAssumedVertical: r.holes.assumed } : {}), ...(r.holes.proposed ? { proposedCollarsLeftOut: r.holes.proposed } : {}), /* #2097 */ ...no, ...(no.volumeWithheld ? {} : { unitVolumeM3: Math.round(r.unitCells * r.cellVolume), volumeM3: Math.round(volumeM3) }),
         zones: r.zones.length, smallGapsLeftOut: r.ignored.zones, smallGapUnderM3: Math.round(r.minZoneM3 ?? 0) /* #2256 */, builtAt: new Date().toISOString(),
         note: `The unit more than ${r.coverM} m from every hole trace (3D distance to the desurveyed trace), drawn by its most open blocks; the volume counts a block cut by that distance in part.`

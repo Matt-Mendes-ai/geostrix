@@ -152,7 +152,7 @@ export function defaultCellSize(positions, coverM, target = 300_000, maxCells = 
 // fills (#5758): shellFills' blocks that are filled in part: each counts for that share of itself, in every figure below.
 // Returns { block: { extent, resolution, ids (1 = not covered; x-major, z fastest), labels: ["not covered"] },
 // cellVolume, unitCells, coveredCells, uncoveredCells, zones: [{ cells, volumeM3, centre: {x, y, z}, box }],
-// ignored: { zones, cells }, segments, cellM, aboveGroundCells }.
+// ignored: { zones, cells }, segments, cellM, aboveGroundCells, noGroundCells (with groundAt: the unit's blocks where it gives no elevation, #6111) }.
 // TASKS.csv #1557 (review #1497, Lawyers) — groundAt(x, y) -> elevation | NaN: blocks above the ground are not the unit. A grade
 // shell closed artificially is capped above the collars, and those blocks of air, far from every hole, made the largest
 // "undrilled zone" (centred 26 m above an AGB collar), and "Plan a hole to here" then aimed a hole upward.
@@ -239,7 +239,7 @@ export function undrilledZones({ solid, traces, coverM, cellM, cellZM = 0, origi
   const open = new Float32Array(ids.length), to = new Float64Array(3), cuts = new Float64Array(4 * nSeg + 4); // open: the part of each unit block beyond coverM
   const bend = (dx * dx + dy * dy + dz * dz) / (72 * coverM), c2 = coverM * coverM, reach2 = reach * reach, edge2 = coverM > half ? (coverM - half) ** 2 : -1; // bend: how much farther a block lies on average than its centre, for the curve of the reach
   const out = new Uint8Array(ids.length);
-  let unitCells = 0, uncovered = 0, aboveGround = 0, colKey = -1, colG = NaN;
+  let unitCells = 0, uncovered = 0, aboveGround = 0, noGround = 0, colKey = -1, colG = NaN;
   const covered = new Uint8Array(ids.length); // #1724 — unit blocks within reach of a hole
   for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) for (let k = 0; k < nz; k++) {
     const at = i * ny * nz + j * nz + k;
@@ -248,6 +248,7 @@ export function undrilledZones({ solid, traces, coverM, cellM, cellZM = 0, origi
     if (groundAt) {
       if (colKey !== i * ny + j) { colKey = i * ny + j; colG = groundAt(px, py); } // one lookup per column
       if (Number.isFinite(colG) && pz > colG) { aboveGround += held(at); continue; } // #1557 — air, not the unit
+      if (!Number.isFinite(colG)) noGround += held(at); // #6111
     }
     unitCells += held(at);
     const l = nearOf(Math.floor(i / T), Math.floor(j / T), Math.floor(k / T));
@@ -344,6 +345,6 @@ export function undrilledZones({ solid, traces, coverM, cellM, cellZM = 0, origi
   zones.sort((a, b) => b.volumeM3 - a.volumeM3);
   return {
     block: { extent: coded.block.extent, resolution: [nx, ny, nz], ids: out, labels: ["not covered"] },
-    cellVolume, unitCells, coveredCells: unitCells - uncovered, uncoveredCells: uncovered, zones, ignored, segments: nSeg, cellM: cell, cellZM: cz /* #2966 */, aboveGroundCells: aboveGround, minZoneM3: minV,
+    cellVolume, unitCells, coveredCells: unitCells - uncovered, uncoveredCells: uncovered, zones, ignored, segments: nSeg, cellM: cell, cellZM: cz /* #2966 */, aboveGroundCells: aboveGround, noGroundCells: noGround /* #6111 */, minZoneM3: minV,
   };
 }
