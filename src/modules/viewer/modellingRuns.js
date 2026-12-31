@@ -70,7 +70,7 @@ import { thinStructurePicks } from "../../lib/viewer/orientationThin.js"; // TAS
 import { autoReachM, orientationsNearContacts, contactFit, tooFewContacts, octreeCellM } from "../../lib/viewer/contactFit.js"; // TASKS.csv #1170, #1171; octreeCellM: #2624
 import { contactCoverage } from "../../lib/contactCoverage.js"; // TASKS.csv #3152 — the contacts the cut mesh still covers
 import { axisResolution, blockCellsM } from "../../lib/modelResolution.js"; // TASKS.csv #2624
-import { faultStart, surfacePackages, unitPackage, contactSurface, contactPackage, movePointsToUnconformities } from "../../lib/viewer/stackPackages.js"; // TASKS.csv #1309
+import { faultStart, placeBreaks, surfacePackages, unitPackage, contactSurface, contactPackage, movePointsToUnconformities } from "../../lib/viewer/stackPackages.js"; // TASKS.csv #1309
 import { makeEnsembleCounter, quantile, gridValuesToCells } from "../../lib/ensembleProbability.js"; // TASKS.csv #757
 import { surfaceRole } from "../../lib/surfaceRole.js"; // TASKS.csv #6103
 import { sequentialStops } from "../../lib/inversion.js"; // TASKS.csv #757
@@ -1861,7 +1861,6 @@ export function createModellingRuns(ctx, mcRef) {
     // TASKS.csv #599 — the stack's own top-to-bottom order is the pile order for its modelling codes
     const pileOrder = unitNames.filter((u) => typeof u === "string" && u.startsWith("mcode:")).map((u) => u.slice(6));
     const specKey = new Map(); // TASKS.csv #1054 — stack unit key -> its spec, for a fault's "offsets units from ... down"
-    const breakAt = new Set(); // TASKS.csv #1309 — index of the last gathered spec above each marked unconformity
     // TASKS.csv #1684 — overburden in a stack: not a surface of its own (its base would coincide with the next unit's top in one
     // field); the unit directly below it takes every contact under the overburden as its top, the base of overburden
     const targets = unitNames.map((u) => resolveLithoTarget(u));
@@ -1923,9 +1922,11 @@ export function createModellingRuns(ctx, mcRef) {
       let spec = target ? gatherLithoSurfaceSpec(target, traces, { silent: true, pileOrder, underOverburden: under, extraBases, stackPile, folded: !!fold }) : null;
       if (spec && i === coverAt && coverCC?.cover && spec.points.length < 3) spec = null; // #3997
       if (spec) { specs.push(spec); specKey.set(u, spec); } else skipped.push(target && typeof target === "object" ? target.name : target || "(deleted group)");
-      if (stackBreaks?.includes(u) && specs.length) breakAt.add(specs.length - 1);
     });
-    breakAt.delete(specs.length - 1); // nothing below it
+    // TASKS.csv #1309 — index of the last gathered spec above each marked unconformity. #6109 — over the whole stack, the overburden and the units left out with it
+    const nameOf = (u) => { const t = resolveLithoTarget(u); return specKey.get(u)?.meshName || (t && typeof t === "object" ? t.name : t || "(deleted group)"); };
+    const marks = placeBreaks({ units: unitNamesAll, marks: stackBreaks, of: specKey, n: specs.length }), breakAt = marks.at;
+    marks.under.forEach((u) => setNotices((p) => [...p, notice("The unconformity marked under {unit} was left out: no unit under it has a surface.", { unit: nameOf(u) })]));
     const movedPicks = specs.reduce((n, x) => n + (x.invertedUsed || 0), 0); // #5239
     if (movedPicks) setNotices((p) => [...p, notice("{n} contact(s) with a younger unit under an older one (an overturned or repeated limb) were given to the older unit's top.", { n: movedPicks })]);
     // TASKS.csv #2381 (review #2325, WA uranium) — a break above the LAST unit: that unit's top is the unconformity and follows the upper
@@ -1934,8 +1935,9 @@ export function createModellingRuns(ctx, mcRef) {
     if (noPackageBelow.length) {
       noPackageBelow.forEach((b) => breakAt.delete(b));
       const lastUnit = specs[specs.length - 1]?.meshName;
-      setNotices((p) => [...p, notice("The unconformity marked above the last unit ({unit}) was left out: the top of the unit under an unconformity follows the units above it, so with nothing under {unit} no package starts there. To fit the top of {unit} on its own, model it with the Implicit surface tool or as an Explicit surface from its logged tops.", { unit: lastUnit })]);
+      if (specs.length > 1) setNotices((p) => [...p, notice("The unconformity marked above the last unit ({unit}) was left out: no unit under {unit} has a surface. To fit that top on its own, use Implicit surface or Explicit surface.", { unit: lastUnit })]); // one surface: it is the unconformity (#6109)
     }
+    marks.same.filter((m) => breakAt.has(m.top - 1)).forEach((m) => setNotices((p) => [...p, notice("The unconformities marked under {units} are one surface here: the top of {unit}.", { units: m.units.map(nameOf).join(", "), unit: specs[m.top].meshName })])); // #6109
     // TASKS.csv #1370 (review #1352, Silvertip) — the youngest unit of a stack needs no top of its own: on Silvertip the Earn clastics
     // start under overburden or at a hole start in every hole, and the stack's model is the top of McDame (Earn's base) down.
     // Skipped, it is said as such; the rest are still the ones the run cannot use.
@@ -1954,7 +1956,8 @@ export function createModellingRuns(ctx, mcRef) {
     noteUnmatchedDrawnContacts(specs);
     let packages = 0; // TASKS.csv #1309
     if (breakAt.size) {
-      const moved = movePointsToUnconformities(specs, layers.litho || [], breakAt);
+      const bare = marks.bare.flatMap(([u, k]) => { const t = resolveLithoTarget(u); return !t ? [] : (typeof t === "object" ? t.codes || [t.name] : [t]).map((c) => [c, k]); }); // #6109
+      const moved = movePointsToUnconformities(specs, layers.litho || [], breakAt, bare);
       const pk = surfacePackages(specs.length, breakAt);
       specs.forEach((s, k) => { s.package = pk[k]; });
       packages = new Set(pk).size;

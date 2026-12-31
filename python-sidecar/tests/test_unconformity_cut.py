@@ -32,6 +32,7 @@ CASES = {  # the tops youngest first (name, height, package), and which younger 
     "valley": ([("Cover", flat(880), 0), ("A", valley, 0), ("B", plane(400, .42), 1), ("C", plane(200, .42), 1)], {"B": "A"}),
     "two": ([("Cover", flat(880), 0), ("U1", plane(760, -.05), 0), ("A", plane(560, .3), 1), ("U2", plane(430, .3), 1), ("B", plane(150, .75), 2), ("C", plane(-20, .75), 2)],
             {"A": "U1", "B": "U2"}),
+    "bare": ([("A", flat(650), 0), ("B", plane(350, .5), 1), ("C", plane(150, .5), 1)], {"B": "A"}),  # #6109: the unconformity is the first surface, alone in its package
     "steep": ([("Cover", flat(850), 0), ("A", flat(650), 0), ("B", plane(-250, 1.6), 1), ("C", plane(-500, 1.6), 1)], {"B": "A"}),
 }
 FAULT_X, THROW = 375.0, 60.0
@@ -102,6 +103,10 @@ def check(name, stretch=1.0, limit=6.0):
 
 def test_flat():
     check("flat")
+
+
+def test_nothing_above():
+    check("bare")
 
 
 def test_dipping():
@@ -196,6 +201,7 @@ def test_overturned_fold():
 
 if __name__ == "__main__":
     test_flat()
+    test_nothing_above()
     test_dipping()
     test_valley()
     test_two_unconformities()
