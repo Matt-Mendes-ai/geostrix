@@ -246,7 +246,11 @@ These 53 texts said بئر / آبار (well); they now say ثقب / ثقوب as 
 | `{name} downhole logs: {list} — along the holes in StrixViewer, in Geophysics > Downhole logs and among the modelling tools' numeric sources.` | سجلات ثقب الحفر من {name}: {list}؛ على طول الثقوب في StrixViewer، وفي الجيوفيزياء > سجلات ثقب الحفر، وضمن المصادر الرقمية لأدوات النمذجة. |
 | `The {name} downhole logs didn't load.` | تعذّر تحميل سجلات ثقب الحفر من {name}. |
 | `Any three corners: assay elements in their own units, or a downhole log / custom-layer field averaged over each sample's interval, each times its factor; each sample is placed by its three values' shares of their sum.` | أي ثلاثة رؤوس: عناصر تحليل بوحداتها، أو سجل ثقب الحفر / حقل طبقة مخصصة بمتوسطه على فترة كل عينة، كل منها مضروب في معامله؛ تُوضع كل عينة بحسب حصة قيمها الثلاث من مجموعها. |
-| `Share of the metal in blocks wholly above or below every sample informing them` | حصة المعدن في كتل تقع بالكامل فوق أو تحت كل عينة تغذيها | 
+| `Metal in blocks wholly above or below their samples` | المعدن في الكتل الواقعة كليًا فوق عيّناتها أو تحتها |
+| `Metal (about) from the log filling the unsampled metres` | المعدن (تقريبًا) من السجل الذي ملأ الأمتار غير المعاينة |
+| `Mostly one hole` | ثقب واحد في الغالب |
+| `Volume with at least {p} % of the weight from one hole` | الحجم الذي يأتي {p} % على الأقل من وزنه من ثقب واحد |
+| `One hole only: {p} %` | ثقب واحد فقط: {p} % |
 | `{p} % of the metal at the {c} cut-off is in blocks the estimate carried up or down the holes past every sample informing them. Unsampled chips count as not known unless the estimate filled them.` | {p} % من المعدن عند حد القطع {c} في كتل حملها التقدير صعودًا أو نزولًا في الثقوب متجاوزًا كل عينة تغذيها. يُعد فتات الحفر غير المأخوذ منه عينات غير معروف ما لم يملأه التقدير. |
 | `{p} % of the metal at the {c} cut-off is in blocks the estimate carried up or down the holes past every sample informing them. Unsampled core counts as not known unless the estimate filled it.` | {p} % من المعدن عند حد القطع {c} في كتل حملها التقدير صعودًا أو نزولًا في الثقوب متجاوزًا كل عينة تغذيها. يُعد اللباب غير المأخوذ منه عينات غير معروف ما لم يملأه التقدير. |
 | `Added "{name}" to the map on the ground interpolated between the collars (the project has no terrain).` | أُضيفت "{name}" إلى الخريطة على سطح الأرض المستكمَل بين الفوهات (المشروع بلا تضاريس). |
