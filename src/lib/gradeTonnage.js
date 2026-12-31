@@ -174,6 +174,8 @@ import { buildMeshQuery, isPointInsideMesh } from "./meshQuery.js";
 import { solidInBlocks } from "./blockShare.js";
 const LAYERS = 10;
 export function blocksInsideSolid(cells, positions, indices, { mode = "centre", samples = 2 } = {}) {
+  // TASKS.csv #6122 (Codex, metal 4) — a share says how much of a block is inside, not which part: a second solid cannot be laid over it
+  if (mode === "share" && cells?.some((c) => c.zCover)) throw new Error("These blocks are already cut by a solid: give the whole blocks.");
   const within = mode === "share" && cells?.length ? solidInBlocks(positions, indices, cells[0]) : null; // #6120
   if (within) return sharesInside(cells, within);
   const q = buildMeshQuery(positions, indices);
