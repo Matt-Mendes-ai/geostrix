@@ -58,7 +58,7 @@ test("the walk keeps no per-candidate objects and sorts only the usable ones; th
   const e = readFileSync(new URL("../src/lib/estimation.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
   assert.match(e, /let D2 = new Float64Array\(1024\), P = new Array\(1024\), n = 0/);
   assert.match(e, /const st = inc \? settledRunning\(inc, safeD2, maxSamples, need\) : settled\(D2, P, n, safeD2,/);
-  assert.match(e, /if \(st\) \{ if \(st === SETTLED\) keepD2 = safeD2; break; \}/);
+  assert.match(e, /if \(st\) \{ if \(st === SETTLED\) \{ keepD2 = safeD2; gather\.cut = true; \} break; \}/);
   const settledBody = e.slice(e.indexOf("function settled(D2, P, n,"), e.indexOf("// TASKS.csv #142"));
   assert.doesNotMatch(settledBody, /\.sort\(/, "no sort in the stopping test");
   const m = readFileSync(new URL("../src/components/GradeEstimationModal.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");

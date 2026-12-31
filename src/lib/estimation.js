@@ -630,6 +630,11 @@ function makeNeighbourGatherer(samplePoints, opts = {}) {
     if (four) d2 += (p.s4 - q4) ** 2;
     if (r2 != null && d2 > r2) return;
     if (hg && d2 > hg.r2 && (p.rawValue ?? p.value) >= hg.min) return; // #3816; rawValue: #4853
+    if (more) { // #6133
+      if (more.used.has(p.hole_id) || (more.domain !== undefined && (p.domain ?? null) !== more.domain)) return;
+      const s = more.siteKey(p.hole_id);
+      if (!more.sites.has(s) && !(nearSite.get(s) <= d2)) nearSite.set(s, d2);
+    }
     if (n === D2.length) { const g = new Float64Array(n * 2); g.set(D2); D2 = g; P.length = n * 2; }
     D2[n] = d2; P[n] = p; n++;
     if (inc) {
@@ -646,9 +651,14 @@ function makeNeighbourGatherer(samplePoints, opts = {}) {
       }
     }
   };
-  return (cx, cy, cz, c4 = 0) => {
+  // TASKS.csv #6133 — more: { used: Set of hole ids, siteOf, sites: Set of site keys, need, domain (undefined: no domain rule) } asks for the nearest sample of each hole NOT used, on past
+  // the radius the first walk settled at, until `need` holes of other sites lie within the radius scanned completely, or to the search radius
+  let more = null; const nearSite = new Map();
+  const gather = (cx, cy, cz, c4 = 0, ask = null) => {
+    more = ask; nearSite.clear();
     n = 0; qx = cx; qy = cy; qz = cz; q4 = c4;
     if (inc) { inc.top.length = 0; inc.nearest = Infinity; inc.count = 0; inc.perHole?.clear(); }
+    gather.cut = false; // #6133 — true: the walk stopped before the search radius
     let keepD2 = Infinity; // #3256 — the settled radius: no candidate beyond it can be used (Infinity: the walk did not settle, all are kept)
 
     if (index) {
@@ -702,8 +712,9 @@ function makeNeighbourGatherer(samplePoints, opts = {}) {
           }
         }
         const safeD2 = (ring * b) * (ring * b);
+        if (more) { let k = 0; for (const d2 of nearSite.values()) if (tieD2(d2) <= safeD2) k++; if (k >= more.need) { keepD2 = safeD2; break; } continue; } // #6133
         const st = inc ? settledRunning(inc, safeD2, maxSamples, need) : settled(D2, P, n, safeD2, maxSamples, minSamples, minHoles, restrictToDomain, maxPerHole, noCodeAsDomain);
-        if (st) { if (st === SETTLED) keepD2 = safeD2; break; }
+        if (st) { if (st === SETTLED) { keepD2 = safeD2; gather.cut = true; } break; }
       }
     } else {
       for (let i = 0; i < samplePoints.length; i++) consider(samplePoints[i]);
@@ -726,6 +737,7 @@ function makeNeighbourGatherer(samplePoints, opts = {}) {
     }
     return dists;
   };
+  return gather;
 }
 
 // Returns a function (cx, cy, cz) => { value, nSamples, nHoles } | null (null = not enough samples /
@@ -787,12 +799,12 @@ function collocated(candidates) {
 
 // TASKS.csv #4710 — which samples a block is made from, or that it gets none (null; NO_CODE): one rule for the estimate and for the support class
 // (the classifier had its own copy, which weighed the material-hole rule by power 2 whatever the method and knew nothing of noCodeAsDomain).
-// -> (sorted dists) => null | NO_CODE | { candidates, used, holes, cellDom }
+// -> (sorted dists, further) => null | NO_CODE | { candidates, used, holes, cellDom }; further(ask): #6133, the gatherer's second walk at this block (null: dists is everything within the search)
 function sampleChooser(samplePoints, opts) {
   const { minSamples = 1, maxSamples = 16, minHoles = 1, maxPerHole = 0, restrictToDomain = false, noCodeAsDomain = false, materialHoles: wantMaterial = false } = opts; // materialHoles: #1573; noCodeAsDomain: #2541
   const power = methodPower(opts.method || "idw2");
   const sitesOf = siteCounter(samplePoints, minHoles); // #4231
-  return (dists) => {
+  return (dists, further = null) => {
     if (dists.length < minSamples) return null;
 
     // TASKS.csv #260 — REAL domain-restricted search. "Honor domain" previously only stopped a single
@@ -826,9 +838,39 @@ function sampleChooser(samplePoints, opts) {
     // cell of its nearest composite: with holes ~200 m apart no second hole carries 5 % there, so the blocks the holes pass through were left
     // empty (41 of 321) while blocks far out were kept. Such a block counts every hole in reach, and #1617's share flags it one-hole.
     const holes = useMaterialRule(minHoles, wantMaterial, opts.nearHoleM, used) ? materialHoles(used, power ?? 2) : new Set(used.map((s) => s.hole_id));
-    if (sitesOf(holes, used) < minHoles) return null; // #4231 — holes of one pad whose samples here lie together count once
+    if (sitesOf(holes, used) < minHoles) { // #4231 — holes of one pad whose samples here lie together count once
+      const byShare = holes.size && useMaterialRule(minHoles, wantMaterial, opts.nearHoleM, used), other = byShare ? null : withOtherSites(used, candidates, sitesOf, maxSamples, minHoles, cellDom, further); // the 5 % rule stays as it was
+      return other && { candidates, used: other, holes: new Set(other.map((s) => s.hole_id)), cellDom };
+    }
     return { candidates, used, holes, cellDom };
   };
+}
+
+// TASKS.csv #6133 (Codex, spatial review of 0.2.49) — the sample places filled up by holes that count as too few: two holes of one pad 1 m apart took all 12, so the block had no
+// estimate with a third hole inside the search, and had one when either of the two was taken away. The same without a pad: 16 places at 4 a hole are 4 holes, never the 5 asked for.
+// The nearest choice that meets the minimum: the same samples, and the nearest sample of the nearest hole that counts as another, as many holes as are missing, in the places of the
+// farthest samples (a hole or pad group always keeps one). A hole is judged by its nearest sample only: a pad's fan 100 m down is not used to pass by its collar (#4231).
+// -> the samples, nearest first; null: no such hole within the search, the block stays blank
+function withOtherSites(used, candidates, sitesOf, maxSamples, minHoles, domain, further) {
+  if (used.length < maxSamples || maxSamples < minHoles) return null; // places left: every hole in reach is in already
+  const all = used.slice(), inUse = new Set(used.map((s) => s.hole_id));
+  let count = sitesOf(inUse, all);
+  const take = (list) => {
+    const tried = new Set(inUse);
+    for (const d of list) {
+      if (count >= minHoles) return;
+      if (tried.has(d.hole_id)) continue;
+      tried.add(d.hole_id);
+      const c = sitesOf(new Set([...inUse, d.hole_id]), [...all, d]);
+      if (c > count) { all.push(d); inUse.add(d.hole_id); count = c; }
+    }
+  };
+  if (further) take(further({ used: new Set(inUse), sites: new Set([...inUse].map(sitesOf.siteKey)), siteKey: sitesOf.siteKey, need: minHoles - count, domain })); else take(candidates);
+  if (count < minHoles) return null;
+  const group = sitesOf.groups(inUse, all), left = new Map();
+  for (const s of all) { const g = group.get(s.hole_id); left.set(g, (left.get(g) || 0) + 1); }
+  for (let i = all.length - 1; i >= 0 && all.length > maxSamples; i--) { const g = group.get(all[i].hole_id), k = left.get(g); if (k > 1) { left.set(g, k - 1); all.splice(i, 1); } }
+  return all;
 }
 
 // TASKS.csv #4964 — the drift for kriging (lib/drift.js): fitted by least squares to the composites in real coordinates; -> null (no drift asked,
@@ -900,7 +942,7 @@ function makeCellEstimator(samplePoints, opts = {}) {
   // TASKS.csv #4964 — rx / ry / rz: the block's real position (cx / cy / cz are in a structural trend's search frame), for the drift
   return (cx, cy, cz, rx = cx, ry = cy, rz = cz, c4 = 0) => { // c4: #5990, the fourth number along a surface
     const dists = gather(cx, cy, cz, c4);
-    const picked = pick(dists);
+    const picked = pick(dists, gather.cut ? (ask) => gather(cx, cy, cz, c4, ask) : null);
     if (!picked || picked.skip) return picked;
     const { candidates, used, holes, cellDom } = picked;
 
@@ -1042,8 +1084,10 @@ function sitesAndPad(byHole) {
 // the same rock, while fans spread apart at depth keep counting as separate holes (counting pads outright cost the open Macpass sample, fanned
 // from underground stations, 57 of its 468 drilled blocks at a 40 m search).
 // -> (Set of hole ids, used: the block's samples used [{ hole_id, p }]) => the holes counted (holes.size when minHoles is 1 or no two share a pad)
+// .siteKey(hole) names a hole's pad (the hole itself when it is on none); .groups(holes, used) -> Map(hole -> the group it counts in): #6133
 export function siteCounter(samplePoints, minHoles) {
   const bySize = (holes) => holes.size;
+  bySize.siteKey = (h) => h; bySize.groups = (holes) => new Map([...holes].map((h) => [h, h]));
   if (!(minHoles > 1)) return bySize;
   const byHole = new Map();
   const X = (p) => p.wx ?? p.x, Y = (p) => p.wy ?? p.y, Z = (p) => p.wz ?? p.z; // the real frame under a trend
@@ -1052,7 +1096,7 @@ export function siteCounter(samplePoints, minHoles) {
   if (new Set(siteOf.values()).size === siteOf.size) return bySize;
   const pad2 = padM * padM, bySite = new Map(), pts = new Map();
   const near = (a, b) => { for (const p of a) for (const q of b) if ((X(p) - X(q)) ** 2 + (Y(p) - Y(q)) ** 2 + (Z(p) - Z(q)) ** 2 <= pad2) return true; return false; };
-  return (holes, used = []) => {
+  const count = (holes, used = [], group = null) => {
     bySite.clear();
     for (const h of holes) { const s = siteOf.get(h); if (s === undefined) continue; let a = bySite.get(s); if (!a) bySite.set(s, (a = [])); a.push(h); }
     let n = holes.size, shared = false;
@@ -1068,9 +1112,13 @@ export function siteCounter(samplePoints, minHoles) {
         const ri = root(i), rj = root(j);
         if (ri !== rj && near(pts.get(hs[i]) || [], pts.get(hs[j]) || [])) { grp[rj] = ri; n--; }
       }
+      if (group) hs.forEach((h, i) => group.set(h, hs[root(i)]));
     }
     return n;
   };
+  count.siteKey = (h) => { const s = siteOf.get(h); return s === undefined ? h : `site\u0000${s}`; };
+  count.groups = (holes, used) => { const g = new Map([...holes].map((h) => [h, h])); count(holes, used, g); return g; };
+  return count;
 }
 export const ONE_SIDE_GAP = 19; // sectors of 10 degrees: two holes facing each other across the block leave 17 or 18
 // the longest run of empty sectors round the circle (36 bits in two halves)
@@ -1304,7 +1352,7 @@ export function makeSupportClassifier(samplePoints, opts = {}) {
   };
 
   return (cx, cy, cz) => {
-    const picked = pick(gather(cx, cy, cz));
+    const dists = gather(cx, cy, cz), picked = pick(dists, gather.cut ? (ask) => gather(cx, cy, cz, 0, ask) : null);
     if (!picked || picked.skip) return none;
     const { candidates, used, holes, cellDom } = picked;
     return supportFrom(candidates, used, holes, cx, cy, cz, bracketTol, bracketMax, opts.supportRef > 0 ? opts.supportRef : searchRadius, opts.supportRef > 0, holeBr ? holeBr(cx, cy, cz, cellDom) : null); // supportRef: #1411; holeBr: #3275

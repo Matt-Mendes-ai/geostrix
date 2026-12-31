@@ -67,5 +67,5 @@ test("Macpass, Ag > 29.8 g/t at the default 200,000-block budget: the drilled bo
   assert.equal(sw.above, 1597);
   assert.equal(sb.above, 1597, "every composite counted once, in its own box");
   assert.deepEqual(sw, { above: 1597, inside: 318, outside: 1173, noData: 106 }, "the single box at 139 m");
-  assert.deepEqual(sb, { above: 1597, inside: 1099, outside: 459, noData: 39 }, "the drilled boxes at 27.5 m"); // #4231: 1106 / 466 / 25 before (holes of one pad whose samples lie together count once)
+  assert.deepEqual(sb, { above: 1597, inside: 1106, outside: 466, noData: 25 }, "the drilled boxes at 27.5 m"); // 1099 / 459 / 39 from #4231 to #6133 (a node left blank by the pad rule now takes the next hole within the search)
 });
