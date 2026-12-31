@@ -2,6 +2,7 @@ import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the inter
 import { dxfUnescape } from "./dxfEncode.js"; // TASKS.csv #5369
 import { axesText, oneUnit } from "./axesUnits.js"; // TASKS.csv #5692
 import { localDate } from "./localDate.js"; // TASKS.csv #5871
+import { splitPinches } from "./pinches.js"; // TASKS.csv #6127
 // TASKS.csv #128 — DXF import/export, the CAD/GIS lingua franca in mineral exploration (drillhole
 // plans, claim maps, section templates handed back and forth with surveyors/mine planners). Distinct
 // from any 3D mesh/wireframe export elsewhere in the app — this is 2D vector CAD data (lines,
@@ -454,7 +455,8 @@ export function createDXFMeshParser(opts = {}) {
     finish() {
       lines.end(); finishEntity(); if (poly) finishPolyline();
       if (!sawEntities) throw new Error(tr("No ENTITIES section: not a DXF file, or a binary DXF (unsupported)."));
-      const parts = [...buckets.values()].filter((b) => b.triangles > 0).map((b) => b.result());
+      // TASKS.csv #6127 — corners at one place are one vertex; where two closed blocks only touch, or one touches itself, each side gets its own again
+      const parts = [...buckets.values()].filter((b) => b.triangles > 0).map((b) => splitPinches(b.result()));
       if (!parts.length) {
         throw new Error(tr("No 3D faces found in this DXF. Import a plan-view DXF as a boundary from the Geophysics tab instead."));
       }

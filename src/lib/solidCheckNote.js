@@ -17,7 +17,7 @@ export function solidProblems(v) {
   if (v.flatParts) out.push(tr("{n} flat part(s), no volume", { n: v.flatParts.toLocaleString() })); // #4699
   if (v.degenerateTriangles) out.push(tr("{n} triangle(s) with no area", { n: v.degenerateTriangles.toLocaleString() }));
   if (v.isolatedVertices) out.push(tr("{n} vertex(es) no triangle uses", { n: v.isolatedVertices.toLocaleString() }));
-  if (v.coincidentVertices) out.push(tr("{n} vertex(es) repeated at the same place (weld them in the program that made the file)", { n: v.coincidentVertices.toLocaleString() }));
+  if (v.coincidentVertices && v.openEdges) out.push( /* TASKS.csv #6127 — on a closed solid they are where it touches itself: welding them would spoil it */tr("{n} vertex(es) repeated at the same place (weld them in the program that made the file)", { n: v.coincidentVertices.toLocaleString() }));
   return out;
 }
 

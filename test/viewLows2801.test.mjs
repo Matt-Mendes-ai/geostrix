@@ -17,9 +17,9 @@ test("#2801 an imported solid's checks, part by part, with 'weld' for repeated v
   assert.match(n, /topo: open: 3 edge\(s\) on the border \(a surface, not a closed solid\); 1 vertex\(es\) no triangle uses\./);
   assert.match(n, /1 part\(s\) are clean closed solids\./);
   assert.match(solidCheckNote([tet], () => "big", { maxTriangles: 2 }), /Not checked \(over 2 triangles\): big\./);
-  assert.match(solidProblems({ coincidentVertices: 4 }).join(), /4 vertex\(es\) repeated at the same place \(weld them/);
+  assert.match(solidProblems({ openEdges: 6, coincidentVertices: 4 }).join(), /4 vertex\(es\) repeated at the same place \(weld them/);
   assert.match(read("../src/modules/viewer/importSolid.js") /* #3996 */, /import\("\.\.\/\.\.\/lib\/solidCheckNote\.js"\)\.then\(\(\{ solidCheckNote \}\) =>/);
-  assert.match(read("../src/components/SurfaceSolidsPanel.jsx"), /repeated at the same place \(weld them in the program that made the file\)/);
+  assert.equal(solidProblems({ openEdges: 0, coincidentVertices: 4 }).join(), ""); // TASKS.csv #6127 — a closed solid touches itself there: welding would spoil it
 });
 
 test("#2759 GeoJSON: WGS 84 longitude / latitude, properties, outer rings counter-clockwise", () => {
