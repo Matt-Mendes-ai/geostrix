@@ -19,8 +19,8 @@ export const UNC = 650, COLLAR = 900, BOTTOM = 50, topB = (x) => 350 + 0.5 * x, 
 export const collars = [];
 for (let i = 0; i < 11; i++) for (let j = 0; j < 5; j++) collars.push({ hole_id: `H${i}_${j}`, x: 50 + 90 * i, y: 100 + 200 * j, z: COLLAR, azimuth: 0, dip: 90, length: COLLAR - BOTTOM });
 const traces = collars.map((c) => { const raw = desurveyHole(c, [{ hole_id: c.hole_id, depth: 0, azimuth: 0, dip: 90 }], "minimumCurvature"); return { hole_id: c.hole_id, pts: raw.map((p) => ({ md: p.md, x: p.x, y: p.z, z: -p.y })), wx: raw.map((p) => p.x), wy: raw.map((p) => p.y), wz: raw.map((p) => p.z) }; });
-// over: [unit, top] pairs above the unconformity; code: renames a unit in the logs
-const logs = (over, code = (u) => u) => collars.flatMap((c) => { const at = [...over], b = Math.min(UNC, topB(c.x)), k = Math.min(UNC, topC(c.x)); if (b < UNC) at.push(["A", UNC]); if (k < b) at.push(["B", b]); at.push(["C", k]);
+// over: [unit, top] pairs above the unconformity, or a function of the collar that gives them; code: renames a unit in the logs
+const logs = (over, code = (u) => u) => collars.flatMap((c) => { const at = [...(typeof over === "function" ? over(c) : over)], b = Math.min(UNC, topB(c.x)), k = Math.min(UNC, topC(c.x)); if (b < UNC) at.push(["A", UNC]); if (k < b) at.push(["B", b]); at.push(["C", k]);
   return at.map(([u, z], i) => ({ hole_id: c.hole_id, from: COLLAR - z, to: COLLAR - (at[i + 1]?.[1] ?? BOTTOM), value: code(u) })); });
 export const OVB = [["OVERBURDEN", COLLAR]], COVER = [["OVERBURDEN", COLLAR], ["CAP", 850]], CAP = [["CAP", COLLAR]], FULL = [["TUFF", COLLAR], ["CAP", 850]];
 export const textOf = (n) => String(n?.text ?? n?.message ?? n);

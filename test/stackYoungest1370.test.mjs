@@ -9,13 +9,13 @@ const runs = readFileSync(new URL("../src/modules/viewer/modellingRuns.js", impo
 const body = runs.slice(runs.indexOf("const runStackModel = async"), runs.indexOf("const runMapModel = async"));
 
 test("the youngest unit is the first that is not overburden, and its skip is said apart", () => {
-  assert.match(body, /const youngestAt = unitNames\.findIndex\(\(_, i\) => i !== ovbAt\)/);
+  assert.match(body, /youngestAt = covers\.indexOf\(false\)/);
   assert.match(body, /const otherSkipped = youngestSkipped \? skipped\.slice\(1\) : skipped/);
   assert.match(body, /As the youngest unit of the stack it needs none/);
 });
 
 test("one contact left is modelled when the youngest unit needs no top or overburden was folded in", () => {
-  assert.match(body, /const oneContactOk = specs\.length === 1 && \(youngestSkipped \|\| ovbAt >= 0\)/);
+  assert.match(body, /const oneContactOk = specs\.length === 1 && \(youngestSkipped \|\| underOf\.size[^)]*\)/);
   assert.match(body, /if \(specs\.length < 2 && !oneContactOk\) \{[^}]*Need at least 2 units/);
   // the solve below still runs with whatever specs there are (a stack of one is runSurfaceModel's own path)
   assert.match(body, /await runSurfaceStack\(\[\.\.\.faultSpecs, \.\.\.specs\]/);
