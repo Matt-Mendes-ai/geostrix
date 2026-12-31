@@ -1,6 +1,6 @@
 // TASKS.csv #5944 — what another place asks of the Block models panel: open one model's legend (#1417, #1593: the palette link on a row of the 3D View), or read files that were
 // dropped or chosen elsewhere (#3756, #3883). The panel loads on demand, so the request waits here until it mounts; one that is open already hears the event.
-const WAIT = { legend: 5000, files: 120000 }; // ms: files wait longer, as an action that carries data does (lib/menuRequests.js, #995)
+const WAIT = { legend: 5000, newer: 5000 /* TASKS.csv #6117: the Newer holes pane, on one model */, files: 120000 }; // ms: files wait longer, as an action that carries data does (lib/menuRequests.js, #995)
 const EVENT = "geostrix-block-models";
 const asked = {}; // kind -> { value, at }
 

@@ -899,6 +899,7 @@ export default [
       { name: "Pad (m)", what: "Under Fine-tune…: how far the grid extends past the last hole." },
       { name: "Cell height (m)", what: "Under Fine-tune…: a flat cell, with Vertical reach (m) as a flat search, for a thin, flat body." },
       { name: "Interpolation / Composite (m) / Min coverage (%)", what: "Under Fine-tune…: the interpolation method (kriging adds the variogram's settings) and the compositing, the same as Grade estimation. An empty Composite box uses the raw samples." },
+      { name: "Include the blast holes", what: "Under Fine-tune…: off by default; holes of the type Blast hole are left out." }, // TASKS.csv #6117
       { name: "Include QC samples", what: "Under Fine-tune…: off by default; standards, blanks and duplicates are left out." },
       { name: "Close at the search radius (volume assumed)", what: "Under Fine-tune…: off, the shell stays open where the data runs out; on, it is sealed at its search or reach limit.", choose: "Leave it off; if you need a solid, say that its volume is an assumption." },
       { name: "End at the terrain / End at the collar surface", what: "Under Fine-tune…: cuts the shell at the ground as a closed solid." },

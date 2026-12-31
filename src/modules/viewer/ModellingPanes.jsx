@@ -7,7 +7,7 @@
 import { isNotLogged } from "../../lib/notLogged.js"; // TASKS.csv #1740
 import { shellBudgetsFor } from "../../lib/estimationMeta.js"; // NUMERIC_CELL_DEFAULT: #3651 // gradeShellBudgetMB, shellBudgetsFor: #3581
 import { useMachineMemoryGB, fetchFits } from "../../lib/fetchMemory.js"; // TASKS.csv #3581 // gradeShellBudgetNote: #1416
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { withChangeLog } from "../../lib/explicitLog.js"; // TASKS.csv #878
 import { roleForLithology, isOverturnedValue } from "../../lib/layers.js"; // group roles: #2052
 import { isCoverUnit, codedRuns, topsForCode, basesForCode, codeInfo, overburdenBases, leftOutLayers, leftOutIn, isLeftOutUnit } from "../../lib/modellingCodes.js"; // TASKS.csv #871; #1684
@@ -39,6 +39,7 @@ import { shellPaneMemory, memoryRef } from "./shellPaneMemory.js"; // TASKS.csv 
 // TASKS.csv #4070 — each pane in its own file (panes/), so they can be converted in parallel
 import SettingsPane from "./panes/SettingsPane.jsx";
 import EstimationPane from "./panes/EstimationPane.jsx";
+const NewerHolesPane = retryLazy(() => import("./panes/NewerHolesPane.jsx")); // TASKS.csv #6117
 import MapModelPane from "./panes/MapModelPane.jsx";
 import ExplicitPane from "./panes/ExplicitPane.jsx";
 import CodesPane from "./panes/CodesPane.jsx";
@@ -615,6 +616,7 @@ export default function ModellingPanes(props) {
         {toolPane === "gradeEst" && <EstimationPane {...{ assayElements, assays, collars, gtOpen, layers, modelArea, paneHeader, setGradeEstOpen, setGtOpen, setVariogramOpen, survey, toolPane, visibleHoles }} />}
         {toolPane === "blocks" && <BlockModelsPane header={paneHeader} onZoom={(m) => panel?.zoomToObject?.(panel.voxelMeshesRef.current[m.id])} />}{/* TASKS.csv #5944 */}
         {toolPane === "omf" && <OmfPane header={paneHeader} />}
+        {toolPane === "newerHoles" && <Suspense fallback={null}><NewerHolesPane header={paneHeader} visibleHoles={visibleHoles} /></Suspense>}{/* TASKS.csv #6117 */}
         {toolPane === "mapmodel" && <MapModelPane {...{ MapModelPanel, collars, desurveyMethod, implicitBusy, implicitGroupRef, implicitMeshesRef, layers, leftOutNote, mapLayers, originRef, paneHeader, runMapModel, setImplicitSurfaces, setNotices, surfaceStructures, survey, terrain, toolPane }} />}{/* TASKS.csv #817 */}
         {toolPane === "explicit" && <ExplicitPane {...{ ExplicitSurfacePanel, askPrompt, explicitPickFor, explicitScene, explicitSnap, explicitSurfaces, explicitTrend, implicitMeshesRef, implicitSurfaces, lithoGroups, litho_units, mapLayers, modellingCodeList, paneHeader, removeImplicitSurface, sectionImages, sections, setDigitizeImageId, setExplicitLogged, setExplicitPickFor, setExplicitSnap, setExplicitSurfaces, surfaceStructures, terrain, toolPane, topsOfUnit, tracesSeq }} />}
         {toolPane === "mcodes" && <CodesPane {...{ emptyPaneHint, litho_units, mcodesPane, paneHeader, toolPane }} />}

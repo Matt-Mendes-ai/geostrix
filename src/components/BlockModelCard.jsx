@@ -24,7 +24,7 @@ import { usePrompt } from "./usePrompt.jsx";
 import { offersGradeTonnage } from "../lib/gradeTonnage.js";
 import { fileLabel, isOldSgrid, offersTopTerrain, statedProperty } from "../lib/modelSource.js"; // TASKS.csv #5992
 import { askConfirm } from "../lib/confirmDialog.js";
-import { ArrowDownToLine, Box, ChevronDown, ChevronRight, Download, Eye, EyeOff, PackageOpen, Palette, Scale, Trash2, ZoomIn } from "./icons.js";
+import { ArrowDownToLine, Box, ChevronDown, ChevronRight, Download, Eye, EyeOff, FileBarChart2, PackageOpen, Palette, Scale, Trash2, ZoomIn } from "./icons.js";
 import { RowPick, Squares } from "./tileParts.jsx";
 import VoxelLegendEditor from "./VoxelLegendEditor.jsx";
 import { sigFigs } from "./blockModelActions.js";
@@ -63,7 +63,7 @@ async function exportBlockModelVTK(model, epsg) {
 // "Mx (in ms): calculated apparent chargeability") beside mV/V; the legend, the section key and the exports carry whichever is chosen
 const VOXEL_PROPERTIES = ["Conductivity (S/m)", "Resistivity (ohm·m)", "Chargeability (mV/V)", "Chargeability (ms)", "Susceptibility (SI)", "Susceptibility (×10⁻³ SI)" /* #2667 — KT-10 / KT-20 / SM-30 logs */, "Density (g/cc)", "Density contrast (g/cc)"];
 // TASKS.csv #5944 — a card per block model: its name, what it is and its eye on one line; open, everything it can do, each button with its word
-export default function BlockModelCard({ open, onOpen, withSet = false /* #3014 part c */, others = null, model, onUpdate, onRemove, onEvaluate, onExportPackage, getEpsg, csvNames = "datamine", stampChoice = "auto", epsg = null, onShell = null, onTerrain = null, onReciprocal = null /* #3809 */, onZoom = null, extra = null, linked = true }) {
+export default function BlockModelCard({ open, onOpen, withSet = false /* #3014 part c */, others = null, model, onUpdate, onRemove, onEvaluate, onNewer = null /* #6117 */, onExportPackage, getEpsg, csvNames = "datamine", stampChoice = "auto", epsg = null, onShell = null, onTerrain = null, onReciprocal = null /* #3809 */, onZoom = null, extra = null, linked = true }) {
   const [askPrompt, promptEl] = usePrompt(); // TASKS.csv #1779 — window.prompt throws in Electron
   const [gtOpen, setGtOpen] = useState(false); // TASKS.csv #1052
   const [displayOpacity, setDisplayOpacity] = useState(model.opacity ?? 0.85);
@@ -154,6 +154,8 @@ export default function BlockModelCard({ open, onOpen, withSet = false /* #3014 
           onEvaluate && { id: "holes", Icon: ArrowDownToLine, label: tr("On holes"), title: tr("The model's value in every cell each hole crosses, as a downhole layer to compare with the logs"), onClick: () => (asksFirst(model) ? setAskHoles(true) : onEvaluate(model)) },
           // #1201 — a tonnage of conductivity is not a resource figure: not offered on a physical-property model
           offersGradeTonnage(model, { categorical, geophysProperty: (p) => VOXEL_PROPERTIES.includes(p) }) /* #1577, #1592 */ && { id: "tonnage", Icon: Scale, label: tr("Tonnage"), title: tr("Grade-tonnage table for \"{name}\"", { name: model.name }), onClick: () => setGtOpen(true) },
+          // TASKS.csv #6117 — the model beside holes drilled after it, bench by bench
+          onNewer && model.params?.element && !model.params.source && offersGradeTonnage(model, { categorical, geophysProperty: (p) => VOXEL_PROPERTIES.includes(p) }) && { id: "newer", Icon: FileBarChart2, label: tr("Newer holes"), onClick: () => onNewer(model) },
         ]} />
         {askHoles && asksFirst(model) && <AskUnseen part={asksFirst(model)} onSeen={model.cells.some((c) => !c.unmeasured) ? () => { setAskHoles(false); onEvaluate(model); } : null} onAll={() => { setAskHoles(false); onEvaluate({ ...model, unmeasured: "colour" }); }} />}
         {legendOpen && <VoxelLegendEditor model={model} onUpdate={onUpdate} />}

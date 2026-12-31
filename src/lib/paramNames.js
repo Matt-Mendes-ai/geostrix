@@ -60,6 +60,7 @@ closure|Envelope|word
 shellMode|Shell|word
 startingRangeM|Starting range (m)
 includeQAQC|QA/QC samples
+blastHoles|Blast holes
 compositeLengthM|Composite length (m)
 capValue|Top cut
 minHoles|Minimum holes

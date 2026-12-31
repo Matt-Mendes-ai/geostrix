@@ -69,7 +69,7 @@ function saveLevelPlanSize(w, h) { try { localStorage.setItem(LP_SIZE_KEY, JSON.
 const HALO = { stroke: "#ffffff", strokeWidth: 2.5, paintOrder: "stroke" }; // TASKS.csv #5877 — what is drawn over a solid model: a white edge, as the hole ids have
 const emptyPlan = ({ rl, half }) => ({ rl: Number(rl), half: Number(half), holes: [], intervals: [], assayLegends: {}, points: [], structures: [], voxelSlices: [], surfaceCuts: [], planned: [], legendItems: [] });
 
-export default function LevelPlanWindow({ planCtx, zRange, defaultRl, onClose, onSaveBoundary, onAddToLayout, leftOut = 0 }) {
+export default function LevelPlanWindow({ planCtx, zRange, defaultRl, at = null /* #6117: { rl, half } to open at */, onClose, onSaveBoundary, onAddToLayout, leftOut = 0 }) {
   const [askPrompt, promptEl] = usePrompt(); // TASKS.csv #1779 — window.prompt throws in Electron
   // TASKS.csv #2929 (WA iron review) — opened on the RL most holes cross, worked out before the first render: #2518 mounted the plan at
   // defaultRl and moved it in an effect, so a 6,036-point plan was committed twice (81-114 s frozen there)
@@ -97,11 +97,12 @@ export default function LevelPlanWindow({ planCtx, zRange, defaultRl, onClose, o
     return () => { clearTimeout(t); ro.disconnect(); };
   }, []); // the window is one element from the first paint on (#5779)
   const [ready, setReady] = useState(false);
-  const [rl, setRl] = useState(() => Math.round(defaultRl));
+  const [rl, setRl] = useState(() => at?.rl ?? Math.round(defaultRl));
   const ctxRef = useRef(planCtx); ctxRef.current = planCtx;
   const statusRef = useRef(null); // #3137 — the build's progress, written into this element (not a re-render of the plan per slice)
   const say = (f) => { if (statusRef.current) statusRef.current.textContent = tr("Building the plan… {pct}%", { pct: Math.round(100 * f) }); };
   useEffect(() => {
+    if (at) { setReady(true); return undefined; }
     let alive = true;
     const f = requestAnimationFrame(() => {
       const r0 = Math.round(defaultRl);
@@ -110,7 +111,7 @@ export default function LevelPlanWindow({ planCtx, zRange, defaultRl, onClose, o
     });
     return () => { alive = false; cancelAnimationFrame(f); };
   }, []);
-  const [half, setHalf] = useState(12.5);
+  const [half, setHalf] = useState(at?.half ?? 12.5);
   const [colourBy, setColourBy] = useState("");
   const [labelsPick, setLabels] = useState(null); // #2372 — null: the default for this plan's pierce points
   const [fitSlab, setFitSlab] = useState(false); // frame on the holes in the slab instead of the whole project

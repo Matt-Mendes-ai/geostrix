@@ -67,7 +67,7 @@ test("nothing the old rows had is gone: zoom, legend, on holes, tonnage where a 
   assert.deepEqual(p.squares(p.card("Conductivity")), ["zoom", "legend", "holes", "csv", "vtk", "zip", "remove"]);
   assert.match(words(p.card("Conductivity")), /Terrain from the model's top \(offline\)/);
   await p.press(p.at(p.card("Au grid"), (q) => q.className === "sp-row-name"));
-  assert.deepEqual(p.squares(p.card("Au grid")), ["zoom", "legend", "holes", "tonnage", "csv", "vtk", "zip", "remove"]);
+  assert.deepEqual(p.squares(p.card("Au grid")), ["zoom", "legend", "holes", "tonnage", "newer" /* #6117 */, "csv", "vtk", "zip", "remove"]);
   assert.doesNotMatch(words(p.card("Au grid")), /Terrain from the model's top/);
   for (const id of ["ubc", "csv", "sgrid"]) assert.ok(p.host((q) => q["data-square"] === id).length, `Import > ${id}`);
   const g = await pane("Blocks", [GOLD]); // Geophysics: no zoom there, as before
@@ -166,7 +166,7 @@ test("BlockModelOne: a list that has only the model gets the whole card; the lis
   v.put(() => React.createElement(B.One, { model: m, open: true, onOpen: (on) => done.push(on), onZoom: (x) => done.push(x.name), onMenu: () => done.push("menu"), extra: React.createElement("i", { "data-mark": "" }) })); await wait();
   const host = (f) => v.root.findAll((n) => typeof n.type === "string" && f(n.props));
   const row = host((p) => p["data-model-row"] === m.id)[0]; assert.ok(row); assert.equal(host((p) => p["data-mark"] === "").length, 1);
-  assert.deepEqual(host((p) => p["data-square"]).map((n) => n.props["data-square"]), ["zoom", "legend", "holes", "tonnage", "csv", "vtk", "zip", "remove"]);
+  assert.deepEqual(host((p) => p["data-square"]).map((n) => n.props["data-square"]), ["zoom", "legend", "holes", "tonnage", "newer" /* #6117 */, "csv", "vtk", "zip", "remove"]);
   row.props.onContextMenu(); host((p) => p["data-square"] === "zoom")[0].props.onClick(); host((p) => p.className === "sp-row-name")[0].props.onClick();
   assert.deepEqual(done, ["menu", "Au grid", false]);
 });

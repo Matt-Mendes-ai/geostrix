@@ -110,8 +110,9 @@ const AXES = [["x", "dx"], ["y", "dy"], ["z", "dz"]];
 // measurement the holes cross, each once however many intervals it has (TASKS.csv #5908).
 // TASKS.csv #5495 — from face to face, exactly. It took steps of a quarter of the usual cell: 1 m sub-blocks among 20 m ones read as 0 or 10 m in a hole that has
 // 2 to 4 m of them, and every contact was up to half a step off (2.5 m in 20 m blocks).
-export function sampleModelOnHoles({ model, collars, survey, desurveyMethod }) {
-  const { find, between } = buildVoxelLookup(model.cells || []);
+// lookup: the model's, when it is made already (#6117)
+export function sampleModelOnHoles({ model, collars, survey, desurveyMethod, lookup = null }) {
+  const { find, between } = lookup || buildVoxelLookup(model.cells || []);
   const surveyBy = new Map();
   (survey || []).forEach((s) => { if (!surveyBy.has(s.hole_id)) surveyBy.set(s.hole_id, []); surveyBy.get(s.hole_id).push(s); });
   const rows = [], beyond = new Set();

@@ -10,6 +10,9 @@ export function holeTypeColumn(headers) {
   return (headers || []).find((h) => HOLE_TYPE_COL.test(norm(h))) || null;
 }
 
+export const BLAST_HOLE = "Blast hole";
+export const isBlastHole = (c) => c?.attrs?.["hole type"] === BLAST_HOLE;
+
 // the classes, in the words a log uses; null for a blank cell
 export function normalizeHoleType(raw) {
   const s = String(raw ?? "").trim().toUpperCase().replace(/\s+/g, " ");
@@ -29,6 +32,8 @@ export function normalizeHoleType(raw) {
   if (/^(SONIC)$/.test(t)) return "Sonic";
   // TASKS.csv #3073 (#2900, WA review) — Drill Code 'DualRotary' became the class 'DUALROTARY': dual-rotary (dual-wall pipe) drilling, its own method
   if (/^(DUALROTARY|DUALROT|DUALWALLROTARY|DUALTUBE|DUALTUBEROTARY)$/.test(t)) return "Dual rotary";
+  // TASKS.csv #6117 — a production hole drilled for blasting: Estimation leaves these out unless asked. "BH" is not read so: it is also a borehole
+  if (/^(BLASTHOLE|BLASTHOLES|BLAST|BLH|BLASTDRILL|BLASTDRILLING|PRODUCTIONBLAST|PRODUCTIONBLASTHOLE)$/.test(t)) return BLAST_HOLE;
   if (/^(NR|NOTRECORDED|UNKNOWN|UNK|DRILLHOLE|N\/A|NA)$/.test(t)) return "Not stated";
   return s; // a method this table does not know: kept as written
 }

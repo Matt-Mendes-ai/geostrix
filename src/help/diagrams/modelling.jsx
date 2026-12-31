@@ -446,6 +446,23 @@ function BlockCalc() {
   );
 }
 
+// #6117 — Newer holes: the model's blocks along a newer hole, and the two means of each bench beside each other
+function NewerHoles() {
+  const rows = [[3, 78, 60], [2, 52, 50], [1, 30, 38]];
+  return (
+    <Box h={130} w={330}>
+      {rows.map(([g, hole, model], r) => <g key={r}>
+        {[0, 1, 2, 3, 4].map((c) => <rect key={c} x={14 + c * 24} y={14 + r * 30} width={24} height={30} style={{ fill: UNIT[c === 2 ? g : Math.max(0, g - 1)], stroke: "var(--fig-context)", strokeWidth: 0.6 }} />)}
+        <circle cx={190 + hole} cy={29 + r * 30} r={4} style={{ fill: "var(--color-text-secondary)" }} /><rect x={186 + model} y={25 + r * 30} width={8} height={8} style={{ fill: "var(--color-danger-solid)" }} />
+        <line x1={186} x2={316} y1={44 + r * 30} y2={44 + r * 30} style={ink(0.6, "border-light")} />
+      </g>)}
+      <line x1={74} y1={6} x2={74} y2={104} style={ink(2.4, "text")} /><line x1={186} y1={14} x2={186} y2={104} style={ink(1, "text-muted")} />
+      <circle cx={150} cy={118} r={4} style={{ fill: "var(--color-text-secondary)" }} /><T x={158} y={122} a="start" m>{tr("Newer holes")}</T>
+      <rect x={250} y={114} width={8} height={8} style={{ fill: "var(--color-danger-solid)" }} /><T x={262} y={122} a="start" m>{tr("Model")}</T>
+    </Box>
+  );
+}
+
 // #4544 — Unsampled metres: one hole read three ways; as logged, barren, not known (the neighbours' grade carried in) and from a log
 function UnsampledThree() {
   const col = (x0, title, mode) => {
@@ -492,4 +509,4 @@ function VariogramCurve() {
 }
 
 export const MODELLING_DIAGRAMS = { WhichModel, ModelArea, LithoGroups, AutoNumber, ImplicitTop, ErodeConformable, ExplicitPicks, MapBlock,
-  StereoCluster, FaultExtents, VeinWalls, AlterationHalo, GeomlBand, EstimationSearch, GtPlanLong, BlockCalc, UnsampledThree, VariogramCurve };
+  StereoCluster, FaultExtents, VeinWalls, AlterationHalo, GeomlBand, EstimationSearch, GtPlanLong, BlockCalc, NewerHoles, UnsampledThree, VariogramCurve };

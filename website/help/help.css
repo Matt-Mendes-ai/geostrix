@@ -265,6 +265,7 @@
 .manual .s10fikcw { fill:var(--fig-active-fill);stroke:var(--fig-active-line);stroke-width:var(--fig-w-boundary);vector-effect:non-scaling-stroke;opacity:1.4038461538461537; }
 .manual .s10gtrxu { fill:var(--color-danger-solid);fill-opacity:0.6877777777777778; }
 .manual .s10i2k62 { fill:var(--color-accent);fill-opacity:0.7880013074099033;stroke:none;stroke-width:1; }
+.manual .s10lkqgc { fill:var(--color-text-secondary); }
 .manual .s10ulcvk { fill:url(#hpcevidence-overlaybar);stroke:var(--fig-context);stroke-width:var(--fig-w-context); }
 .manual .s10unqqd { background:var(--color-info); }
 .manual .s10ymx4t { font-size:var(--fig-note-size);fill:var(--fig-context); }
@@ -309,12 +310,14 @@
 .manual .s15xc7y6 { fill:var(--fig-surface);stroke:var(--fig-context);stroke-width:var(--fig-w-boundary);vector-effect:non-scaling-stroke; }
 .manual .s15ym7ez { fill:var(--color-text-muted);fill-opacity:0.37;stroke:none;stroke-width:1; }
 .manual .s15zkh25 { fill:var(--color-danger-solid);fill-opacity:0.51; }
+.manual .s1629y1o { fill:#8fa7c9;stroke:var(--fig-context);stroke-width:0.6; }
 .manual .s163tyiy { fill:var(--color-accent);fill-opacity:0.7208973967873642;stroke:none;stroke-width:1; }
 .manual .s165k3sn { fill:var(--color-info);fill-opacity:0.32462148581610495;stroke:none;stroke-width:1; }
 .manual .s166lyzq { fill:var(--fig-context);fill-opacity:0.22;stroke:var(--fig-context);stroke-width:var(--fig-w-boundary); }
 .manual .s1696tjm { fill:url(#hpcgrade-tonnagebm);stroke:var(--fig-context);stroke-width:var(--fig-w-context); }
 .manual .s16c8gbp { fill:none;stroke:var(--fig-active-line);stroke-width:var(--fig-w-focus);stroke-dasharray:5 3;stroke-linecap:round; }
 .manual .s16ej4ww { fill:#d9b44a;stroke:var(--color-danger-solid);stroke-width:var(--fig-w-boundary);vector-effect:non-scaling-stroke; }
+.manual .s16ih3x0 { fill:#c0504d;stroke:var(--fig-context);stroke-width:0.6; }
 .manual .s16ihll3 { padding:3px 6px;border-bottom:1px solid var(--fig-context);vertical-align:top;font-weight:600; }
 .manual .s16imphh { fill:var(--color-danger-solid);fill-opacity:0.3460272451204943; }
 .manual .s16jfh9d { fill:url(#hpomff0h); }
@@ -385,6 +388,7 @@
 .manual .s1f05jpi { stroke:var(--fig-surface);stroke-width:var(--fig-w-boundary);stroke-linecap:round; }
 .manual .s1f1j7md { fill:url(#hpevidence-overlaybm);stroke:var(--fig-context);stroke-width:var(--fig-w-context); }
 .manual .s1f93ayz { fill:url(#hpcevidence-overlayem);stroke:var(--fig-context);stroke-width:var(--fig-w-context); }
+.manual .s1fp2w0o { fill:none;stroke:var(--color-border-light);stroke-width:var(--fig-w-context);vector-effect:non-scaling-stroke; }
 .manual .s1ft0pxf { fill:url(#hpvoxel-rangesam);stroke:var(--fig-context);stroke-width:var(--fig-w-context); }
 .manual .s1ft4k32 { fill:#8fa7c9;stroke:var(--fig-context); }
 .manual .s1fzxerg { fill:var(--color-danger-solid);fill-opacity:0.5366666666666667; }
@@ -569,6 +573,7 @@
 .manual .s5iox78 { fill:url(#hpplanned-drillholesf0m);stroke:var(--fig-context);stroke-width:var(--fig-w-context); }
 .manual .s5j6a0h { fill:var(--color-info);fill-opacity:0.325;stroke:var(--fig-surface);stroke-width:var(--fig-w-context);vector-effect:non-scaling-stroke; }
 .manual .s5lgvho { fill:var(--fig-include);fill-opacity:0.8;stroke:var(--fig-active-line);stroke-width:var(--fig-w-context); }
+.manual .s5vckbk { fill:#d9b44a;stroke:var(--fig-context);stroke-width:0.6; }
 .manual .s5ywxpj { fill:none;stroke:var(--fig-context);stroke-width:var(--fig-w-context);stroke-opacity:0.5; }
 .manual .s60f31v { fill:#c0504d;fill-opacity:0.5;stroke:var(--fig-context); }
 .manual .s62i75i { fill:#c0504d;stroke:var(--fig-context); }
@@ -730,6 +735,7 @@
 .manual .sosqjk5 { fill:var(--color-danger-solid);fill-opacity:0.45666666666666667; }
 .manual .sotqc47 { fill:var(--color-accent);fill-opacity:0.5;stroke:none;stroke-width:1; }
 .manual .sp1cuf5 { fill:none;stroke:var(--fig-context);stroke-width:var(--fig-w-context);vector-effect:non-scaling-stroke; }
+.manual .sp4z6oc { fill:#7aa95c;stroke:var(--fig-context);stroke-width:0.6; }
 .manual .sp6oz8g { fill:var(--color-tier-basic);fill-opacity:0.8;stroke:none;stroke-width:var(--fig-w-context); }
 .manual .spdp83y { fill:var(--color-tier-advanced-bg);stroke:var(--fig-context); }
 .manual .spm7itg { fill:none;stroke:var(--color-info);stroke-width:var(--fig-w-boundary);vector-effect:non-scaling-stroke; }

@@ -187,6 +187,6 @@ export const DIAGRAMS = { ...GEO_DIAGRAMS, workflow: Workflow, filesWhere: Files
   crsChoices: MP.crsChoices, outlineKinds: MP.outlineKinds, webServices: MP.webServices, claimBox: MP.claimBox, whichModel: M.WhichModel, modelArea: M.ModelArea, lithoGroups: M.LithoGroups, autoNumber: M.AutoNumber,
   implicitTop: M.ImplicitTop, erodeConformable: M.ErodeConformable, explicitPicks: M.ExplicitPicks, mapBlock: M.MapBlock,
   stereoCluster: M.StereoCluster, faultExtents: M.FaultExtents, veinWalls: M.VeinWalls, alterationHalo: M.AlterationHalo, geomlBand: M.GeomlBand,
-  estimationSearch: M.EstimationSearch, gtPlanLong: M.GtPlanLong, blockCalc: M.BlockCalc, unsampledThree: M.UnsampledThree, variogramCurve: M.VariogramCurve,
+  estimationSearch: M.EstimationSearch, gtPlanLong: M.GtPlanLong, blockCalc: M.BlockCalc, newerHoles: M.NewerHoles, unsampledThree: M.UnsampledThree, variogramCurve: M.VariogramCurve,
   planMapSheet: LY.PlanMapSheet, placeholderRows: LY.PlaceholderRows };
 Object.assign(DIAGRAMS, MP, GEOB_DIAGRAMS, MODELLINGB_DIAGRAMS, LAYERSTACK_DIAGRAMS); // on its own line so a merge of the long DIAGRAMS line above cannot drop these

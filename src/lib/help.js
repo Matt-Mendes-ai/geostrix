@@ -11,6 +11,7 @@ export const PANE_HELP = {
   "Mag / gravity inversion (SimPEG)": "mag-grav-inversion",
   "DC resistivity / IP line (2D, SimPEG)": "dcip",
   "Block models": "block-models",
+  "Newer holes": "newer-holes", // TASKS.csv #6117
   "Point survey (CSV / XYZ)": "point-survey",
   "Terrain (SRTM / DEM)": "terrain",
   "3D view cell budget": "cell-budget",
