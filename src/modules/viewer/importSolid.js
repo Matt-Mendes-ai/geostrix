@@ -44,7 +44,8 @@ export async function linkWireframe(c, name) {
     const { linkOutlines, linkPlanOutlines, offPlaneText } = await import("../../lib/wireframe.js"); // TASKS.csv #903 — loaded on use, not at startup
     // #894 — no section outlines of that name: its level-plan outlines (boundaries drawn flat at their RL)
     const plans = outlines.length ? [] : (boundaries || []).filter((b) => b.name === name && b.drapeMode === "flat" && Number.isFinite(b.elevation) && b.polylines?.[0]?.length >= 3).map((b) => ({ name, rl: b.elevation, points: b.polylines[0].filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y)) }));
-    const w = plans.length ? linkPlanOutlines(plans, { ends: wireframeEnds }) : linkOutlines(outlines, { ends: wireframeEnds }); // ends: #894
+    const { splitPinches } = await import("../../lib/pinches.js");
+    const w = splitPinches(plans.length ? linkPlanOutlines(plans, { ends: wireframeEnds }) : linkOutlines(outlines, { ends: wireframeEnds })); // ends: #894; TASKS.csv #6124 — where it touches itself, a vertex for each side
     if (plans.length) outlines.push(...plans.map((p) => ({ section: `${name} at ${Math.round(p.rl)} m` })));
     // TASKS.csv #860 — the linked mesh must be a valid solid before it is offered for volumes and estimation
     const { validateSolid, isValidSolid } = await import("../../lib/meshValidate.js"); // on demand: not in the startup bundle

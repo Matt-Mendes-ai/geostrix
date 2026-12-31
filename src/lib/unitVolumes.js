@@ -13,6 +13,8 @@
 // non-manifold surface that volumetrics and isMeshClosed rightly call "not closed"). Vertices are therefore keyed by
 // grid node AND by the face-connected group of unit cells around that node, so such cells get their own copies and
 // every edge is shared by exactly two triangles.
+// TASKS.csv #6124 — not where cells round both ends of the edge join the two (ten cells about two empty ones): splitPinches gives each side its own.
+import { splitPinches } from "./pinches.js";
 
 // block: { extent: [xmin, xmax, ymin, ymax, zmin, zmax] (API frame), resolution: [nx, ny, nz], ids (x-major,
 // z fastest), labels }. origin: API -> world. Returns { positions (world E, N, Z), indices, cells, cellVolume,
@@ -83,7 +85,7 @@ export function unitShell(block, unitName, origin = { x: 0, y: 0, z: 0 }) {
   }
   if (!cells) return null;
   const cellVolume = dx * dy * dz;
-  return { positions: Float64Array.from(pos), indices: Uint32Array.from(idx), cells, cellVolume, blockVolume: cells * cellVolume };
+  return splitPinches({ positions: Float64Array.from(pos), indices: Uint32Array.from(idx), cells, cellVolume, blockVolume: cells * cellVolume });
 }
 
 // TASKS.csv #5231 — a layer-cake's unit is the slab between its gridded top and the next top down, so that is its closed volume: the block grid
@@ -92,7 +94,7 @@ export function unitShell(block, unitName, origin = { x: 0, y: 0, z: 0 }) {
 // Each grid triangle with some thickness at a corner gives a roof and a floor triangle; a wall closes every edge with no such triangle beyond
 // it. A node with no thickness is ONE vertex, roof and floor alike, so the slab thins to an edge where the unit pinches out (no wall there).
 // Exact for the model: the volume is the space between the two piecewise-linear surfaces. Along a line where a unit thins to nothing inside
-// it, that edge is used four times: closed (isMeshClosed, #2907).
+// it, each side has the edge for itself (splitPinches, #6124; it was used four times).
 // s: { nx, ny, xmin, ymax, cellX, cellY, tops: [Float32Array nx * ny per top, node (i, j) at j * nx + i], ground?: Float32Array, pinch?,
 // spline?: [per unit a Float32Array or null] (#5237), zmin, zmax }
 // in the API frame; node (i, j) at x = xmin + (i + 0.5) cellX, y = ymax - (j + 0.5) cellY (layerCake.js). The cake holds each top at its edge
@@ -258,7 +260,7 @@ export function slabShell(s, k, origin = { x: 0, y: 0, z: 0 }, eps = 1e-3, measu
   }
   if (measure) return vol;
   if (!idx.length) return null;
-  return { positions: Float64Array.from(pos), indices: Uint32Array.from(idx), nodes };
+  return splitPinches({ positions: Float64Array.from(pos), indices: Uint32Array.from(idx), nodes });
 }
 
 // TASKS.csv #5231 — what a unit volume's record says about its shell: a block shell its block count (TASKS.csv #517), a slab that it is one (it

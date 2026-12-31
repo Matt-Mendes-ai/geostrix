@@ -50,5 +50,5 @@ test("the Solid blocks panel says them beside the solid, without blocking it", (
   assert.match(p, /const defects = v && !broken \? \[v\.nonManifoldVertices && tr\(/);
   assert.match(p, /roleOf\(it\) === "solid" && it\.defects\?\.length > 0 && <div role="note"/);
   const m = readFileSync(new URL("../src/lib/meshValidate.js", import.meta.url), "utf8");
-  assert.match(m, /export const isValidSolid = \(v\) => v\.triangles > 0 && !v\.flatParts && v\.openEdges === 0 && v\.nonManifoldEdges === 0 && v\.windingConflicts === 0 && v\.selfIntersectingPairs === 0;/, "the verdict leaves these defects out (#4699 added only empty and flat meshes)");
+  assert.match(m, /export const isValidSolid = \(v\) => v\.triangles > 0 && !v\.flatParts && v\.openEdges === 0 && v\.nonManifoldEdges === 0 && !v\.nonManifoldVertices && v\.windingConflicts === 0 && v\.selfIntersectingPairs === 0;/, "the verdict leaves these defects out (#4699 added empty and flat meshes, #6124 a vertex with two fans, which every solid built here is now split at)");
 });

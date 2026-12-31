@@ -393,8 +393,8 @@ export function meshDefects(positions, indices) {
   return { degenerateTriangles, firstDegenerate, isolatedVertices, nonManifoldVertices, firstNonManifoldVertex, coincidentVertices };
 }
 
-// a valid solid: closed, manifold, consistently wound, not self-intersecting (when checked); #4699: not empty, no part without volume
-export const isValidSolid = (v) => v.triangles > 0 && !v.flatParts && v.openEdges === 0 && v.nonManifoldEdges === 0 && v.windingConflicts === 0 && v.selfIntersectingPairs === 0;
+// a valid solid: closed, manifold (each vertex one fan too, #6124), consistently wound, not self-intersecting (when checked); #4699: not empty, no part without volume
+export const isValidSolid = (v) => v.triangles > 0 && !v.flatParts && v.openEdges === 0 && v.nonManifoldEdges === 0 && !v.nonManifoldVertices && v.windingConflicts === 0 && v.selfIntersectingPairs === 0;
 
 // TASKS.csv #1058 (review #1016, explicit modeller) — turn an OPEN mesh's triangles to face one way. The fault-side tests
 // (explicitTrim inputsBySide, crosscut splitAcrossSurface) read the side from the nearest triangle's own normal, so a
