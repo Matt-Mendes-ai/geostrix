@@ -1,6 +1,7 @@
 // TASKS.csv #6112 — the line test of a 3D IP result: the request built again from the project's lines, what is kept, how a line is judged, and that it survives a reopened and a moved project
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { lineIn3d, thin, build3dRequest, voxel3dModels } from "../src/lib/dcip3d.js";
 import { lineReadingsOf, moveReadings, readingsOf, savedRuns } from "../src/lib/dcip3dReadings.js";
 import { alongLine, hasLineTest, lineTestCsv, lineTestOf, lineTestRecord, lineTestRequest, linesIn } from "../src/lib/dcip3dLineTest.js";
@@ -137,4 +138,10 @@ test("#6112 a line is drawn the way it runs, and the CSV holds every reading of 
   assert.equal(rows.length, 1 + readings.length);
   assert.equal(rows[1].split(",")[0], "L2");
   assert.deepEqual(rows[1].split(",").slice(3), ["4", "4"]);
+});
+
+test("the card's column names stay whole beside \"0 of 3 predicted\"", () => {
+  const css = readFileSync(new URL("../src/styles/app.css", import.meta.url), "utf8");
+  const any = css.indexOf(".d3-card th {"), whole = css.search(/\.d3-card thead th \{[^}]*overflow-wrap: normal/);
+  assert.ok(any > 0 && whole > any, "the rule for the names must come after the one that lets a word break");
 });

@@ -13,7 +13,7 @@
  "src/lib/sculptActions.js": ["That surface is hidden"],
  "src/modules/viewer/exportSurface.js": ["This surface was made before GeoStrix kept"],
  "src/modules/viewer/sectionPayload.js": ["No logged litho intervals fall inside"],
- "src/components/SampleGridPanel.jsx": ["Too few {el} values to grid", "Minimum curvature takes grids up to", "The spline takes grids up to", "Natural neighbour at this cell size", "That cell size would produce"],
+ "src/components/SampleGridPanel.jsx": ["Too few {el} values to grid", "Minimum curvature takes grids up to", "The spline takes grids up to", "Natural neighbour at this cell size", "That cell size makes a"],
  "src/modules/viewer/drillholeExport.js": ["Nothing to export: no collars", "Nothing to export for"],
  "src/modules/viewer/vectorExport.js": ["Nothing to export for", "{n} vertex/vertices of"],
  "src/lib/noCollars.js": ["Load collars/survey data before running", "{what} needs collars:"]

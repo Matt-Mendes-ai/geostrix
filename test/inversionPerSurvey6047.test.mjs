@@ -7,7 +7,7 @@ import { pane, started, words } from "./helpers/inversionPane.mjs";
 
 const put = async (p, l, v, step = "data") => { const f = p.field(l, step); assert.ok(f, l); f.onChange(v); await wait(250); };
 const tick = (p, re, step = "data") => p.v.root.findAll((n) => n.type === "input" && n.props.type === "checkbox" && re.test(words(n.parent)))[0]?.props;
-const run = async (p) => { const n = started.length; if (!tick(p, /These values are/).checked) { tick(p, /These values are/).onChange({ target: { checked: true } }); await wait(); }
+const run = async (p) => { const n = started.length; if (!tick(p, /^\s*Measured total field|These values are/).checked) { tick(p, /^\s*Measured total field|These values are/).onChange({ target: { checked: true } }); await wait(); }
   p.step().action.onClick(); await until(() => started.length > n, "the run"); return started.at(-1); };
 async function open(spikes = {}) {
   const p = await pane(); p.v.s.setEpsg(26909); await wait(); p.v.s.addTerrain({ name: "flat", bbox: [499000, 6199000, 501500, 6201500], gridW: 2, gridH: 2, elevations: [800, 800, 800, 800] });

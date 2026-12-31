@@ -12,7 +12,7 @@ const root = path.join(path.dirname(fileURLToPath(import.meta.url)), ".."), cach
 mkdirSync(cache, { recursive: true });
 const dir = mkTemp(path.join(cache, "gs-source5992-")), out = path.join(dir, "card.mjs");
 process.on("exit", () => { try { rmSync(dir, { recursive: true, force: true }); } catch { /* gone */ } });
-const noStore = { name: "no-store", setup(b) { b.onResolve({ filter: /lib\/store\.jsx$/ }, () => ({ path: "store", namespace: "stub" })); b.onLoad({ filter: /.*/, namespace: "stub" }, () => ({ contents: "export const useStore = () => ({ getProjectToken: () => 1, voxelModels: [], project: {} });" })); } };
+const noStore = { name: "no-store", setup(b) { b.onResolve({ filter: /lib\/store\.jsx$/ }, () => ({ path: "store", namespace: "stub" })); b.onLoad({ filter: /.*/, namespace: "stub" }, () => ({ contents: "export const useStore = () => ({ getProjectToken: () => 1, voxelModels: [], project: {} }); export const useSetTaskProgress = () => () => {};" })); } };
 writeFileSync(out, (await build({ plugins: [noStore], entryPoints: [path.join(root, "src/components/BlockModelCard.jsx")], bundle: true, write: false, format: "esm", platform: "node", jsx: "automatic", packages: "external", loader: { ".json": "json", ".css": "empty", ".py": "text" }, define: { "import.meta.env": "{}" }, logLevel: "silent" })).outputFiles[0].text);
 const React = (await import("react")).default, { renderToStaticMarkup } = await import("react-dom/server"), { default: BlockModelCard } = await import(pathToFileURL(out).href);
 const cells = [0, 1].flatMap((i) => [0, 1].map((j) => ({ x: i, y: j, z: 0, dx: 1, dy: 1, dz: 1, value: 1 + i })));

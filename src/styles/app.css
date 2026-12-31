@@ -359,6 +359,7 @@ input, select { font-family: inherit; }
 .d3-ends { display: grid; grid-template-columns: auto auto auto; justify-content: start; gap: 3px 12px; align-items: center; }
 .d3-ends > b { display: flex; align-items: center; gap: 5px; }
 .d3-card th { font-weight: 600; text-align: end; color: var(--color-text); vertical-align: bottom; overflow-wrap: anywhere; }
+.d3-card thead th { overflow-wrap: normal; } /* #6112: a column is never narrower than its name ("0 of 3 predicted" broke "Resistivity") */
 .d3-card tbody th { font-weight: 400; text-align: start; vertical-align: top; }
 .d3-card :is(td, tbody th) { padding: 5px 0 5px 6px; padding-inline: 6px 0; border-top: 1px solid var(--color-border); }
 .d3-card tbody th { padding-inline: 0; }
