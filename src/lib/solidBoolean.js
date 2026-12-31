@@ -20,6 +20,8 @@ import { buildMeshQuery, closestPointOnMesh, isMeshClosed, isPointInsideMesh } f
 import { crossCut, TOUCH } from "./exactCut.js";
 import { meshVolume } from "./unitVolumes.js";
 import { orientShells } from "./shellWinding.js";
+import { mendFlat } from "./mendFlat.js";
+import { splitPinches } from "./pinches.js";
 
 // UNIFORM midpoint 4-splits of the whole mesh, round by round, until no triangle near `box` has an edge over maxEdge or the next
 // round would pass `cap` triangles. Uniform rounds keep the mesh conforming (every edge is split on both its triangles), so a
@@ -158,7 +160,9 @@ const assemble = (P, tris0, extra) => {
   if (!tris.length) return finish([]);
   const map = new Map(), positions = [], indices = new Uint32Array(tris.length * 3);
   tris.forEach((t, k) => t.forEach((v, c) => { let id = map.get(v); if (id === undefined) { id = positions.length / 3; positions.push(P[3 * v], P[3 * v + 1], P[3 * v + 2]); map.set(v, id); } indices[3 * k + c] = id; }));
-  const out = finish([{ positions: Float64Array.from(positions), indices }], extra);
+  const mesh = { positions: Float64Array.from(positions), indices };
+  if (!isMeshClosed(mesh.positions, indices).closed) return null;
+  const out = finish([mendFlat(splitPinches(mesh))], extra); // TASKS.csv #6126, #6124
   return out.closed ? out : null;
 };
 const outward = (m) => (meshVolume(m.positions, m.indices) < 0 ? { positions: m.positions, indices: reversed(m.indices) } : m);
