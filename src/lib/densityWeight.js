@@ -44,20 +44,31 @@ export function densityLookup(rows, range = DEFAULT_DENSITY_RANGE) {
     }
     return w > EPS ? s / w : null;
   };
+  // TASKS.csv #6119 — whether the readings cover all of a span, with no gap
+  at.covers = (hole, from, to) => {
+    let end = from;
+    for (const r of byHole.get(hole) || []) { if (r.from > end + EPS) break; if (r.to > end) end = r.to; if (end >= to - EPS) return true; }
+    return false;
+  };
   at.readings = n; at.left = left; at.holes = byHole.size;
   return at;
 }
 
 // TASKS.csv #5480 (Codex review GS-01) — the density of a piece of a sample is the WHOLE sample's: asked for the piece a composite or a range takes, a short stick
 // was lost when it lay in the other piece. densityAt: densityLookup's function (or null); src: the piece's assay row, or the rows that overlap there (the mean of
-// the densities they have, as their grades are averaged). One reading per row, kept for the life of the function returned: (hole, src) -> t/m3 | null.
+// the densities they have, as their grades are averaged). One reading per row, kept for the life of the function returned: (hole, src, from, to) -> t/m3 | null.
+// TASKS.csv #6119 (Codex, metal 1) — but a sample whose readings cover ALL of it has a density for each part: the piece from-to takes its own. A sample across a contact
+// between rocks of 2 and 4 t/m3 gave both sides 3, so how the grades were typed moved metal between domains. The sample's mass stays the same (readings that overlap aside).
 export function sampleDensity(densityAt) {
   if (!densityAt) return null;
-  const seen = new Map(), one = (hole, r) => { let d = seen.get(r); if (d === undefined) seen.set(r, (d = densityAt(hole, r.from, r.to))); return d; };
-  return (hole, src) => {
-    if (!Array.isArray(src)) return one(hole, src);
+  const seen = new Map(), full = new Map(), num = Number;
+  const whole = (hole, r) => { let d = seen.get(r); if (d === undefined) seen.set(r, (d = densityAt(hole, num(r.from), num(r.to)))); return d; };
+  const covered = (hole, r) => { let c = full.get(r); if (c === undefined) full.set(r, (c = !!densityAt.covers?.(hole, num(r.from), num(r.to)))); return c; };
+  const one = (hole, r, from, to) => { const a = Math.max(from, num(r.from)), b = Math.min(to, num(r.to)); return b > a && (a > num(r.from) || b < num(r.to)) && covered(hole, r) ? densityAt(hole, a, b) ?? whole(hole, r) : whole(hole, r); };
+  return (hole, src, from, to) => {
+    if (!Array.isArray(src)) return one(hole, src, from, to);
     let s = 0, n = 0;
-    for (const r of src) { const d = one(hole, r); if (d != null) { s += d; n++; } }
+    for (const r of src) { const d = one(hole, r, from, to); if (d != null) { s += d; n++; } }
     return n ? s / n : null;
   };
 }

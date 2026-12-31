@@ -698,7 +698,7 @@ export function computeBestIntercepts(assays, symbol, unit, elementUnits, opts =
         const unsampled = current.subs.reduce((t, r) => t + (r.unsampled ? r.width : 0), 0);
         const lengthGrade = current.assayedLen > 0 ? current.gradeLen / current.assayedLen : 0;
         // TASKS.csv #3562 — length x density: each assayed piece weighs its metres times its density (the mean of the pieces that have one where it has none)
-        const wg = densityOf ? weightedGrade(current.subs.filter((r) => !r.unsampled && r.value != null).map((r) => ({ v: r.value, w: r.width, rho: densityOf(hole_id, r.src) }))) : null;
+        const wg = densityOf ? weightedGrade(current.subs.filter((r) => !r.unsampled && r.value != null).map((r) => ({ v: r.value, w: r.width, rho: densityOf(hole_id, r.src, r.from, r.to) }))) : null;
         // TASKS.csv #3747 — how much of the intercept's metal (grade × length) the one and two richest samples carry (a nuggety intercept can be 80 % two
         // samples), and the grade with the top cut applied. Measured over the assayed pieces; the share is only said from four samples up (two of three is
         // not a finding), and the cut grade only when a cut is set.
@@ -715,7 +715,7 @@ export function computeBestIntercepts(assays, symbol, unit, elementUnits, opts =
         if (topCut != null) {
           // #5030 — each result is cut before overlapping results are averaged (20 and 2 at a cut of 10 are 6, not 10)
           const rawOf = (s) => valueIn(s, symbol, unit, elementUnits);
-          const capped = assayed.map((r) => ({ v: cutSegValue(r, topCut, symbol, unit, elementUnits), w: r.width, rho: densityOf ? densityOf(hole_id, r.src) : null }));
+          const capped = assayed.map((r) => ({ v: cutSegValue(r, topCut, symbol, unit, elementUnits), w: r.width, rho: densityOf ? densityOf(hole_id, r.src, r.from, r.to) : null }));
           const cw = densityOf ? weightedGrade(capped) : null;
           const cLen = assayed.reduce((t, r) => t + r.width, 0);
           cut = { grade: cw?.weighted ? cw.grade : (cLen > 0 ? capped.reduce((t, c) => t + c.v * c.w, 0) / cLen : 0), n: new Set(sampleKeys(assayed.flatMap((r) => [r.src].flat().filter((s) => rawOf(s) > topCut)))).size };
@@ -1033,7 +1033,7 @@ export function makeRangeAverager(assays, elementUnits, densityAt = null) { // d
       if (overlap <= EPS) continue;
       weighted += sg.value * overlap;
       coveredWidth += overlap;
-      if (parts) parts.push({ v: sg.value, w: overlap, rho: densityOf(hole_id, sg.src) });
+      if (parts) parts.push({ v: sg.value, w: overlap, rho: densityOf(hole_id, sg.src, a0, b0) });
     }
     if (coveredWidth <= EPS) return null;
     const wg = parts ? weightedGrade(parts) : null;
@@ -1252,7 +1252,7 @@ export function compositeDownhole(assays, symbol, unit, elementUnits, opts = {})
         const v = cutSegValue(g, capHere, symbol, unit, elementUnits); // #5316
         gradeLen += v * ov;
         coveredLen += ov;
-        if (dparts) dparts.push({ v, w: ov, rho: densityOf(hole_id, g.src) });
+        if (dparts) dparts.push({ v, w: ov, rho: densityOf(hole_id, g.src, Math.max(g.from, from), Math.min(g.to, to)) });
         if (g.conflict) conflictLen += ov;
         if (touched) touched.push(g);
       }
