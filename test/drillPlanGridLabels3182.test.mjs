@@ -21,5 +21,5 @@ test("an easting label that would run off the right edge ends at its line", () =
 
 test("wiring: both label sets and the caption use it", () => {
   assert.equal((src.match(/gridLabelPlace\(t, "[xy]", gf, d\.w, d\.h\)/g) || []).length, 2);
-  assert.match(src, /boxed\("cap", cap, d\.w - GRID_INSET, d\.h - GRID_INSET, "end"\)/);
+  assert.match(src, /numbers: gridNumberBoxes\(el, fontPx\)[^\n]*inset: GRID_INSET,/);
 });

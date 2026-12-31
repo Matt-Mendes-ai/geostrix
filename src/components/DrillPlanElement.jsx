@@ -5,6 +5,7 @@ import React, { useMemo } from "react";
 import { drillPlanPlanned, planTraces, traceCaption } from "../lib/drillPlan.js"; // TASKS.csv #2259; planTraces / traceCaption: #3367
 import { drillPlanGeometry, placeLabels, drillPlanGrid, drillPlanColouring, colourByKind, emptiestCorner, labelBackdrop, drillPlanShapes, symbolPath, crossPath /* #3375 */, planPoints, wrapKeyText /* #3376 */, bestInterceptGT, bestInterceptRows, interceptLabel, traceBetween /* #3858 */, p90Cutoff, capPlanKey, hiddenEastings, bottomEastings /* #3412 */, applyKeyEdits /* #3415 */ } from "../lib/drillPlan.js"; // capPlanKey: #3026 // best intercept: #2685; // shapes: #2686; // labelBackdrop: #2738; // drillPlanGrid: #2301; colouring: #2473
 import { planResultPaths, planResultsChoice, nameWidth, planLines } from "../lib/drillPlan.js"; // TASKS.csv #5705; planLines: #5732
+import { placeCaptions, numberAside } from "../lib/planCaptions.js"; // TASKS.csv #6095
 import { planInsets, INSET_HEAD, NAME_SPACE } from "../lib/planInset.js";
 import { planSectionLines, letterBox, SECTION_INK } from "../lib/planSections.js"; // TASKS.csv #5705
 import { resolvedSegments, gradeUnitLabel, computeBestIntercepts } from "../lib/geochem.js"; // TASKS.csv #2473; computeBestIntercepts: #2685
@@ -88,7 +89,7 @@ function shownCutoffRule(rule, unit, shown, key) {
 }
 
 // traces (#3367): planTraces' Map, the surveyed holes' plan paths; method: the project's desurvey method (for the caption)
-export function drillPlanDrawing(el, collars, assays = null, assayElements = null, plannedHoles = null, traces = null, method = null, displayUnits = null, sections = null) { // displayUnits: #3382
+export function drillPlanDrawing(el, collars, assays = null, assayElements = null, plannedHoles = null, traces = null, method = null, displayUnits = null, sections = null, gridCaption = "") { // displayUnits: #3382; gridCaption: #6095
   const g = drillPlanGeometry(el, collars, traces);
   const planned = drillPlanPlanned(el, plannedHoles); // TASKS.csv #2259 — dashed, in the planned colour, labelled '(planned)'
   const plannedKey = planned.length ? [{ label: tr("Planned hole") }] : [];
@@ -151,19 +152,21 @@ export function drillPlanDrawing(el, collars, assays = null, assayElements = nul
   // TASKS.csv #3367 — the sheet says how the traces were drawn: along the surveys, straight, or both
   const caption = traceCaption({ surveyed: g.holes.filter((hh) => hh.bent).length, one: g.holes.filter((hh) => hh.surveyed && !hh.bent).length /* #4299 */, straight: g.holes.filter((hh) => !hh.surveyed).length, planned: planned.length, plannedDeviated: planned.filter((hh) => hh.deviated).length /* #3602 */, method }, sheetTextOf(el));
   const keyOriginal = { title: colouringRaw.title || "", note: colouringRaw.note || "", rows: (colouringRaw.key || []).map((k) => k.label) }; // #3415 — the plan's own wording, for the sidebar's boxes
-  // TASKS.csv #3858 — the holes left with no label are named on the sheet (the count was in the panel only): at most six ids, then how many more. The note
-  // and the trace caption sit at the bottom right (DrillPlanElement), so the labels are placed again clear of them
+  // TASKS.csv #3858 — the holes left with no label are named on the sheet (the count was in the panel only): at most six ids, then how many more. The note,
+  // the trace caption and the grid's are one block (#6095, lib/planCaptions.js), and the labels are placed again clear of it
   const noteOf = (lb) => { const ids = lb.missed.map((t) => toLabel.find((q) => q.id === t)?.hole || t); return ids.length ? sheetTextOf(el)("{n} hole(s) without a label: {ids}", { n: ids.length, ids: `${ids.slice(0, 6).join(", ")}${ids.length > 6 ? `, ${sheetTextOf(el)("+{n} more", { n: ids.length - 6 })}` : ""}` }) : ""; };
-  let unlabelledNote = noteOf(labels);
-  if (unlabelledNote && !framed) {
-    const gf = Math.max(6, fontPx - 1), row = (k) => g.h - GRID_INSET - k * (gf + 4), box = (text, k) => { const b = labelBackdrop(text, g.w - GRID_INSET, row(k), gf, "end"); return { x0: b.x, y0: b.y, x1: b.x + b.w, y1: b.y + b.h }; };
-    labels = placeLabels(toLabel, { ...placeOpts, avoid: [...labelAvoid, box(unlabelledNote, 1 + (caption ? 1 : 0)), ...(caption ? [box(caption, 1)] : [])] });
-    unlabelledNote = noteOf(labels);
+  let notes = null;
+  if (!framed) {
+    const grid = drillPlanGrid(el), gridText = grid ? `Grid ${across(grid.spacing.toLocaleString("en-US")) /* #5592: the grid is in the map's unit */}` : "", gf = Math.max(6, fontPx - 1), bare = labels;
+    ({ labels, notes } = placeCaptions((lb) => [noteOf(lb), caption, gridText && gridCaption ? `${gridText}, ${gridCaption}` : gridText], (boxes) => (boxes.length ? placeLabels(toLabel, { ...placeOpts, avoid: [...labelAvoid, ...boxes] }) : bare), {
+      w: g.w, h: g.h, fontPx: gf, minPx: Math.min(gf, printPx(5)), family: el.fontFamily, holes: [...g.holes, ...planned], r, numbers: gridNumberBoxes(el, fontPx), taken: keyBox ? [{ x0: keyBox.x, y0: keyBox.y, x1: keyBox.x + keyBox.w, y1: keyBox.y + keyBox.h }] : [], inset: GRID_INSET,
+    }));
   }
+  const unlabelledNote = noteOf(labels);
   // TASKS.csv #5705 — a framed plan's results along its traces, from the rows the grade colouring uses
   const resultSegs = el.results && assays?.length ? resolvedSegments(excludeQAQC(assays), el.results.sym, unitsOf(assayElements)[el.results.sym] || "ppm", unitsOf(assayElements)) : null;
   const results = planResultPaths(el.results, g.holes, resultSegs);
-  return { ...g, insets, results, sectionLines, planned, plannedKey, caption, colouring, shapes, shapeKey, fontPx, labels, labelled: toLabel.length, keyBox, keyOriginal, marks, unlabelledNote, biLabels: !!biRows };
+  return { ...g, insets, results, sectionLines, planned, plannedKey, caption, colouring, shapes, shapeKey, fontPx, labels, labelled: toLabel.length, keyBox, keyOriginal, marks, notes, unlabelledNote, biLabels: !!biRows };
 }
 
 // the boxes of the grid's numbers along the top and left edges, which a section's letter keeps off
@@ -186,7 +189,7 @@ export function gridLabelPlace(t, axis, fontPx, w, h) {
 // gridCaption (#2301): what the grid's numbers are ('local mine grid', the CRS name), from the page
 export default function DrillPlanElement({ el, collars, gridCaption = "", assays = null, assayElements = null, plannedHoles = null, survey = null, desurveyMethod = null, displayUnits = null, mapLayers = null, boundaries = null /* #5247 */, sectionSource = null /* #5705 */ }) { // plannedHoles: #2259; survey / desurveyMethod: #3367; displayUnits: #3382
   const FONT = layoutFontStack(el?.fontFamily); // TASKS.csv #2144 — the element's typeface (none: Exo 2)
-  const d = useMemo(() => planDrawingOf(el, collars, assays, assayElements, plannedHoles, survey, desurveyMethod, displayUnits, sectionSource), [el, collars, assays, assayElements, plannedHoles, survey, desurveyMethod, displayUnits, sectionSource]); // traces: #3367
+  const d = useMemo(() => planDrawingOf(el, collars, assays, assayElements, plannedHoles, survey, desurveyMethod, displayUnits, sectionSource, gridCaption), [el, collars, assays, assayElements, plannedHoles, survey, desurveyMethod, displayUnits, sectionSource, gridCaption, across("")]); // traces: #3367
   const grid = useMemo(() => drillPlanGrid(el), [el]);
   // TASKS.csv #5247 — only a sheet that listed layers in its legend (el.layers, set by the Plan map sheet) draws them, and only those still visible: vector paths, one per class, under the grid and the holes
   const layerDrawing = useMemo(() => (el.layers && (mapLayers?.length || boundaries?.length) ? planLayerDrawing({ mapLayers, boundaries, ids: el.layers, el }) : []), [el.layers, el.w, el.h, el.scale, el.centre?.x, el.centre?.y, mapLayers, boundaries]);
@@ -280,26 +283,21 @@ export default function DrillPlanElement({ el, collars, gridCaption = "", assays
           : <path key={i} d={p.d} fill="none" stroke={p.colour} strokeOpacity={p.opacity} strokeWidth={(p.kind === "point" ? POINT_PX : p.width) * PATH_T} strokeLinecap="round" strokeLinejoin="round" />)}</g>}{/* #5247 — d is in tenths of a px */}
         {grid && <g stroke="#d5dae1" strokeWidth={0.6}>{grid.xs.map((t) => <line key={`gx${t.px}`} x1={t.px} y1={0} x2={t.px} y2={d.h} />)}{grid.ys.map((t) => <line key={`gy${t.px}`} x1={0} y1={t.px} x2={d.w} y2={t.px} />)}</g>}{/* #2301 */}
         {grid && (() => { /* #2738 — a white box behind each label, not a stroked halo (one text per label in the PDF) */
-          const gf = Math.max(6, d.fontPx - 1), gridText = `Grid ${across(grid.spacing.toLocaleString("en-US")) /* #5592: the grid is in the map's unit */}`, cap = gridCaption ? `${gridText}, ${gridCaption}` : gridText;
+          const gf = Math.max(6, d.fontPx - 1);
           const boxed = (key, text, x, y, anchor = "start") => { const b = labelBackdrop(text, x, y, gf, anchor); return <g key={key}><rect x={b.x} y={b.y} width={b.w} height={b.h} fill="#ffffff" fillOpacity="0.85" /><text x={x} y={y} textAnchor={anchor}>{text}</text></g>; };
           // TASKS.csv #3412 — the eastings the key hides along the top are labelled along the bottom edge, clear of the captions
           const hidden = hiddenEastings(grid.xs, keyBox, d.fontPx), hiddenPx = new Set(hidden.map((t) => t.px));
-          const capBoxes = el.framed === 2 ? [] : [labelBackdrop(cap, d.w - GRID_INSET, d.h - GRID_INSET, gf, "end"), ...(d.caption ? [labelBackdrop(d.caption, d.w - GRID_INSET, d.h - GRID_INSET - (gf + 4), gf, "end")] : [])];
+          const nameBoxes = d.labels.placed.map((l) => { const b = labelBackdrop(l.id, l.x, l.y, d.fontPx, l.anchor); return { x0: b.x, x1: b.x + b.w, y0: b.y, y1: b.y + b.h }; });
+          const n = d.notes?.box, capBoxes = n ? [{ x: n.x0, y: n.y0, w: n.x1 - n.x0, h: n.y1 - n.y0 }] : [];
           return <g fontSize={gf} fill="#55606e" fontFamily={FONT}>
             {grid.xs.filter((t) => !hiddenPx.has(t.px)).map((t) => { const p = gridLabelPlace(t, "x", gf, d.w, d.h); return boxed(`lx${t.px}`, t.label, p.x, p.y, p.anchor); })}
             {bottomEastings(hidden, { gf, w: d.w, h: d.h, inset: GRID_INSET, boxes: capBoxes }).map((p) => boxed(`lb${p.label}`, p.label, p.x, p.y, p.anchor))}
-            {grid.ys.filter((t) => !(keyBox && keyBox.x < 2 + t.label.length * d.fontPx * 0.5 && t.px - d.fontPx < keyBox.y + keyBox.h && t.px > keyBox.y)).map((t) => { const p = gridLabelPlace(t, "y", gf, d.w, d.h); return boxed(`ly${t.px}`, t.label, p.x, p.y, p.anchor); })}{/* #2611 — not under the key; #3182 — inside the frame */}
-            {el.framed !== 2 && boxed("cap", cap, d.w - GRID_INSET, d.h - GRID_INSET, "end")}
+            {grid.ys.filter((t) => !(keyBox && keyBox.x < 2 + t.label.length * d.fontPx * 0.5 && t.px - d.fontPx < keyBox.y + keyBox.h && t.px > keyBox.y)).map((t) => { const p = numberAside(gridLabelPlace(t, "y", gf, d.w, d.h), t.label, { fontPx: gf, w: d.w, boxes: n ? [n] : [], names: nameBoxes, inset: GRID_INSET }); return boxed(`ly${t.px}`, t.label, p.x, p.y, p.anchor); })}{/* #2611 — not under the key; #3182 — inside the frame */}
           </g>;
         })()}
-        {el.framed !== 2 && d.unlabelledNote && (() => { /* TASKS.csv #3858 — the holes with no label, named on the sheet, above the captions */
-          const gf = Math.max(6, d.fontPx - 1), y = d.h - GRID_INSET - (grid ? gf + 4 : 0) - (d.caption ? gf + 4 : 0), b = labelBackdrop(d.unlabelledNote, d.w - GRID_INSET, y, gf, "end");
-          return <g fontSize={gf} fill="#55606e" fontFamily={FONT}><rect x={b.x} y={b.y} width={b.w} height={b.h} fill="#ffffff" fillOpacity="0.85" /><text x={d.w - GRID_INSET} y={y} textAnchor="end">{d.unlabelledNote}</text></g>;
-        })()}
-        {el.framed !== 2 && d.caption && (() => { /* TASKS.csv #3367 — how the traces were drawn, on the sheet: above the grid caption, or in its place */
-          const gf = Math.max(6, d.fontPx - 1), y = d.h - GRID_INSET - (grid ? gf + 4 : 0), b = labelBackdrop(d.caption, d.w - GRID_INSET, y, gf, "end");
-          return <g fontSize={gf} fill="#55606e" fontFamily={FONT}><rect x={b.x} y={b.y} width={b.w} height={b.h} fill="#ffffff" fillOpacity="0.85" /><text x={d.w - GRID_INSET} y={y} textAnchor="end">{d.caption}</text></g>;
-        })()}
+        {d.notes && ( /* #3858, #3367, #2301 — the holes with no label, how the traces were drawn, the grid and its CRS; #6095 — wrapped, in the frame */
+          <g fontSize={d.notes.fs} fill="#55606e" fontFamily={FONT} data-plan-notes="">{d.notes.rows.map((q, i) => <g key={i}><rect x={q.anchor === "end" ? q.x - q.w - 1 : q.x - 1} y={q.y - d.notes.fs + 1} width={q.w + 2} height={d.notes.fs + 1} fill="#ffffff" fillOpacity="0.85" /><text x={q.x} y={q.y} textAnchor={q.anchor}>{q.text}</text></g>)}</g>
+        )}
         {sectionsOf(d.sectionLines)}
         {d.holes.map(traceOf)}
         {marksOf(d.results)}{/* #5705 */}
@@ -348,11 +346,11 @@ export default function DrillPlanElement({ el, collars, gridCaption = "", assays
 // TASKS.csv #5705 — the drawing of a plan element, kept per element: the page draws it and its box's notes read it
 const drawn = new WeakMap();
 export { planResultsChoice };
-export function planDrawingOf(el, collars, assays = null, assayElements = null, plannedHoles = null, survey = null, desurveyMethod = null, displayUnits = null, sections = null) {
-  const deps = [collars, assays, assayElements, plannedHoles, survey, desurveyMethod, displayUnits, sections, el.onlyChecked ? holeVisibilityNow() : null, currentLanguage()];
+export function planDrawingOf(el, collars, assays = null, assayElements = null, plannedHoles = null, survey = null, desurveyMethod = null, displayUnits = null, sections = null, gridCaption = "") {
+  const deps = [collars, assays, assayElements, plannedHoles, survey, desurveyMethod, displayUnits, sections, gridCaption, across("") /* the map's unit, in the grid's note */, el.onlyChecked ? holeVisibilityNow() : null, currentLanguage()];
   const kept = drawn.get(el);
   if (kept && deps.every((v, i) => v === kept.deps[i])) return kept.d;
-  const d = drillPlanDrawing(el, collars, assays, assayElements, plannedHoles, planTraces(collars, survey, desurveyMethod), desurveyMethod, displayUnits, sections);
+  const d = drillPlanDrawing(el, collars, assays, assayElements, plannedHoles, planTraces(collars, survey, desurveyMethod), desurveyMethod, displayUnits, sections, gridCaption);
   drawn.set(el, { deps, d });
   return d;
 }

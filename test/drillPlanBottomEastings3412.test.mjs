@@ -43,5 +43,5 @@ test("wired: the element labels what the key hides along the bottom, beside the 
   assert.match(d, /const hidden = hiddenEastings\(grid\.xs, keyBox, d\.fontPx\), hiddenPx = new Set\(hidden\.map\(\(t\) => t\.px\)\);/);
   assert.match(d, /grid\.xs\.filter\(\(t\) => !hiddenPx\.has\(t\.px\)\)/);
   assert.match(d, /bottomEastings\(hidden, \{ gf, w: d\.w, h: d\.h, inset: GRID_INSET, boxes: capBoxes \}\)/);
-  assert.match(d, /labelBackdrop\(d\.caption, d\.w - GRID_INSET, d\.h - GRID_INSET - \(gf \+ 4\), gf, "end"\)/, "the traces caption's box is avoided too");
+  assert.match(d, /const n = d\.notes\?\.box, capBoxes = n \? \[\{ x: n\.x0, y: n\.y0, w: n\.x1 - n\.x0, h: n\.y1 - n\.y0 \}\] : \[\];/, "the notes' box is avoided (#6095: one block)");
 });

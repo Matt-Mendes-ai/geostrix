@@ -26,8 +26,8 @@ test("a typed spacing, and 0 for none", () => {
 test("drawn under the holes with its caption; the property field; the page context's caption", () => {
   const e = readFileSync(new URL("../src/components/DrillPlanElement.jsx", import.meta.url), "utf8");
   assert.match(e, /const grid = useMemo\(\(\) => drillPlanGrid\(el\), \[el\]\);/);
-  assert.match(e, /`Grid \$\{across\(grid\.spacing\.toLocaleString\("en-US"\)\)[^}]*\}`, cap = gridCaption \? `\$\{gridText\}, \$\{gridCaption\}`/);
+  assert.match(e, /`Grid \$\{across\(grid\.spacing\.toLocaleString\("en-US"\)\)[^}]*\}`[\s\S]*?gridText && gridCaption \? `\$\{gridText\}, \$\{gridCaption\}` : gridText\]/);
   const l = readFileSync(new URL("../src/modules/LayoutModule.jsx", import.meta.url), "utf8");
   assert.match(l, /aria-label=\{acrossLabel\(tr\("Grid spacing \(m\)"\)\)\}/);
-  assert.match(l, /const gridCaption = project\?\.crsSet === false \? \(project\?\.localGrid\?\.name \? `local grid: \$\{project\.localGrid\.name\}` : "local mine grid, no CRS"\)/);
+  assert.match(l, /const gridCaptionOf = \(project\) => \(project\?\.crsSet === false \? \(project\?\.localGrid\?\.name \? `local grid: \$\{project\.localGrid\.name\}` : "local mine grid, no CRS"\)/);
 });

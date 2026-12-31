@@ -1609,7 +1609,7 @@ export default function LayoutModule() {
   // #5779 — a legend made from a drill plan: which plan (legend.planId; null: none, as chosen, #5919; else the plan whose rows it holds), and that plan's rows now
   const planRowsKept = useMemo(() => new WeakMap(), [tableCollars, assays, assayElements, plannedHoles, survey, project, mapLayers, boundaries, sectionSource]);
   const plansHere = sel?.type === "legend" ? elements.filter((e) => e.type === "drillplan") : [];
-  const planRowsOf = (plan) => { if (!planRowsKept.has(plan)) planRowsKept.set(plan, planLegendRows(plan, { d: planDrawingOf(plan, tableCollars || [], assays, assayElements, plannedHoles, survey, project?.desurveyMethod, project?.displayUnits, sectionSource), assays, assayElements, displayUnits: project?.displayUnits, mapLayers, boundaries })); return planRowsKept.get(plan); };
+  const planRowsOf = (plan) => { if (!planRowsKept.has(plan)) planRowsKept.set(plan, planLegendRows(plan, { d: planDrawingOf(plan, tableCollars || [], assays, assayElements, plannedHoles, survey, project?.desurveyMethod, project?.displayUnits, sectionSource, gridCaptionOf(project)), assays, assayElements, displayUnits: project?.displayUnits, mapLayers, boundaries })); return planRowsKept.get(plan); };
   const planOfLegend = plansHere.length && sel.planId !== null && !elements.some((e) => e.id === sel.boundViewportId) ? plansHere.find((p) => p.id === sel.planId) || plansHere.find((p) => sameKey(sel.items, planRowsOf(p))) || null : null;
   // the short line under the name: a legend's source (the list that changes it), what a text prints, how many holes a plan shows, what a view, a bar or an arrow is tied to
   const headLine = () => {
@@ -1624,7 +1624,7 @@ export default function LayoutModule() {
         {elements.filter((el) => el.type === "image" && el.legendItems && el.legendItems.length).map((el) => <option key={el.id} value={el.id}>{tr("From {name}", { name: el.label || tr("Cross-section") })}</option>)}
       </select>);
     if (sel.type === "title" || sel.type === "text") { const says = fillElText({ ...sel, text: sel.text || "" }, textCtx).replace(/\s+/g, " ").trim(); return says && says !== String(sel.text).replace(/\s+/g, " ").trim() ? tr("Prints “{text}”", { text: says }) : null; }
-    if (sel.type === "drillplan") { const n = planDrawingOf(sel, tableCollars || [], assays, assayElements, plannedHoles, survey, project?.desurveyMethod, project?.displayUnits, sectionSource).holes.length, all = (tableCollars || []).length; return n < all ? tr("{n} of {total} holes", { n: n.toLocaleString(), total: all.toLocaleString() }) : tr(isMany(n) ? "{n} holes" : "{n} hole", { n: n.toLocaleString() }); }
+    if (sel.type === "drillplan") { const n = planDrawingOf(sel, tableCollars || [], assays, assayElements, plannedHoles, survey, project?.desurveyMethod, project?.displayUnits, sectionSource, gridCaptionOf(project)).holes.length, all = (tableCollars || []).length; return n < all ? tr("{n} of {total} holes", { n: n.toLocaleString(), total: all.toLocaleString() }) : tr(isMany(n) ? "{n} holes" : "{n} hole", { n: n.toLocaleString() }); }
     if (sel.type === "viewport") return viewNameOf(sel.id);
     if (sel.type === "scale" || sel.type === "north") return viewNameOf(sel.boundTo);
     if (sel.type === "table") return elementCaption(sel, 60) || null;
@@ -1973,7 +1973,7 @@ export default function LayoutModule() {
             )}
             {sel.type === "drillplan" && (() => { // TASKS.csv #1639 — the drill plan's scale, extent, labels and colours; #5779 — all on one screen, the rest in Fine-tune
               const traces = planTraces(tableCollars || [], survey, project?.desurveyMethod); // #3367 — kept per collars / survey / method
-              const dd = planDrawingOf(sel, tableCollars || [], assays, assayElements, plannedHoles, survey, project?.desurveyMethod, project?.displayUnits /* #3382 */, sectionSource /* #5705 */); // assays: #2473; plannedHoles: #2259
+              const dd = planDrawingOf(sel, tableCollars || [], assays, assayElements, plannedHoles, survey, project?.desurveyMethod, project?.displayUnits /* #3382 */, sectionSource /* #5705 */, gridCaptionOf(project)); // assays: #2473; plannedHoles: #2259
               const hidden = hiddenIn(tableCollars, holeVisibilityNow()), leaders = dd.labels.placed.filter((l) => l.leader).length;
               const frameStep = (<>
                 {dd.keyBox?.under > 0 && <Note warn>{tr("The key covers {n} hole(s): enlarge the frame or move the centre.", { n: dd.keyBox.under })}</Note>}{/* TASKS.csv #3376 — every corner of the frame holds a hole: the key covers some */}
@@ -2835,10 +2835,11 @@ function crsText(epsg, crsSet = true, gridName = null) {
 }
 // TASKS.csv #5705 — {plannotes} is worked out only where a text asks for it
 const withPlanNotes = (ctx) => Object.defineProperty(ctx, "plannotes", { enumerable: true, get: () => planNotesFor(ctx) });
+// what a drill plan's grid numbers are (#2301)
+const gridCaptionOf = (project) => (project?.crsSet === false ? (project?.localGrid?.name ? `local grid: ${project.localGrid.name}` : "local mine grid, no CRS") : project?.epsg ? crsText(project.epsg) /* #2611 — the CRS by name, as a viewport grid says it */ : "");
 function textContextFor(els, project, page, index, count, collars = null, credits = "") {
   const today = new Date(), p2 = (v) => String(v).padStart(2, "0"); // #1489 — ISO: '11/2/2026' read as 11 February to many readers
-  // gridCaption (#2301): what a drill plan's grid numbers are
-  const gridCaption = project?.crsSet === false ? (project?.localGrid?.name ? `local grid: ${project.localGrid.name}` : "local mine grid, no CRS") : project?.epsg ? crsText(project.epsg) /* #2611 — the CRS by name, as a viewport grid says it */ : "";
+  const gridCaption = gridCaptionOf(project);
   return { gridCaption, project: projectTitleOf(project), date: `${today.getFullYear()}-${p2(today.getMonth() + 1)}-${p2(today.getDate())}`, sheetdate: sheetDate(today), /* #5705 */ page: String(index + 1), pages: String(count), pagename: page?.name || "", scale: pageScaleText(els), crs: crsText(project?.epsg, project?.crsSet, project?.crsSet === false ? project?.localGrid?.name || collarGridName(collars) : null /* #2306 */), credits, north: northName(project) ? tr(northName(project)) : "", convergence: formatConvergence(pageConvergence(els, project, collars)) /* #2712 */, sectionfacts: sectionFactsText(els) /* #5705 */, sectionlook: sectionFactsText(els).split("\n")[0], sectionnotes: sectionFactsText(els).split("\n").slice(1).join("\n"), collars, els, pageH: pagePx(pageFormatOf(page)).h, pageW: pagePx(pageFormatOf(page)).w /* #2134 */ }; // collars: the #911 table; els: the #912 overview; pageH: #1480
 }
 const fillText = (text, ctx) => fillPlaceholders(text, ctx, PLACEHOLDER); // #2139 — an empty fill takes its separator with it
