@@ -7,6 +7,7 @@ import { clipMesh } from "./clipMesh.js";
 import { solidBoolean, meshBounds } from "./solidBoolean.js";
 import { isMeshClosed } from "./meshQuery.js";
 import { meshVolume } from "./unitVolumes.js";
+import { orientShells } from "./shellWinding.js";
 
 const MAX_TRIANGLES = 600000;
 
@@ -244,8 +245,9 @@ export function prismOf(loops, z0, z1) {
 
 // mesh: { positions, indices } (world). lines: [[[x, y], …]]. keep: "within" | "beyond".
 // -> { ok: true, positions, indices, solid, volumeM3?, closed?, approximate? } | { ok: true, empty } | { ok: true, unchanged } | { ok: false, reason }
-export function trimByDistance(mesh, lines, d, { keep = "within" } = {}) {
-  if (!(d > 0) || !mesh?.indices?.length) return { ok: false, reason: "no-input" };
+export function trimByDistance(given, lines, d, { keep = "within" } = {}) {
+  if (!(d > 0) || !given?.indices?.length) return { ok: false, reason: "no-input" };
+  const mesh = orientShells(given); // TASKS.csv #6123 — as solidBoolean, so the volume before and after are measured alike
   const within = keep !== "beyond", box = meshBounds(mesh.positions, 0), pad = d * 1.2;
   const segments = segmentsOf(lines, d, { x0: box.x0 - pad, y0: box.y0 - pad, x1: box.x1 + pad, y1: box.y1 + pad });
   if (!segments.length) return within ? { ok: true, empty: true } : { ok: true, unchanged: true };

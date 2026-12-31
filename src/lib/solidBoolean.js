@@ -19,6 +19,7 @@ import { truncateAgainstSolid, splitAcrossSurface, componentCount } from "./cros
 import { buildMeshQuery, closestPointOnMesh, isMeshClosed, isPointInsideMesh } from "./meshQuery.js";
 import { crossCut, TOUCH } from "./exactCut.js";
 import { meshVolume } from "./unitVolumes.js";
+import { orientShells } from "./shellWinding.js";
 
 // UNIFORM midpoint 4-splits of the whole mesh, round by round, until no triangle near `box` has an edge over maxEdge or the next
 // round would pass `cap` triangles. Uniform rounds keep the mesh conforming (every edge is split on both its triangles), so a
@@ -201,7 +202,8 @@ function combineOnce(a, b, op) {
 }
 
 // the part of `solid` on one side of `surface`: keep "positive" (the side the surface faces) or "negative". -> finish() | { ok: false, reason }
-export function clipSolidBySurface(solid0, surface0, { keep = "positive" } = {}) {
+export function clipSolidBySurface(solidAsGiven, surface0, { keep = "positive" } = {}) {
+  const solid0 = orientShells(solidAsGiven); // #6123
   const sealed = exactClip(solid0, surface0, keep); // #5330
   if (sealed) return sealed;
   const [solid, surface] = refinePair(solid0, surface0);
@@ -225,7 +227,8 @@ export function clipSolidBySurface(solid0, surface0, { keep = "positive" } = {})
 }
 
 // two closed solids combined. op: "intersection" | "union" | "difference" (a minus b). -> finish() | { ok: false, reason, closure? }
-export function solidBoolean(a0, b0, op = "intersection") {
+export function solidBoolean(aAsGiven, bAsGiven, op = "intersection") {
+  const a0 = orientShells(aAsGiven), b0 = orientShells(bAsGiven); // TASKS.csv #6123 — a cavity's faces face into it, whatever way they came
   const sealed = exactBoolean(a0, b0, op); // #5330
   if (sealed) return sealed;
   const [a, b] = refinePair(a0, b0);
