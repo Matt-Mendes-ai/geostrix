@@ -144,4 +144,5 @@ test("the card's column names stay whole beside \"0 of 3 predicted\"", () => {
   const css = readFileSync(new URL("../src/styles/app.css", import.meta.url), "utf8");
   const any = css.indexOf(".d3-card th {"), whole = css.search(/\.d3-card thead th \{[^}]*overflow-wrap: normal/);
   assert.ok(any > 0 && whole > any, "the rule for the names must come after the one that lets a word break");
+  assert.match(css, /\.d3-card \.sp-link \{[^}]*text-align: end/, "a link on two lines stays under its column's figures");
 });

@@ -365,7 +365,7 @@ input, select { font-family: inherit; }
 .d3-card tbody th { padding-inline: 0; }
 .d3-card thead td { border: none; }
 .d3-card td { text-align: end; vertical-align: top; }
-.d3-card .sp-link { text-decoration: underline; text-underline-offset: 2px; }
+.d3-card .sp-link { text-align: end; text-decoration: underline; text-underline-offset: 2px; }
 .d3-card small.d3-ok, .d3-ok { color: var(--color-success-fg); }
 .d3-card small.d3-off, .d3-off { color: var(--color-warn-text); }
 .d3-card-in { container-type: inline-size; font-size: var(--font-size-sm); }
