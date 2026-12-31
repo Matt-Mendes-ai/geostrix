@@ -18861,8 +18861,8 @@
   "One-hole check": "Prueba de un sondaje",
   "Hole with most metal": "Sondaje con más metal",
   "Without it": "Sin él",
-  "Share of the metal in blocks wholly above or below every sample informing them": "Parte del metal en bloques situados por completo por encima o por debajo de todas las muestras que los informan",
-  "About the share of the metal from the readings of the log that filled the unsampled metres": "Cerca de la parte del metal que viene de las lecturas del registro que llenaron los metros sin muestrear",
+  "Metal in blocks wholly above or below their samples": "Metal en bloques totalmente por encima o por debajo de sus muestras",
+  "Metal (about) from the log filling the unsampled metres": "Metal (aprox.) del registro que completó los metros sin muestrear",
   "A block counts only if it meets every limit typed; a block missing a limited element is left out.": "Un bloque cuenta solo si cumple todos los límites escritos; un bloque sin valor de un elemento limitado se deja fuera.",
   "Runs from an Estimation result.": "Se ejecuta desde un resultado de Estimación.",
   "Set a search radius (default 50 m): without one, all {totalBlocksPreview} blocks use every sample, slowly.": "Fije un radio de búsqueda (50 m por defecto): sin él, los {totalBlocksPreview} bloques usan todas las muestras, con lentitud.",
@@ -19146,5 +19146,8 @@
   "{n} of {m} predicted": "{n} de {m} predichas",
   "Hiding one leaves one line.": "Al ocultar una, queda una sola línea.",
   "Enter the survey date first — the field changes by tens of nT per year.": "Ingrese primero la fecha del levantamiento — el campo cambia decenas de nT por año.",
-  "Added to Block models as \"{property}\". {v}. No volume or tonnage is computed.": "Agregado a Modelos de bloques como \"{property}\". {v}. No se calcula volumen ni tonelaje a partir de él."
+  "Added to Block models as \"{property}\". {v}. No volume or tonnage is computed.": "Agregado a Modelos de bloques como \"{property}\". {v}. No se calcula volumen ni tonelaje a partir de él.",
+  "One hole only: {p} %": "Un solo sondaje: {p} %",
+  "Volume with at least {p} % of the weight from one hole": "Volumen con al menos {p} % del peso de un solo sondaje",
+  "Mostly one hole": "Casi un solo sondaje"
 }

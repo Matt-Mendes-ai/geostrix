@@ -10,6 +10,7 @@
 import { isGeomlNotGrade } from "./blockModelExport.js"; // TASKS.csv #5345
 import { unitBasis } from "./geochem.js"; // TASKS.csv #2487
 import { DEFAULT_DENSITY_RANGE } from "./densityRange.js"; // TASKS.csv #3587
+import { oneHoleBlock } from "./modelSupport.js"; // TASKS.csv #6136
 
 import { isFromFile, statedProperty } from "./modelSource.js"; // TASKS.csv #5992
 import { blockVolume } from "./blockVolume.js"; export { blockVolume };
@@ -131,30 +132,35 @@ export function autoCutoffs(cells, { element = null, unit = null } = {}) {
 // readings (cell.fromLog, about the inverse-distance share of each block's informing samples), apart from any typed-barren metres
 // TASKS.csv #4628 (audit GS-01) — one test for the row, its benches and the set members' means (setLimits.js): the benches tested support only
 export const surrounded = (c) => c.support === "interpolated" && c.oneSided !== true; // #4231
+// TASKS.csv #6136 (Codex, support 2) — beside the volume with literally one hole (singleHoleShare), the volume one hole gives at least 95 % of the weight (mostlyOneHoleShare), the
+// rule of the pit, the stopes, the voxel shells and the planned holes. null when a block counted has no weights: not known, never 0. Absent where a model says nothing of support
+const mostly = (c) => (c.nHoles === 1 || Number.isFinite(c.holeShare) ? oneHoleBlock(c) : null);
+const mostlyShare = (v, unknown, vol) => (vol > 0 && !unknown ? v / vol : null);
 export function gradeTonnageTable(cells, { cutoffs, density = null, unit = null, interpolatedOnly = false, beyondKnown = false, densityOf = null, logKnown = false } = {}) {
   const m = metalOf(unit), rho = Number(density) > 0 ? Number(density) : null;
   const hasSupport = cells.some((c) => typeof c.support === "string"), hasHoles = cells.some((c) => Number.isFinite(c.nHoles));
   const blocks = cells.filter((c) => Number.isFinite(c.value) && c.dx > 0 && c.dy > 0 && c.dz > 0 && (!interpolatedOnly || surrounded(c)))
-    .map((c) => ({ v: c.value, vol: blockVolume(c), interp: surrounded(c), one: c.nHoles === 1, out: !!c.beyond, lg: c.fromLog || 0 /* #2721 */, rho: densityOf ? densityOf(c) : rho }));
+    .map((c) => ({ v: c.value, vol: blockVolume(c), interp: surrounded(c), one: c.nHoles === 1, most: mostly(c), out: !!c.beyond, lg: c.fromLog || 0 /* #2721 */, rho: densityOf ? densityOf(c) : rho }));
   return [...cutoffs].sort((a, b) => a - b).map((cutoff) => {
-    let n = 0, vol = 0, gv = 0, vi = 0, v1 = 0, gvo = 0, gvl = 0, t = 0, gt = 0;
-    for (const b of blocks) if (b.v >= cutoff) { n++; vol += b.vol; gv += b.v * b.vol; if (b.interp) vi += b.vol; if (b.one) v1 += b.vol; if (b.out) gvo += b.v * b.vol; gvl += b.v * b.vol * b.lg; if (b.rho > 0) { t += b.vol * b.rho; gt += b.v * b.vol * b.rho; } }
+    let n = 0, vol = 0, gv = 0, vi = 0, v1 = 0, vm = 0, um = false, gvo = 0, gvl = 0, t = 0, gt = 0;
+    for (const b of blocks) if (b.v >= cutoff) { n++; vol += b.vol; gv += b.v * b.vol; if (b.interp) vi += b.vol; if (b.one) v1 += b.vol; if (b.most) vm += b.vol; else if (b.most == null) um = true; if (b.out) gvo += b.v * b.vol; gvl += b.v * b.vol * b.lg; if (b.rho > 0) { t += b.vol * b.rho; gt += b.v * b.vol * b.rho; } }
+    const heavy = (v, unknown, of) => (hasSupport || hasHoles ? { mostlyOneHoleShare: mostlyShare(v, unknown, of) } : {}); // #6136
     if (densityOf) {
       if (!(t > 0)) return { cutoff, blocks: n, volumeM3: vol, meanGrade: vol > 0 ? gv / vol : null, tonnes: n ? null : 0, metal: n || !m ? null : 0, noDensityBlocks: 0, noDensityVolumeM3: 0, ...(n ? { volumeOnly: true } : {}), // #3270 — no tonnes at all; #4629 — by volume only (unknown), unless nothing reaches the cut-off (0 t)
-        interpolatedShare: hasSupport && vol > 0 ? vi / vol : null, singleHoleShare: hasHoles && vol > 0 ? v1 / vol : null,
+        interpolatedShare: hasSupport && vol > 0 ? vi / vol : null, singleHoleShare: hasHoles && vol > 0 ? v1 / vol : null, ...heavy(vm, um, vol),
         ...(beyondKnown ? { beyondShare: gv > 0 ? gvo / gv : null } : {}), ...(logKnown ? { logShare: gv > 0 ? gvl / gv : null } : {}) };
       // #3270 — the blocks with a density only
       // TASKS.csv #4867 (audit 24, GS-220) — the metal shares by grade x TONNES (they were grade x volume: a block four times as dense, holding
       // 80 % of the metal, read 50 %); the support shares stay shares of the volume
-      let dn = 0, dvol = 0, dvi = 0, dv1 = 0, dgto = 0, dgtl = 0;
-      for (const b of blocks) if (b.v >= cutoff && b.rho > 0) { dn++; dvol += b.vol; if (b.interp) dvi += b.vol; if (b.one) dv1 += b.vol; const gtb = b.v * b.vol * b.rho; if (b.out) dgto += gtb; dgtl += gtb * b.lg; }
+      let dn = 0, dvol = 0, dvi = 0, dv1 = 0, dvm = 0, dum = false, dgto = 0, dgtl = 0;
+      for (const b of blocks) if (b.v >= cutoff && b.rho > 0) { dn++; dvol += b.vol; if (b.interp) dvi += b.vol; if (b.one) dv1 += b.vol; if (b.most) dvm += b.vol; else if (b.most == null) dum = true; const gtb = b.v * b.vol * b.rho; if (b.out) dgto += gtb; dgtl += gtb * b.lg; }
       return { cutoff, blocks: dn, volumeM3: dvol, meanGrade: gt / t, tonnes: t, metal: m ? gt * m.factor : null, noDensityBlocks: n - dn, noDensityVolumeM3: vol - dvol,
-        interpolatedShare: hasSupport && dvol > 0 ? dvi / dvol : null, singleHoleShare: hasHoles && dvol > 0 ? dv1 / dvol : null,
+        interpolatedShare: hasSupport && dvol > 0 ? dvi / dvol : null, singleHoleShare: hasHoles && dvol > 0 ? dv1 / dvol : null, ...heavy(dvm, dum, dvol),
         ...(beyondKnown ? { beyondShare: gt > 0 ? dgto / gt : null } : {}), ...(logKnown ? { logShare: gt > 0 ? dgtl / gt : null } : {}) };
     }
     const meanGrade = vol > 0 ? gv / vol : null, tonnes = rho ? vol * rho : null; // #4629 — nothing at the cut-off is 0 t, not unknown
     return { cutoff, blocks: n, volumeM3: vol, meanGrade, tonnes, metal: m && tonnes != null ? tonnes * (meanGrade || 0) * m.factor : null,
-      interpolatedShare: hasSupport && vol > 0 ? vi / vol : null, singleHoleShare: hasHoles && vol > 0 ? v1 / vol : null,
+      interpolatedShare: hasSupport && vol > 0 ? vi / vol : null, singleHoleShare: hasHoles && vol > 0 ? v1 / vol : null, ...heavy(vm, um, vol),
       ...(beyondKnown ? { beyondShare: gv > 0 ? gvo / gv : null } : {}), ...(logKnown ? { logShare: gv > 0 ? gvl / gv : null } : {}) };
   });
 }
@@ -239,25 +245,26 @@ export function forEachBench(c, h, datum, fn) {
 export function gradeTonnageByBench(cells, { cutoff, benchH, datum = 0, density = null, unit = null, interpolatedOnly = false, densityOf = null } = {}) {
   const m = metalOf(unit), rho = Number(density) > 0 ? Number(density) : null, h = Number(benchH);
   if (!(h > 0)) return [];
-  const hasSupport = cells.some((c) => typeof c.support === "string");
+  const hasSupport = cells.some((c) => typeof c.support === "string"), hasHoles = cells.some((c) => Number.isFinite(c.nHoles));
+  const holes = (one, most, unknown, vol) => ({ ...(hasHoles ? { singleHoleShare: vol > 0 ? one / vol : null } : {}), ...(hasSupport || hasHoles ? { mostlyOneHoleShare: mostlyShare(most, unknown, vol) } : {}) }); // #6136
   const benches = new Map();
   for (const c of cells || []) {
     if (!Number.isFinite(c.value) || !(c.dx > 0 && c.dy > 0 && c.dz > 0) || c.value < cutoff || (interpolatedOnly && !surrounded(c))) continue;
-    const vol = blockVolume(c);
+    const vol = blockVolume(c), most = mostly(c);
     forEachBench(c, h, datum, (k, lo, share) => { // #3171 — the split shared with the members' means per bench
       const v = vol * share;
-      let b = benches.get(k); if (!b) benches.set(k, (b = { floorRL: lo, blocks: 0, vol: 0, gv: 0, vi: 0, t: 0, gt: 0, dBlocks: 0, dVol: 0, dVi: 0 }));
-      b.blocks += share; b.vol += v; b.gv += v * c.value; if (surrounded(c)) b.vi += v;
-      if (densityOf) { const r = densityOf(c); if (r > 0) { b.t += v * r; b.gt += v * r * c.value; b.dBlocks += share; b.dVol += v; if (surrounded(c)) b.dVi += v; } } // #2637; d*: #3270
+      let b = benches.get(k); if (!b) benches.set(k, (b = { floorRL: lo, blocks: 0, vol: 0, gv: 0, vi: 0, t: 0, gt: 0, dBlocks: 0, dVol: 0, dVi: 0, v1: 0, vm: 0, um: false, dV1: 0, dVm: 0, dUm: false }));
+      b.blocks += share; b.vol += v; b.gv += v * c.value; if (surrounded(c)) b.vi += v; if (c.nHoles === 1) b.v1 += v; if (most) b.vm += v; else if (most == null) b.um = true;
+      if (densityOf) { const r = densityOf(c); if (r > 0) { b.t += v * r; b.gt += v * r * c.value; b.dBlocks += share; b.dVol += v; if (surrounded(c)) b.dVi += v; if (c.nHoles === 1) b.dV1 += v; if (most) b.dVm += v; else if (most == null) b.dUm = true; } } // #2637; d*: #3270
     });
   }
   return [...benches.values()].sort((a, b) => b.floorRL - a.floorRL).map((b) => {
     if (densityOf && b.t > 0) { // #2637; #3270 — the blocks with a density only, as the main table
-      return { floorRL: b.floorRL, blocks: +b.dBlocks.toFixed(2), volumeM3: b.dVol, meanGrade: b.gt / b.t, tonnes: b.t, metal: m ? b.gt * m.factor : null, interpolatedShare: hasSupport && b.dVol > 0 ? b.dVi / b.dVol : null, noDensityBlocks: +(b.blocks - b.dBlocks).toFixed(2), noDensityVolumeM3: b.vol - b.dVol };
+      return { floorRL: b.floorRL, blocks: +b.dBlocks.toFixed(2), volumeM3: b.dVol, meanGrade: b.gt / b.t, tonnes: b.t, metal: m ? b.gt * m.factor : null, interpolatedShare: hasSupport && b.dVol > 0 ? b.dVi / b.dVol : null, ...holes(b.dV1, b.dVm, b.dUm, b.dVol), noDensityBlocks: +(b.blocks - b.dBlocks).toFixed(2), noDensityVolumeM3: b.vol - b.dVol };
     }
-    if (densityOf) return { floorRL: b.floorRL, blocks: +b.blocks.toFixed(2), volumeM3: b.vol, meanGrade: b.vol > 0 ? b.gv / b.vol : null, tonnes: null, metal: null, interpolatedShare: hasSupport && b.vol > 0 ? b.vi / b.vol : null, noDensityBlocks: 0, noDensityVolumeM3: 0, volumeOnly: true };
+    if (densityOf) return { floorRL: b.floorRL, blocks: +b.blocks.toFixed(2), volumeM3: b.vol, meanGrade: b.vol > 0 ? b.gv / b.vol : null, tonnes: null, metal: null, interpolatedShare: hasSupport && b.vol > 0 ? b.vi / b.vol : null, ...holes(b.v1, b.vm, b.um, b.vol), noDensityBlocks: 0, noDensityVolumeM3: 0, volumeOnly: true };
     const meanGrade = b.vol > 0 ? b.gv / b.vol : null, tonnes = rho && b.vol > 0 ? b.vol * rho : null;
-    return { floorRL: b.floorRL, blocks: +b.blocks.toFixed(2), volumeM3: b.vol, meanGrade, tonnes, metal: m && tonnes != null && meanGrade != null ? tonnes * meanGrade * m.factor : null, interpolatedShare: hasSupport && b.vol > 0 ? b.vi / b.vol : null };
+    return { floorRL: b.floorRL, blocks: +b.blocks.toFixed(2), volumeM3: b.vol, meanGrade, tonnes, metal: m && tonnes != null && meanGrade != null ? tonnes * meanGrade * m.factor : null, interpolatedShare: hasSupport && b.vol > 0 ? b.vi / b.vol : null, ...holes(b.v1, b.vm, b.um, b.vol) };
   });
 }
 
@@ -291,7 +298,7 @@ export function gradeTonnageRows(rows, { vname, density = null, metal = null, co
   const mcol = (r) => (columns ? Object.fromEntries(columns.map((c) => [c.key, r.metal == null ? "" : Number((r.metal * c.factor).toPrecision(6))])) : { [`metal_${metal.unit}`]: r.metal == null ? "" : Math.round(r.metal) });
   return rows.map((r) => ({ ...(r.floorRL != null ? { bench_floor_rl: Math.round(r.floorRL * 100) / 100 } : {}), cutoff: r.cutoff, ...(pctOf ? { cutoff_pct: Number(pctOf(r.cutoff).toPrecision(6)) } : {}), blocks: r.blocks, volume_m3: inFile(r.volumeM3), [`mean_${vname}`]: r.meanGrade == null ? "" : Number(r.meanGrade.toPrecision(5)),
     ...(density ? { tonnes: r.tonnes == null ? "" : inFile(r.tonnes) } : {}), ...(density && metal ? mcol(r) : {}), ...(noDens ? { blocks_no_density: none(r)[0], volume_no_density_m3: inFile(none(r)[1]) } : {}), ...(volOnly ? { volume_only_no_density: r.volumeOnly ? "yes" : "no" } : {}),
-    ...(r.interpolatedShare != null ? { interpolated_pct: Math.round(r.interpolatedShare * 100) } : {}), ...(r.singleHoleShare != null ? { one_hole_pct: Math.round(r.singleHoleShare * 100) } : {}), ...(r.beyondShare != null ? { beyond_samples_metal_pct: Math.round(r.beyondShare * 100) } : {}), ...(r.logShare != null ? { from_log_metal_pct: Math.round(r.logShare * 100) } : {}) })); // #1409; #2417; #2721
+    ...(r.interpolatedShare != null ? { interpolated_pct: Math.round(r.interpolatedShare * 100) } : {}), ...(r.singleHoleShare != null ? { one_hole_pct: Math.round(r.singleHoleShare * 100) } : {}), ...(r.mostlyOneHoleShare !== undefined ? { mostly_one_hole_pct: r.mostlyOneHoleShare != null ? Math.round(r.mostlyOneHoleShare * 100) : r.volumeM3 > 0 ? "not known" : "" } : {}) /* #6136 */, ...(r.beyondShare != null ? { beyond_samples_metal_pct: Math.round(r.beyondShare * 100) } : {}), ...(r.logShare != null ? { from_log_metal_pct: Math.round(r.logShare * 100) } : {}) })); // #1409; #2417; #2721
 }
 
 // TASKS.csv #1216 — the project's measured specific gravity as one density: the length-weighted mean, with what it rests on. A value outside the project's density range

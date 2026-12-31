@@ -18861,8 +18861,8 @@
   "One-hole check": "Teste de um furo",
   "Hole with most metal": "Furo com mais metal",
   "Without it": "Sem ele",
-  "Share of the metal in blocks wholly above or below every sample informing them": "Parcela do metal em blocos inteiramente acima ou abaixo de todas as amostras que os informam",
-  "About the share of the metal from the readings of the log that filled the unsampled metres": "Cerca da parcela do metal vinda das leituras da perfilagem que preencheram os metros sem amostra",
+  "Metal in blocks wholly above or below their samples": "Metal em blocos totalmente acima ou abaixo de suas amostras",
+  "Metal (about) from the log filling the unsampled metres": "Metal (aprox.) da perfilagem que preencheu os metros sem amostra",
   "A block counts only if it meets every limit typed; a block missing a limited element is left out.": "Um bloco conta só se atende a todos os limites digitados; um bloco sem valor de um elemento limitado fica de fora.",
   "Runs from an Estimation result.": "Roda a partir de um resultado da Estimativa.",
   "Set a search radius (default 50 m): without one, all {totalBlocksPreview} blocks use every sample, slowly.": "Defina um raio de busca (50 m é o padrão): sem ele, todos os {totalBlocksPreview} blocos usam todas as amostras, com lentidão.",
@@ -19146,5 +19146,8 @@
   "{n} of {m} predicted": "{n} de {m} previstas",
   "Hiding one leaves one line.": "Ao ocultar uma, resta uma só linha.",
   "Enter the survey date first — the field changes by tens of nT per year.": "Insira antes a data do levantamento — o campo muda dezenas de nT por ano.",
-  "Added to Block models as \"{property}\". {v}. No volume or tonnage is computed.": "Adicionado a Modelos de blocos como \"{property}\". {v}. Nenhum volume ou tonelagem é calculado a partir dele."
+  "Added to Block models as \"{property}\". {v}. No volume or tonnage is computed.": "Adicionado a Modelos de blocos como \"{property}\". {v}. Nenhum volume ou tonelagem é calculado a partir dele.",
+  "One hole only: {p} %": "Um único furo: {p} %",
+  "Volume with at least {p} % of the weight from one hole": "Volume com pelo menos {p} % do peso de um único furo",
+  "Mostly one hole": "Quase um único furo"
 }

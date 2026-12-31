@@ -18861,8 +18861,8 @@
   "One-hole check": "Contrôle d'un sondage",
   "Hole with most metal": "Sondage le plus riche en métal",
   "Without it": "Sans lui",
-  "Share of the metal in blocks wholly above or below every sample informing them": "Part du métal dans des blocs entièrement au-dessus ou au-dessous de tous les échantillons qui les informent",
-  "About the share of the metal from the readings of the log that filled the unsampled metres": "Environ la part du métal venant des lectures de la diagraphie qui ont rempli les mètres non échantillonnés",
+  "Metal in blocks wholly above or below their samples": "Métal dans les blocs entièrement au-dessus ou au-dessous de leurs échantillons",
+  "Metal (about) from the log filling the unsampled metres": "Métal (environ) venant de la diagraphie qui a comblé les mètres non échantillonnés",
   "A block counts only if it meets every limit typed; a block missing a limited element is left out.": "Un bloc ne compte que s'il respecte chaque limite saisie ; un bloc sans valeur d'un élément limité est laissé de côté.",
   "Runs from an Estimation result.": "Se lance depuis un résultat d'estimation.",
   "Set a search radius (default 50 m): without one, all {totalBlocksPreview} blocks use every sample, slowly.": "Fixez un rayon de recherche (50 m par défaut) : sans lui, les {totalBlocksPreview} blocs utilisent tous les échantillons, lentement.",
@@ -19146,5 +19146,8 @@
   "{n} of {m} predicted": "{n} sur {m} prédites",
   "Hiding one leaves one line.": "En masquer une n'en laisse qu'une.",
   "Enter the survey date first — the field changes by tens of nT per year.": "Saisissez d'abord la date du levé — le champ change de dizaines de nT par an.",
-  "Added to Block models as \"{property}\". {v}. No volume or tonnage is computed.": "Ajouté aux modèles de blocs comme « {property} ». {v}. Aucun volume ni tonnage n'en est calculé."
+  "Added to Block models as \"{property}\". {v}. No volume or tonnage is computed.": "Ajouté aux modèles de blocs comme « {property} ». {v}. Aucun volume ni tonnage n'en est calculé.",
+  "One hole only: {p} %": "Un seul forage : {p} %",
+  "Volume with at least {p} % of the weight from one hole": "Volume dont au moins {p} % du poids vient d'un seul forage",
+  "Mostly one hole": "Presque un seul forage"
 }

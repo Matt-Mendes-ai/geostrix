@@ -18861,8 +18861,8 @@
   "One-hole check": "فحص الثقب الواحد",
   "Hole with most metal": "الثقب الأكثر معدنًا",
   "Without it": "بدونه",
-  "Share of the metal in blocks wholly above or below every sample informing them": "حصة المعدن في كتل تقع بالكامل فوق أو تحت كل عينة تغذيها",
-  "About the share of the metal from the readings of the log that filled the unsampled metres": "نحو حصة المعدن الآتية من قراءات السجل التي ملأت الأمتار غير المعاينة",
+  "Metal in blocks wholly above or below their samples": "المعدن في الكتل الواقعة كليًا فوق عيّناتها أو تحتها",
+  "Metal (about) from the log filling the unsampled metres": "المعدن (تقريبًا) من السجل الذي ملأ الأمتار غير المعاينة",
   "A block counts only if it meets every limit typed; a block missing a limited element is left out.": "لا تُحتسب الكتلة إلا إذا استوفت كل حدّ مكتوب؛ وتُستبعد الكتلة التي لا قيمة فيها لعنصر عليه حدّ.",
   "Runs from an Estimation result.": "يعمل من نتيجة تقدير.",
   "Set a search radius (default 50 m): without one, all {totalBlocksPreview} blocks use every sample, slowly.": "حدّد نصف قطر بحث (50 م افتراضيًا): من دونه تستخدم الكتل الـ{totalBlocksPreview} كلها كل العينات، ببطء.",
@@ -19146,5 +19146,8 @@
   "{n} of {m} predicted": "{n} من {m} متنبأ بها",
   "Hiding one leaves one line.": "إخفاء أحدهما يُبقي خطًا واحدًا.",
   "Enter the survey date first — the field changes by tens of nT per year.": "أدخل تاريخ المسح أولًا — يتغير المجال بعشرات nT سنويًا.",
-  "Added to Block models as \"{property}\". {v}. No volume or tonnage is computed.": "أُضيف إلى نماذج الكتل باسم «{property}». {v}. لا يُحسب منه حجم أو حمولة."
+  "Added to Block models as \"{property}\". {v}. No volume or tonnage is computed.": "أُضيف إلى نماذج الكتل باسم «{property}». {v}. لا يُحسب منه حجم أو حمولة.",
+  "One hole only: {p} %": "ثقب واحد فقط: {p} %",
+  "Volume with at least {p} % of the weight from one hole": "الحجم الذي يأتي {p} % على الأقل من وزنه من ثقب واحد",
+  "Mostly one hole": "ثقب واحد في الغالب"
 }
