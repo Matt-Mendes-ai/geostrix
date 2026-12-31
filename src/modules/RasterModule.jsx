@@ -138,7 +138,7 @@ export default function RasterModule({ embedded = false } = {}) {
     if (!fetchTargetEpsg(project, null, tieOf(project))) { const chosen = await ensureProjectCrs(project, crsFirstFor()); if (chosen) setTimeout(() => fillIgrfRef.current?.(r), 0); return; }
     const { igrfField, decimalYear } = await import("../lib/igrf.js");
     const yr = decimalYear(filt.date);
-    if (!Number.isFinite(yr)) { setError({ info: false, text: tr("Enter the survey date first: the field changes every year.") }); return; }
+    if (!Number.isFinite(yr)) { setError({ info: false, text: tr("Enter the survey date first — the field changes by tens of nT per year.") }); return; }
     const g = r.grid, cx = g.x0 + (g.dx * (g.nx - 1)) / 2, cy = g.yTop - (g.dy * (g.ny - 1)) / 2;
     const ll = await lonLatOf(cx, cy);
     if (!ll) { setError({ info: false, text: tr("Can't convert EPSG:{epsg} to longitude/latitude for IGRF.", { epsg: tieOf(project)?.epsg ?? project?.epsg }) }); return; }

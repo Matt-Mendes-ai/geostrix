@@ -395,7 +395,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
     const d = decimalYear(field.date);
     const range = igrfYearRange(); // #2563 — refused here, with the date as typed
     if (Number.isFinite(d) && (d < range.first || d > range.last)) { setIgrfMsg({ ok: false, text: tr("IGRF-14 covers {first} to {last}; {date} is outside it.", { first: range.first, last: range.last, date: field.date }) }); return; }
-    if (!Number.isFinite(d)) { setIgrfMsg({ ok: false, text: tr("Enter the survey date first: the field changes every year.") }); return; }
+    if (!Number.isFinite(d)) { setIgrfMsg({ ok: false, text: tr("Enter the survey date first — the field changes by tens of nT per year.") }); return; }
     const cx = xs.reduce((a, b) => a + b, 0) / xs.length, cy = ys.reduce((a, b) => a + b, 0) / ys.length;
     const ll = await toLonLat(cx, cy, project.epsg);
     if (!ll) { setIgrfMsg({ ok: false, text: tr("Can't convert EPSG:{epsg} to longitude/latitude for IGRF.", { epsg: project.epsg }) }); return; }
@@ -986,7 +986,7 @@ function FitView({ last, method, mapSize = 78 }) {
         <MisfitChart history={result.history} target={result.target} />
       </div></div>
       <PointMaps stations={st} observed={obs} predicted={result.predicted} std={std} unit={unit} size={mapSize} />
-      <div style={{ ...small, marginTop: 6 }}>{tr("Added to Block models as \"{property}\". {v}. No volume or tonnage is computed from it.", { property: resultToVoxelModel({ ...result, cells: { value: [], x: [], y: [], z: [], dx: [], dy: [], dz: [], support: [] } }, { surveyName: "" }).property, v: result.magModel === "vector" ? tr("One vector model of many that fit: each cell has its own amplitude and direction; depth is weakly resolved") : result.style === "compact" ? tr("One compact model of many that fit: it assumes a few sharp-edged bodies and peaks can overshoot; compare with the smooth one") : tr("One smooth model of many that fit: amplitudes underestimated, bodies smeared with depth") })}</div>
+      <div style={{ ...small, marginTop: 6 }}>{tr("Added to Block models as \"{property}\". {v}. No volume or tonnage is computed.", { property: resultToVoxelModel({ ...result, cells: { value: [], x: [], y: [], z: [], dx: [], dy: [], dz: [], support: [] } }, { surveyName: "" }).property, v: result.magModel === "vector" ? tr("One vector model of many that fit: each cell has its own amplitude and direction; depth is weakly resolved") : result.style === "compact" ? tr("One compact model of many that fit: it assumes a few sharp-edged bodies and peaks can overshoot; compare with the smooth one") : tr("One smooth model of many that fit: amplitudes underestimated, bodies smeared with depth") })}</div>
     </div>
   );
 }

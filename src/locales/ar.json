@@ -18739,7 +18739,6 @@
   "{n} samples with equal values: could be RL {a} to {b} m": "{n} عينة متساوية القيم: قد يكون المنسوب بين {a} و{b} م",
   "; {failed} could not be oriented and have no dip: {v}{v2}": "؛ {failed} تعذّر توجيهها وبقيت بلا ميل: {v}{v2}",
   "{n} alpha/beta pick(s) predate this direction ({why}): re-import the survey.": "{n} من قياسات ألفا/بيتا أقدم من اتجاه الثقب هذا ({why}): أعد استيراد المسح.",
-  "Added to Block models as \"{property}\". {v}. No volume or tonnage is computed from it.": "أُضيف إلى نماذج الكتل باسم «{property}». {v}. لا يُحسب منه حجم أو حمولة.",
   "{state}: a {side} m cube of {contrast} {unit} would be lost in the noise here.": "{state}: مكعب ضلعه {side} م وتباينه {contrast} {unit} يضيع هنا في الضجيج.",
   "This shows under 2 % of the model.": "يُظهر هذا أقل من 2 % من النموذج.",
   "Older rule: hidden under {p} % of the best-seen cell.": "قاعدة أقدم: يُخفى ما دون {p} % من أفضل خلية رؤية.",
@@ -19098,7 +19097,6 @@
   " Chaining scale {scale}: file distances {v}% shorter than the ground between stations (slope chaining?); only the 3D placement uses it.": " مقياس القياس الأرضي {scale}: مسافات الملف أقصر بـ{v}% من الأرض بين المحطات (قياس على المنحدر؟) — يُطبق على الموضع ثلاثي الأبعاد فقط.",
   "The two points are {v}% further apart than their positions say: check the coordinates (or the distances follow a slope).": "النقطتان أبعد بـ{v}% مما تقوله مواضعهما — تحقق من المواضع والإحداثيات (أو أن المسافات قيست على طول منحدر).",
   "The two points are {v}% closer together than their positions say: check the coordinates (or the distances follow a slope).": "النقطتان أقرب بـ{v}% مما تقوله مواضعهما — تحقق من المواضع والإحداثيات (أو أن المسافات قيست على طول منحدر).",
-  "Enter the survey date first: the field changes every year.": "أدخل تاريخ المسح أولًا — يتغير المجال بعشرات nT سنويًا.",
   "One compact model of many that fit: it assumes a few sharp-edged bodies and peaks can overshoot; compare with the smooth one": "نموذج مضغوط واحد من نماذج كثيرة تطابق: يفترض أجسامًا قليلة حادة الحواف، أضيق مما في النموذج الناعم، وقد تتجاوز الذروات؛ قارن الاثنين",
   "Pick X, Y and Value columns first.": "اختر عمود X وY والقيمة قبل الاستيراد.",
   "That cell size makes a {gridW}×{gridH} grid: too large. Use a bigger one.": "حجم الخلية هذا سينتج شبكة {gridW}×{gridH} — كبيرة جدًا. استخدم حجم خلية أكبر.",
@@ -19146,5 +19144,7 @@
   "Highest block moved": "انتقال الكتلة الأعلى",
   "Highest block: every line used": "الكتلة الأعلى: كل الخطوط مستخدمة",
   "{n} of {m} predicted": "{n} من {m} متنبأ بها",
-  "Hiding one leaves one line.": "إخفاء أحدهما يُبقي خطًا واحدًا."
+  "Hiding one leaves one line.": "إخفاء أحدهما يُبقي خطًا واحدًا.",
+  "Enter the survey date first — the field changes by tens of nT per year.": "أدخل تاريخ المسح أولًا — يتغير المجال بعشرات nT سنويًا.",
+  "Added to Block models as \"{property}\". {v}. No volume or tonnage is computed.": "أُضيف إلى نماذج الكتل باسم «{property}». {v}. لا يُحسب منه حجم أو حمولة."
 }

@@ -18739,7 +18739,6 @@
   "{n} samples with equal values: could be RL {a} to {b} m": "{n} muestras con valores iguales: podría ser RL {a} a {b} m",
   "; {failed} could not be oriented and have no dip: {v}{v2}": "; {failed} no se pudieron orientar y quedan sin manteo: {v}{v2}",
   "{n} alpha/beta pick(s) predate this direction ({why}): re-import the survey.": "{n} medición(es) alfa/beta anteriores a esta dirección del sondaje ({why}): vuelva a importar el levantamiento.",
-  "Added to Block models as \"{property}\". {v}. No volume or tonnage is computed from it.": "Agregado a Modelos de bloques como \"{property}\". {v}. No se calcula volumen ni tonelaje a partir de él.",
   "{state}: a {side} m cube of {contrast} {unit} would be lost in the noise here.": "{state}: un cubo de {side} m de {contrast} {unit} se perdería aquí en el ruido.",
   "This shows under 2 % of the model.": "Esto muestra menos del 2 % del modelo.",
   "Older rule: hidden under {p} % of the best-seen cell.": "Regla anterior: oculto bajo el {p} % de la celda mejor vista.",
@@ -19098,7 +19097,6 @@
   " Chaining scale {scale}: file distances {v}% shorter than the ground between stations (slope chaining?); only the 3D placement uses it.": " Escala de encadenamiento {scale}: las distancias del archivo son {v}% más cortas que el terreno entre las estaciones (¿encadenamiento en pendiente?) — aplicada solo a la ubicación en 3D.",
   "The two points are {v}% further apart than their positions say: check the coordinates (or the distances follow a slope).": "Los dos puntos están {v}% más separados de lo que dicen sus posiciones — revise las posiciones y coordenadas (o las distancias se encadenaron en pendiente).",
   "The two points are {v}% closer together than their positions say: check the coordinates (or the distances follow a slope).": "Los dos puntos están {v}% más juntos de lo que dicen sus posiciones — revise las posiciones y coordenadas (o las distancias se encadenaron en pendiente).",
-  "Enter the survey date first: the field changes every year.": "Ingrese primero la fecha del levantamiento — el campo cambia decenas de nT por año.",
   "One compact model of many that fit: it assumes a few sharp-edged bodies and peaks can overshoot; compare with the smooth one": "Un modelo compacto entre muchos que ajustan: supone unos pocos cuerpos de bordes nítidos, más ajustados que en el modelo suave, y los picos pueden pasarse; compare ambos",
   "Pick X, Y and Value columns first.": "Elija una columna X, Y y Valor antes de importar.",
   "That cell size makes a {gridW}×{gridH} grid: too large. Use a bigger one.": "Ese tamaño de celda produciría una grilla de {gridW}×{gridH} — demasiado grande. Use un tamaño de celda mayor.",
@@ -19146,5 +19144,7 @@
   "Highest block moved": "Desplazamiento del bloque más alto",
   "Highest block: every line used": "Bloque más alto: con todas las líneas",
   "{n} of {m} predicted": "{n} de {m} predichas",
-  "Hiding one leaves one line.": "Al ocultar una, queda una sola línea."
+  "Hiding one leaves one line.": "Al ocultar una, queda una sola línea.",
+  "Enter the survey date first — the field changes by tens of nT per year.": "Ingrese primero la fecha del levantamiento — el campo cambia decenas de nT por año.",
+  "Added to Block models as \"{property}\". {v}. No volume or tonnage is computed.": "Agregado a Modelos de bloques como \"{property}\". {v}. No se calcula volumen ni tonelaje a partir de él."
 }

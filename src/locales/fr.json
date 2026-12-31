@@ -18739,7 +18739,6 @@
   "{n} samples with equal values: could be RL {a} to {b} m": "{n} échantillons de valeurs égales : pourrait être RL {a} à {b} m",
   "; {failed} could not be oriented and have no dip: {v}{v2}": "; {failed} n'ont pas pu être orientées et n'ont pas de pendage : {v}{v2}",
   "{n} alpha/beta pick(s) predate this direction ({why}): re-import the survey.": "{n} mesure(s) alpha/bêta antérieures à cette direction du sondage ({why}) : réimportez le levé.",
-  "Added to Block models as \"{property}\". {v}. No volume or tonnage is computed from it.": "Ajouté aux modèles de blocs comme « {property} ». {v}. Aucun volume ni tonnage n'en est calculé.",
   "{state}: a {side} m cube of {contrast} {unit} would be lost in the noise here.": "{state} : un cube de {side} m de {contrast} {unit} se perdrait ici dans le bruit.",
   "This shows under 2 % of the model.": "Cela montre moins de 2 % du modèle.",
   "Older rule: hidden under {p} % of the best-seen cell.": "Ancienne règle : masqué sous {p} % de la cellule la mieux vue.",
@@ -19098,7 +19097,6 @@
   " Chaining scale {scale}: file distances {v}% shorter than the ground between stations (slope chaining?); only the 3D placement uses it.": " Échelle de chaînage {scale} : les distances du fichier sont {v} % plus courtes que le sol entre les stations (chaînage en pente ?) — appliquée au placement 3D uniquement.",
   "The two points are {v}% further apart than their positions say: check the coordinates (or the distances follow a slope).": "Les deux points sont {v} % plus éloignés que ne l'indiquent leurs positions — vérifiez les positions et coordonnées (ou les distances ont été chaînées le long d'une pente).",
   "The two points are {v}% closer together than their positions say: check the coordinates (or the distances follow a slope).": "Les deux points sont {v} % plus proches que ne l'indiquent leurs positions — vérifiez les positions et coordonnées (ou les distances ont été chaînées le long d'une pente).",
-  "Enter the survey date first: the field changes every year.": "Saisissez d'abord la date du levé — le champ change de dizaines de nT par an.",
   "One compact model of many that fit: it assumes a few sharp-edged bodies and peaks can overshoot; compare with the smooth one": "Un modèle compact parmi beaucoup qui ajustent : il suppose quelques corps aux bords nets, plus serrés que dans le modèle lisse, et les pics peuvent dépasser ; comparez les deux",
   "Pick X, Y and Value columns first.": "Choisissez une colonne X, Y et Valeur avant d'importer.",
   "That cell size makes a {gridW}×{gridH} grid: too large. Use a bigger one.": "Cette taille de cellule produirait une grille {gridW}×{gridH} — trop grande. Utilisez une taille de cellule plus grande.",
@@ -19146,5 +19144,7 @@
   "Highest block moved": "Déplacement du bloc le plus élevé",
   "Highest block: every line used": "Bloc le plus élevé : avec toutes les lignes",
   "{n} of {m} predicted": "{n} sur {m} prédites",
-  "Hiding one leaves one line.": "En masquer une n'en laisse qu'une."
+  "Hiding one leaves one line.": "En masquer une n'en laisse qu'une.",
+  "Enter the survey date first — the field changes by tens of nT per year.": "Saisissez d'abord la date du levé — le champ change de dizaines de nT par an.",
+  "Added to Block models as \"{property}\". {v}. No volume or tonnage is computed.": "Ajouté aux modèles de blocs comme « {property} ». {v}. Aucun volume ni tonnage n'en est calculé."
 }
