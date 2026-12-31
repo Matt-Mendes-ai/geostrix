@@ -1635,7 +1635,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
         <div style={{ flex: "0 1 330px", minWidth: 260, display: "flex", flexDirection: "column", gap: 8 }}>
           <Figures tight tiles={tiles} />
           <div style={{ display: "flex", gap: 6 }}>
-            {!one && result.cvRun && <button type="button" className="gs-btn" aria-pressed={holeOut} disabled={stale} onClick={() => setHoleOutOpen((o) => !o)} style={{ flex: 1, justifyContent: "center" }} title={holeOut ? undefined : tr("Estimates each hole from the others with this run's settings, to compare variograms, methods and the plain average")}>{holeOut ? tr("Swath plot") : tr("Hole-out check")}</button>}
+            {!one && result.cvRun && <button type="button" className="gs-btn" aria-pressed={holeOut} disabled={stale} onClick={() => setHoleOutOpen((o) => !o)} style={{ flex: 1, justifyContent: "center" }} title={holeOut ? undefined : tr("Estimates each hole from the others, to compare variograms, methods and the plain average")}>{holeOut ? tr("Swath plot") : tr("Hole-out check")}</button>}
             <button type="button" className="gs-btn" disabled={stale} onClick={() => setGtOpen(true)} style={{ flex: 1, justifyContent: "center" }} title={tr("Tonnage and mean grade above a series of cut-offs (an exploration target, not a Mineral Resource)")}>{tr("Grade-tonnage…")}</button>{/* #1577 */}
           </div>
           {!one && result.volumes?.cutoff != null && <div style={line}>{vLines[0].text}</div>}{/* #5613 */}

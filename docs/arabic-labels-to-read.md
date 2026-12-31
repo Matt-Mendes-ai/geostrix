@@ -137,11 +137,11 @@ take its row out of this list. `test/arabicLabelsToRead5779.test.mjs` fails if a
 
 | English | Arabic | Where |
 | --- | --- | --- |
-| `Variogram fitted with the tested hole too: the error can read low.` | لوئم الفاريوغرام مع الثقب المُختبَر أيضًا: قد يبدو الخطأ أقل من حقيقته. | under the check's figures |
+| `Variogram fitted with the tested hole too: error can read low.` | لوئم الفاريوغرام مع الثقب المُختبَر أيضًا: قد يبدو الخطأ أقل من حقيقته. | under the check's figures |
 | `Errors by hole` | الأخطاء حسب الثقب | heading of the list |
 | `Plain average` | المتوسط البسيط | a column |
 | `Error share` | حصة الخطأ | a column |
-| `Its part of the total squared error` | حصته من مجموع مربعات الخطأ | tooltip of Error share |
+| `Its part of the squared error` | حصته من مجموع مربعات الخطأ | tooltip of Error share |
 
 ## TEM line data: poor fits and the suggested floor (#5884)
 

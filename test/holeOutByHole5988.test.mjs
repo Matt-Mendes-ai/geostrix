@@ -26,7 +26,7 @@ const CrossVal = (await import(pathToFileURL(out).href)).default;
 
 const pts = []; for (let h = 10; h < 22; h++) for (let i = 0; i < 6; i++) pts.push({ hole_id: `DH-23-0${h}`, x: (h - 10) * 25, y: 0, z: -2 * i, value: h === 15 ? 20 + i : 1 + (h % 4) + i / 3, length: 2 });
 const opts = { method: "ok", searchRadius: 200, minSamples: 1, maxSamples: 16, minHoles: 1, cellSize: { dx: 10, dy: 10, dz: 5 }, variogram: { model: "spherical", nugget: 0.1, sill: 2, range: 80, fitted: true } };
-const LOW = "Variogram fitted with the tested hole too: the error can read low.";
+const LOW = "Variogram fitted with the tested hole too: error can read low.";
 const sum = (a) => a.reduce((s, v) => s + v, 0);
 
 test("#5988 the errors by hole: worst first by their part of the squared error, and they add up to the pooled ones", () => {

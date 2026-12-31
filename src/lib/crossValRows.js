@@ -14,13 +14,25 @@ export function crossValStats(actual, estimate) {
 
 export const sigText = (v) => (v == null || !Number.isFinite(v) ? "—" : (Math.abs(v) < 5e-4 ? 0 : Number(v.toPrecision(3))).toLocaleString()); // < 5e-4: shown as 0 (a tiny negative mean error read "-0")
 
+// TASKS.csv #6128 (Codex, spatial review of 0.2.49) — where the kriging system has no unique solution the estimator falls back to inverse distance and says so; the check kept the value
+// only, so the score was called kriging's. r.how (crossValidate): each pair's way, an index into HOW; only there when some fell back. -> null | { kriged, exact, idw: they add up to
+// the scored, rmse: of the kriged alone, in the units r is in (null: none) }
+export const HOW = ["kriging", "composite at the same place", "inverse distance (no unique kriging solution)"];
+export function krigedAlone(r) {
+  if (!r?.how) return null;
+  const c = [0, 0, 0]; let se = 0;
+  for (let k = 0; k < r.n; k++) { c[r.how[k]]++; if (r.how[k] === 0) se += (r.estimate[k] - r.actual[k]) ** 2; }
+  return { kriged: c[0], exact: c[1], idw: c[2], rmse: c[0] ? Math.sqrt(se / c[0]) : null };
+}
+export const krigedLine = (q, f) => `estimated by kriging ${q.kriged}, from a composite at the same place ${q.exact}, by inverse distance ${q.idw} (no unique kriging solution)${q.rmse == null ? "" : ` | RMSE of the kriged alone ${f(q.rmse)}`}`;
+
 // TASKS.csv #5987 — what stays with the block model made from the run (params.holeOutCheck): the figures, never the pairs, with their own element and unit (a
 // model can be told another later). run: { opts } as the check took them; r: its result with the statistics, in data units; null when nothing was scored.
 export const FIT_ALL = "fitted once on every hole", FIT_EACH = "fitted again without each left-out hole", FIT_TYPED = "entered";
 export function holeOutRecord(run, r, { element = null, unit = null } = {}) {
   if (!(r?.n > 0)) return null;
   const o = run?.opts || {}, v = o.method === "ok" ? o.variogram : null, each = !!(v?.fitted && o.refitVariogram);
-  return { element, unit, method: o.method, holesScored: r.holesScored, holes: r.totalHoles, compositesScored: r.n, composites: r.totalPoints, rmse: r.rmse, averageRmse: r.averageRmse, correlation: r.correlation,
+  return { element, unit, method: o.method, holesScored: r.holesScored, holes: r.totalHoles, compositesScored: r.n, composites: r.totalPoints, rmse: r.rmse, averageRmse: r.averageRmse, correlation: r.correlation, ...(r.how ? { by: krigedAlone(r) } : {}) /* #6128 */,
     ...(v ? { variogram: each ? FIT_EACH : v.fitted ? FIT_ALL : FIT_TYPED } : {}), ...(each ? { holesKeptFullFit: r.keptFit || 0 } : {}), ...(r.surfaceMade ? { surface: sawAll(r) ? SURFACE_ALL : SURFACE_EACH } : {}) /* #5990 */ };
 }
 // TASKS.csv #5990 — a surface GeoStrix drew through the ore: made again without each left-out hole, or not (then the error reads low). sawAll: also when some holes kept the full one
@@ -31,6 +43,7 @@ export const noBetter = (r) => r.rmse >= r.averageRmse;
 export function holeOutLine(k) { // the exports' line, to four figures (the screen's 0.0004 is a 0)
   const f = (v) => (Number.isFinite(v) ? String(Number(v.toPrecision(4))) : "not known");
   return `Hole-out check (${[k.element, k.method].filter(Boolean).join(", ")}): ${k.holesScored} of ${k.holes} holes and ${k.compositesScored} of ${k.composites} composites scored, each hole from the others | RMSE ${f(k.rmse)}${k.unit ? ` ${k.unit}` : ""} (the plain average of the other holes: ${f(k.averageRmse)}${noBetter(k) ? "; the estimate is no better than it" : ""}) | correlation ${f(k.correlation)}`
+    + (k.by ? ` | ${krigedLine(k.by, f)}` : "") /* #6128 */
     + (k.variogram ? ` | variogram ${k.variogram}${k.holesKeptFullFit > 0 ? `; ${k.holesKeptFullFit} hole(s) kept the full fit` : ""}` : "") + (k.surface ? ` | surface ${k.surface}` : "");
 }
 
@@ -55,7 +68,7 @@ export function crossValRows(r, { symbol = "value" } = {}) {
   };
   for (let k = 0; k < (r?.n || 0); k++) {
     const h = own(k);
-    rows.push({ hole_id: r.holeIds[k] ?? "", x: r.xyz[3 * k], y: r.xyz[3 * k + 1], z: r.xyz[3 * k + 2], [`${symbol}_actual`]: r.actual[k], [`${symbol}_estimate`]: r.estimate[k], error: r.estimate[k] - r.actual[k],
+    rows.push({ hole_id: r.holeIds[k] ?? "", x: r.xyz[3 * k], y: r.xyz[3 * k + 1], z: r.xyz[3 * k + 2], [`${symbol}_actual`]: r.actual[k], [`${symbol}_estimate`]: r.estimate[k], ...(r.how ? { estimated_by: HOW[r.how[k]] } : {}) /* #6128 */, error: r.estimate[k] - r.actual[k],
       [`${symbol}_other_holes_average`]: r.average[k], hole_composites: h.n, hole_rmse: h.rmse, hole_average_rmse: h.averageRmse, hole_squared_error_pct: 100 * h.share, ...(r.domains ? { domain_logged: r.domains.logged[k] ?? "", domain_used: r.domains.used[k] ?? "" } : {}) }); // #5481
   }
   return rows;

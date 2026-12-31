@@ -1772,6 +1772,7 @@ function settled(D2, P, n, safeD2, maxSamples, minSamples, minHoles, restrictToD
 // surfaceMade: TASKS.csv #5990 — opts.surface.made { grade } says GeoStrix drew the surface through the ore of these holes: it already knew where the left-out hole's ore lies, so
 // it is made again without each hole that has ore. "each": so it was (but for the keptSurface holes, too few being left); "all": it was not (over CROSSVAL_REMAKE_HOLES holes in
 // ore, where the check would take minutes, or it is no longer what these composites give). No made: no word of it }
+// how: TASKS.csv #6128 — under kriging, only when some of the pairs are not kriging's: how each was estimated (Uint8Array, n; crossValRows.js HOW)
 export const CROSSVAL_REMAKE_HOLES = 400;
 function surfaceWithout(pts, opts) {
   const made = opts.surface?.made; if (!made) return null;
@@ -1817,7 +1818,7 @@ export function crossValidate(samplePoints, opts = {}) {
     for (const m of [ALL, own]) { const s = m.get(domOf(p)); if (s) { s[0] += w; s[1] += w * v; } else m.set(domOf(p), [w, w * v]); }
   });
   const othersMean = (k, dom) => { const a = ALL.get(dom), o = OWN.get(k)?.get(dom) || [0, 0]; return (a[1] - o[1]) / (a[0] - o[0]); };
-  const average = new Float64Array(targets), actual = new Float64Array(targets), estimate = new Float64Array(targets), xyz = new Float64Array(3 * targets), holeIds = [];
+  const average = new Float64Array(targets), actual = new Float64Array(targets), estimate = new Float64Array(targets), xyz = new Float64Array(3 * targets), holeIds = [], how = method === "ok" ? new Uint8Array(targets) : null; // #6128
   const domains = pts.some((p) => p.domain != null) ? { logged: [], used: [] } : null; // #5481 — per pair, for the CSV
   const refit = !!(opts.refitVariogram && opts.variogram?.fitted && variogram);
   let n = 0, skipped = 0, done = 0, holesScored = 0, keptFit = 0;
@@ -1842,6 +1843,7 @@ export function crossValidate(samplePoints, opts = {}) {
       if (!r || r.skip || !Number.isFinite(r.value)) { skipped++; continue; }
       average[n] = othersMean(g.k, domOf(r.used?.[0]));
       if (domains) { domains.logged.push(p.domain ?? null); domains.used.push(domOf(r.used?.[0])); }
+      if (how) how[n] = r.okMode === "fallbackIdw" ? 2 : r.okMode === "exact" ? 1 : 0; // #6128
       actual[n] = p.value; estimate[n] = r.value; xyz[3 * n] = p.x; xyz[3 * n + 1] = p.y; xyz[3 * n + 2] = p.z; holeIds.push(p.hole_id ?? null); n++;
     }
     if (n > before) holesScored++; // #5481 — a hole none of whose composites got an estimate is not scored
@@ -1851,7 +1853,7 @@ export function crossValidate(samplePoints, opts = {}) {
   const A = actual.slice(0, n), E = estimate.slice(0, n);
   return {
     skipped, holes: chosen.length, holesScored, holesNoEstimate: chosen.length - holesScored, domains, totalHoles: groups.size, totalPoints: pts.length, capped: chosen.length < groups.size || targets < pts.length,
-    ...crossValStats(A, E), actual: A, estimate: E, average: average.slice(0, n), xyz: xyz.slice(0, 3 * n), holeIds, variogram, ...(refit ? { keptFit } : {}), ...(remade ? { surfaceMade: remade.how, ...(remade.kept ? { keptSurface: remade.kept } : {}) } : {}) /* #5990 */,
+    ...crossValStats(A, E), actual: A, estimate: E, average: average.slice(0, n), xyz: xyz.slice(0, 3 * n), holeIds, variogram, ...(how?.subarray(0, n).includes(2) ? { how: how.slice(0, n) } : {}) /* #6128 */, ...(refit ? { keptFit } : {}), ...(remade ? { surfaceMade: remade.how, ...(remade.kept ? { keptSurface: remade.kept } : {}) } : {}) /* #5990 */,
   };
 }
 

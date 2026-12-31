@@ -14,7 +14,7 @@ export default function ErrorsByHole({ result, unit }) {
     <table aria-label={tr("Errors by hole")} style={{ width: "100%", tableLayout: "fixed", borderCollapse: "collapse", fontSize: "var(--font-size-sm)", color: "var(--color-text)" }}>
       <colgroup><col style={{ width: "28%" }} /><col style={{ width: "18%" }} /><col style={{ width: "18%" }} /><col style={{ width: "18%" }} /><col style={{ width: "18%" }} /></colgroup>
       {head && <thead style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}><tr>
-        {[tr("Hole"), tr("Composites"), <bdi key="r" dir="ltr">{`RMSE${unit ? `, ${unit}` : ""}`}</bdi>, tr("Plain average"), tr("Error share")].map((h, i) => <th key={i} scope="col" title={i === 4 ? tr("Its part of the total squared error") : undefined} style={{ ...(i ? num : name), whiteSpace: "normal", verticalAlign: "bottom", fontWeight: 600, borderBottom: "1px solid var(--color-border)" }}>{h}</th>)}
+        {[tr("Hole"), tr("Composites"), <bdi key="r" dir="ltr">{`RMSE${unit ? `, ${unit}` : ""}`}</bdi>, tr("Plain average"), tr("Error share")].map((h, i) => <th key={i} scope="col" title={i === 4 ? tr("Its part of the squared error") : undefined} style={{ ...(i ? num : name), whiteSpace: "normal", verticalAlign: "bottom", fontWeight: 600, borderBottom: "1px solid var(--color-border)" }}>{h}</th>)}
       </tr></thead>}
       <tbody>{rows.map((h, i) => <tr key={h.hole ?? `none${i}`} style={{ borderBottom: "1px solid var(--color-border-light)" }}>
         <td style={name} title={h.hole ?? undefined}><bdi>{h.hole ?? "—"}</bdi></td><td style={num}>{h.n.toLocaleString()}</td><td style={num}><bdi dir="ltr">{sigText(h.rmse)}</bdi></td><td style={num}><bdi dir="ltr">{sigText(h.averageRmse)}</bdi></td>

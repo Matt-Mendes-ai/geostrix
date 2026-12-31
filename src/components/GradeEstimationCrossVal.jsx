@@ -9,11 +9,12 @@ import { runEstimation } from "../lib/estimationClient.js";
 import { saveFile } from "../lib/desktop.js";
 import { toExportCsv } from "../lib/tabular.js";
 import { stampLines, withStamp } from "../lib/provenance.js";
-import { crossValRows, crossValSettings, crossValStats, holeOutRecord, noBetter, sawAll, sigText as sig } from "../lib/crossValRows.js";
+import { crossValRows, crossValSettings, crossValStats, holeOutRecord, krigedAlone, krigedLine, noBetter, sawAll, sigText as sig } from "../lib/crossValRows.js";
 import { gradeUnitLabel } from "../lib/geochemColumns.js";
 import { describeError, runFailure } from "../lib/describeError.js"; // TASKS.csv #5287
 import ErrorDetails from "./ErrorDetails.jsx";
 import { Figures } from "./toolParts.jsx";
+import { noBetterTip } from "./GradeEstimationCheckRecord.jsx";
 import ErrorsByHole from "./GradeEstimationByHole.jsx"; // TASKS.csv #5988
 import { version as APP_VERSION } from "../../package.json";
 
@@ -40,12 +41,13 @@ export default function GradeEstimationCrossVal({ run, params, symbol, unit, met
       if (!e.cancelled) setState({ error: describeError(runFailure(tr("Hole-out check failed."), e)) });
     }
   }
-  const r = state?.result;
+  const r = state?.result, by = krigedAlone(r); // by: #6128
   const line = r ? tr("{n} of {total} composites, {h} holes: mean error {me}, RMSE {rmse} (plain average {avg}), r {r}", { n: r.n.toLocaleString(), total: r.totalPoints.toLocaleString(), h: r.holesScored, me: sig(r.meanError), rmse: sig(r.rmse), avg: sig(r.averageRmse), r: sig(r.correlation) }) : "";
   const exportCsv = () => {
     const stamp = stampLines({ tool: "Grade estimation hole-out check", version: APP_VERSION, epsg, params: [
       `Element: ${symbol} (${gradeUnitLabel(symbol, unit)}) | method ${method} | each hole's composites estimated from the other holes with the run's settings`,
       `${r.n} of ${r.totalPoints} composites, ${r.holesScored} of ${r.totalHoles} holes scored${r.capped ? " (a stable sample)" : ""}${r.skipped ? `; checked but not estimated: composites ${r.skipped}, whole holes ${r.holesNoEstimate}` : ""} | mean error ${sig(r.meanError)} | RMSE ${sig(r.rmse)} (the plain average of the other holes: ${sig(r.averageRmse)}) | correlation ${sig(r.correlation)}`,
+      ...(by ? [`Of the ${r.n} composites: ${krigedLine(by, sig)}`] : []), // #6128
       ...crossValSettings(state.refitted ? { ...run, opts: { ...run.opts, refitVariogram: true } } : run, params, r.keptFit, r), // #5481, #5554; r: #5990
     ] });
     saveFile({ suggestedName: `${symbol}_${method}_hole_out.csv`.replace(/[^a-z0-9_.-]+/gi, "_"), filters: [{ name: "CSV", extensions: ["csv"] }], content: withStamp(toExportCsv(crossValRows(r, { symbol })), stamp) });
@@ -73,8 +75,8 @@ export default function GradeEstimationCrossVal({ run, params, symbol, unit, met
   return (
     <div data-hole-out-check="" style={{ display: "flex", flexDirection: "column", gap: 8, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>
       <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-        <b title={tr("Estimates each hole from the others with this run's settings, to compare variograms, methods and the plain average")}>{tr("Hole-out check")}</b>
-        {canRefit && <label title={tr("Without each tested hole: can take minutes.")} style={{ display: "flex", alignItems: "center", gap: 4 }}><input type="checkbox" checked={refit} disabled={busy || disabled} onChange={(e) => { setRefit(e.target.checked); setState(null); }} />{tr("Per-hole refit")}</label>}{/* #5554 */}
+        <b title={tr("Estimates each hole from the others, to compare variograms, methods and the plain average")}>{tr("Hole-out check")}</b>
+        {canRefit && <label title={tr("Without each tested hole: takes minutes.")} style={{ display: "flex", alignItems: "center", gap: 4 }}><input type="checkbox" checked={refit} disabled={busy || disabled} onChange={(e) => { setRefit(e.target.checked); setState(null); }} />{tr("Per-hole refit")}</label>}{/* #5554 */}
         {!state && <button type="button" className="gs-btn gs-btn--sm" disabled={disabled} onClick={go}>{tr("Run")}</button>}
         {busy && <span role="status">{Math.round(100 * state.progress)} %</span>}
         {busy && <button type="button" className="gs-btn gs-btn--sm" onClick={() => { ac.current?.abort(); setState(null); }}>{tr("Cancel")}</button>}
@@ -87,18 +89,19 @@ export default function GradeEstimationCrossVal({ run, params, symbol, unit, met
             <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", alignItems: "flex-end" }}><span>{ends[1]}</span><span>{ends[0]}</span></div>{plot}
             <span /><div style={{ display: "flex", justifyContent: "space-between" }}><span>{ends[0]}</span><span>{ends[1]}</span></div>
           </div>
-          <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginTop: 4 }}>{tr("Across: assayed. Up: estimated from the other holes.")}</div></div>}
+          <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginTop: 4 }}>{tr("Across: assayed. Up: estimated from other holes.")}</div></div>}
         <div style={{ flex: "1 1 240px", color: "var(--color-text)" }}>
           <Figures tight data-hole-out-line="" tiles={[
             [tr("Composites"), s2(`${r.n.toLocaleString()} / ${r.totalPoints.toLocaleString()}`), tr("{n} holes", { n: r.holesScored })],
             [tr("Correlation (r)"), s2(sig(r.correlation))],
-            [tr("Typical error (RMSE)"), s2(withU(sig(r.rmse))), tr("plain average: {v}", { v: withU(sig(r.averageRmse)) }), noBetter(r) ? "some" : null, tr("As good as the mean of the other holes, or worse, when it is not under the plain average.")],
+            [tr("Typical error (RMSE)"), s2(withU(sig(r.rmse))), tr("plain average: {v}", { v: withU(sig(r.averageRmse)) }), noBetter(r) ? "some" : null, noBetterTip()],
             [tr("Mean error"), s2(withU(sig(r.meanError)))],
+            by && [tr("Inverse distance"), s2(by.idw.toLocaleString()), by.rmse == null ? null : tr("RMSE, kriged alone: {v}", { v: withU(sig(by.rmse)) }), "some", tr("No unique kriging solution there.")], // #6128
             r.keptFit > 0 && [tr("Full fit kept"), s2(r.keptFit), tr("holes")],
             r.holesNoEstimate > 0 && [tr("Holes with no estimate"), s2(r.holesNoEstimate), null, "some"], // #5481
           ]} />
-          {canRefit && !state.refitted && <div style={{ marginTop: 8, color: "var(--color-text-secondary)" }}>{tr("Variogram fitted with the tested hole too: the error can read low.")}</div>}{/* #5988: as the CSV says (#5481) */}
-          {sawAll(r) && <div data-surface-saw-all="" style={{ marginTop: 8, color: "var(--color-text-secondary)" }}>{tr("The surface used every hole: the error reads low.")}</div>}{/* #5990 */}
+          {canRefit && !state.refitted && <div style={{ marginTop: 8, color: "var(--color-text-secondary)" }}>{tr("Variogram fitted with the tested hole too: error can read low.")}</div>}{/* #5988: as the CSV says (#5481) */}
+          {sawAll(r) && <div data-surface-saw-all="" style={{ marginTop: 8, color: "var(--color-text-secondary)" }}>{tr("The surface used every hole: error reads low.")}</div>}{/* #5990 */}
         </div>
       </div>}
       {r?.n > 0 && <ErrorsByHole result={r} unit={u} />}

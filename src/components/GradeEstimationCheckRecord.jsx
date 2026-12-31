@@ -5,6 +5,7 @@ import { t as tr } from "../lib/i18n.js";
 import { FIT_ALL, FIT_EACH, noBetter, sigText, SURFACE_ALL } from "../lib/crossValRows.js";
 import { gradeUnitLabel } from "../lib/geochemColumns.js";
 
+export const noBetterTip = () => tr("Should be under the plain average (the other holes' mean)."); // the window's too
 export default function CheckRecord({ params }) {
   const k = params?.holeOutCheck;
   if (!k) return null;
@@ -12,12 +13,13 @@ export default function CheckRecord({ params }) {
   return (
     <div data-hole-out-record="" style={{ fontSize: "var(--font-size-sm)", lineHeight: 1.45, color: "var(--color-text-secondary)" }}>
       {tr("Hole-out check")}: {tr(k.holesScored === 1 ? "{n} hole" : "{n} holes", { n: k.holesScored.toLocaleString() })}
-      {" · "}<span title={weak ? tr("As good as the mean of the other holes, or worse, when it is not under the plain average.") : undefined} style={weak ? { color: "var(--color-warn-text-strong)", fontWeight: 700 } : undefined}>{tr("Typical error (RMSE)")} {withU(k.rmse)}</span>
+      {" · "}<span title={weak ? noBetterTip() : undefined} style={weak ? { color: "var(--color-warn-text-strong)", fontWeight: 700 } : undefined}>{tr("Typical error (RMSE)")} {withU(k.rmse)}</span>
       {" · "}{before}{withU(k.averageRmse)}{after}
       {" · "}<bdi dir="ltr">r {sigText(k.correlation)}</bdi>
+      {k.by && <>{" · "}{tr("Inverse distance")}: {tr(k.by.idw === 1 ? "{n} composite" : "{n} composites", { n: k.by.idw.toLocaleString() })}</>}{/* #6128 */}
       {(k.variogram === FIT_ALL || k.variogram === FIT_EACH) && <>{" · "}{tr("Per-hole refit")}: {k.variogram === FIT_EACH ? tr("yes") : tr("no")}</>}
       {k.holesKeptFullFit > 0 && <>{" · "}{tr("Full fit kept")}: {tr(k.holesKeptFullFit === 1 ? "{n} hole" : "{n} holes", { n: k.holesKeptFullFit })}</>}
-      {k.surface === SURFACE_ALL && <>{" · "}{tr("The surface used every hole: the error reads low.")}</>}{/* #5990 */}
+      {k.surface === SURFACE_ALL && <>{" · "}{tr("The surface used every hole: error reads low.")}</>}{/* #5990 */}
     </div>
   );
 }
