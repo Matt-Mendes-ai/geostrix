@@ -112,7 +112,7 @@ export function medianPointSpacing(rows) { // exported for geochemXYColour (#417
 // The source's rows as assay-shaped intervals: { hole_id, from, to, values: { [symbol]: v }, source: "log" }. An interval row
 // keeps its from / to; a depth-only reading is given `pointSupport` m of core centred on its depth (or the readings' own median
 // spacing when that is shorter), so the estimation can length-weight it like any other sample instead of dropping it as zero-length.
-export function sourceAssays(choice, { layers, customLayers } = {}, { pointSupport = POINT_SUPPORT_M } = {}) {
+export function sourceAssays(choice, { layers, customLayers } = {}, { pointSupport = POINT_SUPPORT_M, leaveOut = null /* #6117: a Set of holes not to read (blast holes in Estimation) */ } = {}) {
   const layer = choice.layerKey ? null : (customLayers || []).find((c) => c.id === choice.layerId);
   const rows = choice.layerKey ? layers?.[choice.layerKey] || [] : rowsRefOf(layer) || []; // #3140 step 2
   const symbol = choice.symbol, field = choice.field || "value";
@@ -134,11 +134,13 @@ export function sourceAssays(choice, { layers, customLayers } = {}, { pointSuppo
     const N = rowCount(rows), gV = fieldOf(rows, field), gH = fieldOf(rows, "hole_id"), gF = fieldOf(rows, "from"), gT = fieldOf(rows, "to"), gD = fieldOf(rows, "depth"), gN = fieldOf(rows, "n");
     for (let i = 0; i < N; i++) {
       const v = num(gV(i)), hole = gH(i);
+      if (leaveOut?.has(hole)) continue;
       if (!Number.isFinite(v) || hole == null) { skipped++; continue; }
       if (outside && outside(v)) { outOfRange++; continue; }
       kept.push([{ hole_id: hole, from: gF(i), to: gT(i), depth: gD(i), n: gN(i) }, v]);
     }
   } else for (const r of rows) {
+    if (leaveOut?.has(r.hole_id)) continue;
     const v = num(r[field]);
     if (!Number.isFinite(v) || r.hole_id == null) { skipped++; continue; }
     if (outside && outside(v)) { outOfRange++; continue; } // #2953

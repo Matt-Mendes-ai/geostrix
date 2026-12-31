@@ -127,10 +127,10 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
   const [sourceKey, setSourceKey] = useState(() => keep("sourceKey", "assay", (k) => k === "assay" || numericSourceChoices({ layers, customLayers, models: false, logValidRange: project?.logValidRange }).some((x) => x.key === k))); // logValidRange: #3116
   const numericSources = useMemo(() => numericSourceChoices({ layers, customLayers, models: false /* #2397 — not a model of a model */, logValidRange: project?.logValidRange /* #3116 */ }), [layers, customLayers, project?.logValidRange]);
   const source = useMemo(() => numericSources.find((s) => s.key === sourceKey) || null, [numericSources, sourceKey]);
-  const sourceData = useMemo(() => (source ? sourceAssays(source, { layers, customLayers }) : null), [source, layers, customLayers]);
   // TASKS.csv #6117 (Matt's yes, 2026-12-31) — blast holes are left out unless asked for: they are sampled another way than core, and the model is checked against them
   const blastIds = useMemo(() => { const ids = new Set(allCollars.filter(isBlastHole).map((c) => c.hole_id)); return ids.size < allCollars.length ? ids : new Set(); }, [allCollars]);
   const [withBlast, setWithBlast] = useState(() => keep("withBlast", false)), noBlast = blastIds.size > 0 && !withBlast;
+  const sourceData = useMemo(() => (source ? sourceAssays(source, { layers, customLayers }, noBlast ? { leaveOut: blastIds } : {}) : null), [source, layers, customLayers, noBlast, blastIds]);
   const collars = useMemo(() => (noBlast ? allCollars.filter((c) => !blastIds.has(c.hole_id)) : allCollars), [allCollars, blastIds, noBlast]);
   const assaysKept = useMemo(() => (noBlast ? assaysProp.filter((a) => !blastIds.has(a.hole_id)) : assaysProp), [assaysProp, blastIds, noBlast]);
   const assaysIn = sourceData ? sourceData.assays : assaysKept, assayElements = sourceData ? sourceData.assayElements : assayElementsProp;

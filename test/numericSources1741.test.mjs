@@ -48,7 +48,7 @@ test("log10 values with a floor, and the grid back to data units", () => {
 test("the dialogs: a Source select in Estimation, the logs in the Grade shell element list, the runner resolves a source key", () => {
   const m = readFileSync(new URL("../src/components/GradeEstimationModal.jsx", import.meta.url), "utf8");
   assert.match(m, /numericSourceChoices\(\{ layers, customLayers(, models: false[^}]*)? \}\)/); // models: #2397
-  assert.match(m, /const assaysIn = sourceData \? sourceData\.assays : assaysProp, assayElements = sourceData \? sourceData\.assayElements : assayElementsProp;/);
+  assert.match(m, /const assaysIn = sourceData \? sourceData\.assays : assaysKept, assayElements = sourceData \? sourceData\.assayElements : assayElementsProp;/); // assaysKept: without the blast holes unless asked, #6117
   assert.match(m, /<option value="assay">\{tr\("Assays"\)\}<\/option>/);
   assert.match(m, /if \(logValues\) logInfo = logPoints\(points\);/);
   assert.equal((m.match(/runEstimation\("block", estPts, (\{|nnOpts, \{)/g) || []).length, 2); // the raw points stay for the checks; nnOpts: #3271
@@ -60,4 +60,15 @@ test("the dialogs: a Source select in Estimation, the logs in the Grade shell el
   assert.match(r, /const numSrc = findNumericSource\(numericSymbol, \{ layers, customLayers, logValidRange \}\);/);
   assert.match(r, /const logInfo = numSrc\?\.logScale \? logPoints\(gridPoints\) : null;/);
   assert.match(r, /if \(logInfo\) unlogGrid\(g, logInfo\.back\);/);
+});
+
+test("#6117 holes left out of a log source are not read and not counted, from rows and from columns", async () => {
+  const { tableFromRows } = await import("../src/lib/rowTableBuild.js");
+  const rows = [{ hole_id: "D1", from: 0, to: 1, value: 2 }, { hole_id: "B1", from: 0, to: 1, value: 50 }, { hole_id: "B1", from: 1, to: 2, value: null }];
+  const choice = { key: "custom:5:value", layerId: 5, field: "value", symbol: "MS", unit: "SI" }, leaveOut = new Set(["B1"]);
+  for (const r of [rows, tableFromRows(rows)]) {
+    const all = sourceAssays(choice, { customLayers: [{ id: 5, name: "MS", rows: r }] }), d = sourceAssays(choice, { customLayers: [{ id: 5, name: "MS", rows: r }] }, { leaveOut });
+    assert.deepEqual(all.assays.map((a) => a.hole_id), ["D1", "B1"]); assert.equal(all.skipped, 1);
+    assert.deepEqual(d.assays.map((a) => a.hole_id), ["D1"]); assert.equal(d.skipped, 0);
+  }
 });

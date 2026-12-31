@@ -36,15 +36,15 @@ export const comparable = (m) => !!m?.params?.element && !m.valueLabels && !m.pa
 function Plot({ benches, at, onPick }) {
   const row = Math.max(8, Math.min(14, 260 / benches.length)), H = benches.length * row, W = 236, L = 42, top = benches.reduce((m, b) => Math.max(m, b.model, b.holes + (b.enough ? 2 * (b.se || 0) : 0)), 0) * 1.05 || 1;
   const x = (v) => L + (Math.max(0, Math.min(v, top)) / top) * (W - L - 6), y = (i) => (i + 0.5) * row, line = (f) => benches.map((b, i) => (b.enough ? `${x(f(b)).toFixed(1)},${y(i).toFixed(1)}` : null)).filter(Boolean).join(" ");
-  const step = Math.ceil(11 / row);
+  const step = Math.ceil(13 / row);
   return (
-    <svg viewBox={`0 0 ${W} ${H + 14}`} role="img" aria-label={tr("Holes and model by bench")} style={{ width: "100%", display: "block" }}>
+    <svg viewBox={`0 0 ${W} ${H + 15}`} role="img" aria-label={tr("Holes and model by bench")} style={{ width: "100%", display: "block" }}>
       {benches.map((b, i) => <g key={b.k} onClick={() => onPick(b.k)} style={{ cursor: "pointer" }}>
         <rect x={0} y={i * row} width={W} height={row} fill={b.k === at ? "#fdf4e6" : "transparent"} />
-        {i % step === 0 && <text x={L - 5} y={y(i) + 3} textAnchor="end" fontSize="8.5" fill="#55606e">{floorText(b.floor)}</text>}
+        {i % step === 0 && <text x={L - 5} y={y(i) + 3.5} textAnchor="end" fontSize="10" fill="#55606e">{floorText(b.floor)}</text>}
         {b.enough && b.se != null && <rect x={x(b.holes - 2 * b.se)} y={y(i) - row * 0.3} width={Math.max(1, x(b.holes + 2 * b.se) - x(b.holes - 2 * b.se))} height={row * 0.6} fill="#d3d7dd" />}
       </g>)}
-      {[0, 0.5, 1].map((f) => <g key={f} pointerEvents="none"><line x1={x(top * f)} x2={x(top * f)} y1={0} y2={H} stroke="#e6e8eb" /><text x={x(top * f)} y={H + 11} textAnchor={f === 1 ? "end" : "middle"} fontSize="8.5" fill="#55606e">{Number((top * f).toPrecision(2))}</text></g>)}
+      {[0, 0.5, 1].map((f) => <g key={f} pointerEvents="none"><line x1={x(top * f)} x2={x(top * f)} y1={0} y2={H} stroke="#e6e8eb" /><text x={x(top * f)} y={H + 11} textAnchor={f === 1 ? "end" : "middle"} fontSize="10" fill="#55606e">{Number((top * f).toPrecision(2))}</text></g>)}
       <g pointerEvents="none">
         <polyline points={line((b) => b.holes)} fill="none" stroke={HOLES} strokeWidth="1.5" /><polyline points={line((b) => b.model)} fill="none" stroke={MODEL} strokeWidth="1.5" />
         {benches.map((b, i) => <g key={b.k} opacity={b.enough ? 1 : 0.4}><circle cx={x(b.holes)} cy={y(i)} r="3" fill={b.enough ? HOLES : "#fff"} stroke={HOLES} /><rect x={x(b.model) - 2.7} y={y(i) - 2.7} width="5.4" height="5.4" fill={b.enough ? MODEL : "#fff"} stroke={MODEL} /></g>)}
@@ -115,7 +115,7 @@ export default function NewerHolesPane({ header, visibleHoles }) {
   const csv = () => {
     const whichText = which === "unused" ? "assayed holes the model did not use" : which === "checked" ? "holes checked in the Holes list" : `holes with ${which}`, num = (v) => (v == null ? "" : Number(v.toPrecision(6)));
     const stamp = stampLines({ tool: "Block model against newer holes", version: APP_VERSION, epsg: stampEpsg(project), params: [
-      `model: ${model.name}`, `element: ${basis.symbol} (${basis.unit || "unit not stated"})`, `newer holes: ${whichText}; ${r.compared} of ${r.asked} compared`, `benches: ${r.benchH} m from datum ${datum} m`,
+      `model: ${model.name}`, `element: ${basis.symbol}`, `grades in: ${basis.unit || "unit not stated"}`, `newer holes: ${whichText}; ${r.compared} of ${r.asked} compared`, `benches: ${r.benchH} m from datum ${datum} m`,
       `top cut: ${cut && basis.cap ? `${basis.cap} ${basis.unit}` : "none"}`, `unsampled metres: ${basis.fill != null ? `${basis.fill} ${basis.unit}, as the model` : "left out"}`, `least distance from older holes: ${leastM ? `${leastM} m` : "none"}`,
       basis.used ? "holes the model used are left out" : "the model does not say which holes it used: not checked", "a sample is one hole through one bench (at least half of it); holes in one block are averaged; the difference is (model - holes) / holes",
     ] });
