@@ -47,10 +47,11 @@ import { collarTableSlice, continuationTables, collarsWithSurveyAttitude, contin
 import { fitDrillPlan, filterSuggestion, allHolesSteep, turnedFrameFit, labelBackdrop, plannedAsCollars, holesToFit, showsPlanned, planTraces, colourByKind /* #3858 */, drillPlanGrid /* #5779 */ } from "../lib/drillPlan.js"; // planTraces: #3367; // planned: #2259; // labelBackdrop: #2738; // TASKS.csv #1639; allHolesSteep: #2473; turnedFrameFit: #2305
 import { useHoleVisibility, holeVisibilityNow, hiddenIn, checkedOnly } from "../lib/holeVisibilityShare.js"; // TASKS.csv #3605
 import DrillPlanColourControls from "../components/DrillPlanColourControls.jsx"; // TASKS.csv #2473
+import { ScaleHint } from "../components/LayoutScaleHint.jsx"; // TASKS.csv #2716, #6092
 import DrillPlanElement, { drillPlanDrawing, planDrawingOf /* #5779: kept while the plan is unchanged */, planNotesFor, planResultsChoice, planSheetItems /* #5705 */ } from "../components/DrillPlanElement.jsx"; // TASKS.csv #1639
 import { withLiveScaleBars, relinkCopies, tieStarterFurniture, dropIdleStarterMapFurniture /* #3863 */, northRotationOf, insertScaleBar, scaleBarTargets, bindScaleBar } from "../lib/layoutLinks.js"; // TASKS.csv #909 / #920 / #924 / #1632
 import { legibleGridStep, keepLabelsApart, printedScale, scaleFromPrinted } from "../lib/layoutGeometry.js"; // TASKS.csv #1488
-import { frameResized, coverScale, resizeRecaptureOpts /* #3965 */, worldToVp, capturedSize, metresPerPagePx, groundFrameSize, obliqueCapture, viewportScaleText, pageScaleText, sheetScaleText, utmGridReady, niceGridStep, clipLineToFrame /* #4763 */, gridLabel, gridValues /* #4764 */, overviewPolygon, holesInFrame, snapToGuides, sectionScaleDenom, sectionWidthForScale, sectionScaleText, sectionTextPt, sectionTextRequest, sectionTextFactor, isDepthImage, depthScaleDenom, depthHeightForScale } from "../lib/layoutGeometry.js"; // TASKS.csv #961 / #946; sectionTextPt: #1485; section scale: #944
+import { frameResized, coverScale, resizeRecaptureOpts /* #3965 */, worldToVp, capturedSize, metresPerPagePx, groundFrameSize, obliqueCapture, viewportScaleText, pageScaleText, pageScaleTexts, frameScaleText, sheetScaleText, utmGridReady, niceGridStep, clipLineToFrame /* #4763 */, gridLabel, gridValues /* #4764 */, overviewPolygon, holesInFrame, snapToGuides, sectionScaleDenom, sectionWidthForScale, sectionScaleText, sectionTextPt, sectionTextRequest, sectionTextFactor, isDepthImage, depthScaleDenom, depthHeightForScale } from "../lib/layoutGeometry.js"; // TASKS.csv #961 / #946; sectionTextPt: #1485; section scale: #944
 import SidebarResizeHandle from "../components/SidebarResizeHandle.jsx";
 import { useSidebarWidth } from "../lib/useSidebarWidth.js";
 import { activateOnKey } from "../lib/a11y.js"; // TASKS.csv #238 — Enter/Space on clickable non-button elements
@@ -1014,6 +1015,7 @@ export default function LayoutModule() {
       // TASKS.csv #3605 — with holes unchecked in the 3D View the new plan is of the checked ones (a switch in its pane shows them all)
       const vis = holeVisibilityNow(), chk = hiddenIn(collars, vis) > 0; if (chk) base.onlyChecked = true;
       Object.assign(base, fitDrillPlan([...checkedOnly(collars, vis), ...plannedAsCollars(plannedHoles)] /* #2259 */, base.w, base.h, SCALE_PRESETS, planTraces(collars, survey, project?.desurveyMethod) /* #3367 */) || { scale: 10000, centre: { x: 0, y: 0 } });
+      if (pageScaleTexts([...elements, base]).length > 1) base.scaleCaption = true; // #6092 — another map here has another scale
     }
     if (type === "samplestable") { type = "table"; base.type = "table"; base.source = "samples"; base.title = "Surface samples"; base.w = 460; base.fontPt = 7; base.maxRows = 25; base.frameWidth = 1; base.symbol = (assayElements || []).map((a) => a.symbol).find((sy) => (surfaceElements || []).some((e) => e.symbol === sy)) || surfaceElements[0]?.symbol || ""; /* TASKS.csv #3868 (6) — the project's own assayed element first (Au on a gold project), not the first by alphabet */ Object.assign(base, freeSpot(elements, 460, 25 * 16 + 60, A4)); } // TASKS.csv #1869
     else if (type === "table") { base.source = "collars"; base.title = "Drillhole collars"; base.w = 520; base.fontPt = 7; Object.assign(base, placeCollarTable(elements, A4, { w: 520, fontPt: 7, total: collars.length })); /* #1638 fits the sheet; #2135 free space */ base.frameWidth = 1; const f = defaultCollarTableFields(collars); if (f.length) base.extraCols = f; /* #2717 — the hole type, when there is one */ }
@@ -1708,7 +1710,7 @@ export default function LayoutModule() {
         ) : (<>
             <PanelHead {...headOf(sel)} sub={headLine()} locked={!!sel.locked} onLock={() => updateSelected({ locked: !sel.locked })} onClose={() => setSelected(null)} />
             <PlaceControls key={`place_${sel.id}` /* #5900: an entry that is no number stays behind */} sel={sel} updateSelected={(patch) => { updateSelected(patch); if (sel.type === "viewport" && ("w" in patch || "h" in patch)) askRecapture(sel.id, 700); }} onLegendBox={() => { /* turning the box on with a bound 3D view: its codes are loaded in full, the box decides what shows */ if (sel.codesPerLayer == null && elements.some((e) => e.id === sel.boundViewportId && e.type === "viewport")) syncLegendFromView(sel.id, { perGroup: "all" }); }} fit={sel.type === "legend" ? legendLayout(sel, A4.w, A4.h) : null} />{/* TASKS.csv #906 — position and size in mm; #3965; a legend's box: #3395 */}
-            {selPast.length > 0 && <Note warn>{tr(selPast.includes("out") ? "This element lies wholly outside the sheet (past its {sides}): it is left out of the export. Move it back onto the sheet, or delete it." : "Part of this element reaches past the sheet's {sides}: that part is left out of the export, the rest prints. Move it, or make it smaller.", { sides: selPast.filter((sd) => sd !== "out").map((sd) => ({ left: tr("left edge"), top: tr("top edge"), right: tr("right edge"), bottom: tr("bottom edge") })[sd]).join(" / ") })}{/* #3703 — what is left out, plainly */}</Note>}{/* #3612 (7) */}
+            {selPast.length > 0 && <Note warn>{tr(selPast.includes("out") ? "Outside the sheet (past its {sides}): not exported. Move it back, or delete it." : "Part of this element reaches past the sheet's {sides}: that part is left out of the export, the rest prints. Move it, or make it smaller.", { sides: selPast.filter((sd) => sd !== "out").map((sd) => ({ left: tr("left edge"), top: tr("top edge"), right: tr("right edge"), bottom: tr("bottom edge") })[sd]).join(" / ") })}{/* #3703 — what is left out, plainly */}</Note>}{/* #3612 (7) */}
             {syncNotice && (sel.type === "legend" || sel.type === "viewport" || isDepthImage(sel) || (sel.type === "image" && sel.worldWidthAtCaptureM != null)) && <Note role="status">{syncNotice}</Note>}{/* what the last Reload, link or split said (#3372) */}
             {"text" in sel && <TextCard key={sel.id} sel={sel} onText={(text) => updateSelected({ text })} fills={sel.type !== "callout"} />}
             {(sel.type === "text" || sel.type === "title") && (<>{/* TASKS.csv #102 — font controls for text elements (title/text). Not callout, which already has its own distinct sticky-note styling (fill/border) and fixed text look. */}
@@ -1943,7 +1945,7 @@ export default function LayoutModule() {
                   updateSelected(scale > 0 ? { fixedScale: scale, trueScale: true } : { fixedScale: 0 });
                   startViewportRender(sel.themeId, sel.id, scale > 0 ? true : sel.trueScale, { fixedScale: scale > 0 ? scale : 0, elementW: sel.w, elementH: sel.h, ...(sel.targetWorld ? { centreWorld: sel.targetWorld } : {}) });
                 }}
-                others={elements.filter((o) => o.type === "viewport" && o.id !== sel.id)} allViewports={elements.filter((o) => o.type === "viewport")} /* #1489 — numbered by page order */
+                others={elements.filter((o) => o.type === "viewport" && o.id !== sel.id)} pageElements={elements} allViewports={elements.filter((o) => o.type === "viewport")} /* #1489 — numbered by page order */
                 onSyncScaleBar={() => syncScaleBarForElement(sel, sel.worldHeightAtTarget, capturedSize(sel).h)}
                 onSyncNorth={() => {
                   // TASKS.csv #67 — same pattern as onSyncScaleBar just above: apply this viewport's
@@ -1977,6 +1979,7 @@ export default function LayoutModule() {
               const hidden = hiddenIn(tableCollars, holeVisibilityNow()), leaders = dd.labels.placed.filter((l) => l.leader).length;
               const frameStep = (<>
                 {dd.keyBox?.under > 0 && <Note warn>{tr("The key covers {n} hole(s): enlarge the frame or move the centre.", { n: dd.keyBox.under })}</Note>}{/* TASKS.csv #3376 — every corner of the frame holds a hole: the key covers some */}
+                <ScaleHint sel={sel} elements={elements} updateSelected={updateSelected} />
                 <Row label={tr("Scale")} title={tr("Any scale: type 1 : 6,000 or 1 : 7,500, which the list lacks.")}>{/* TASKS.csv #3611 — a typed scale (Fine-tune), as the section picture has */}
                   <select className="tl-in" value={String(sel.scale)} onChange={(e) => updateSelected({ scale: Number(e.target.value) })}>
                     {[...new Set([...SCALE_PRESETS, sel.scale])].sort((a, b) => a - b).map((s) => <option key={s} value={String(s)}>{`1 : ${printedScale(Number(s)).toLocaleString()}`}</option>)}
@@ -2010,8 +2013,9 @@ export default function LayoutModule() {
               const keyEdited = !!(sel.keyEdits && (sel.keyEdits.title || sel.keyEdits.note || Object.values(sel.keyEdits.rows || {}).some(Boolean)));
               const grid = drillPlanGrid(sel), marked = planSheetItems(sel, { ...dd, sectionLines: [] }, assays, assayElements, project?.displayUnits), ramp = marked.filter(([, c]) => c).map(([, c]) => c); // #5779 — the results the plan marks: their classes in one bar
               const fine = (
-                <AdvancedFold data-fine-tune="drillplan" summary={tr("Fine-tune…")} note={[grid ? `${tr("Grid")} ${across(grid.spacing.toLocaleString())}` : `${tr("Grid")}: ${tr("none")}`, `${sel.fontPt || 7} pt`].join(" · ")} changes={changedOf([[tr("Labels"), (sel.labelWith || "id") !== "id" || !!sel.labelFilter, false], [tr("Key lines"), keyEdited, false]])}><div className="tl-column">
+                <AdvancedFold data-fine-tune="drillplan" summary={tr("Fine-tune…")} note={[grid ? `${tr("Grid")} ${across(grid.spacing.toLocaleString())}` : `${tr("Grid")}: ${tr("none")}`, `${sel.fontPt || 7} pt`].join(" · ")} changes={changedOf([[tr("Scale text"), !!sel.scaleCaption, false], [tr("Labels"), (sel.labelWith || "id") !== "id" || !!sel.labelFilter, false], [tr("Key lines"), keyEdited, false]])}><div className="tl-column">
                   <Row label={tr("Typed scale 1 :")}><NumBox min="1" step="100" aria-label={tr("Typed scale 1 :")} value={Math.round(printedScale(sel.scale)) || ""} onChange={asEvent((e) => { const v = Number(e.target.value); if (v >= 1 && v !== Math.round(printedScale(sel.scale))) updateSelected({ scale: scaleFromPrinted(v) }); })} /></Row>
+                  <Switch label={tr("Print its scale in the frame")} checked={!!sel.scaleCaption} onChange={(e) => updateSelected({ scaleCaption: e.target.checked })} title={tr("Print this frame's scale ({s}) in its corner: for a page with maps at several scales, where one {scale} cannot name them all.", { s: frameScaleText(sel) })} />{/* #6092 */}
                   <Row label={tr("Grid")} title={tr("The coordinate grid's spacing. Blank: about five lines across the frame; 0: no grid.")}><NumBox unit={mapUnit()} allowEmpty min="0" value={sel.gridM ?? ""} placeholder={tr("auto")} onChange={asEvent((e) => updateSelected({ gridM: e.target.value === "" ? undefined : Number(e.target.value) }))} aria-label={acrossLabel(tr("Grid spacing (m)"))} /></Row>{/* #2301 */}
                   <div className="ly-pair">
                     <Over label={tr("Centre E")}><NumBox aria-label={tr("Centre E")} value={Math.round(sel.centre?.x || 0)} onChange={asEvent((e) => updateSelected({ centre: { ...sel.centre, x: Number(e.target.value) } }))} /></Over>
@@ -2586,7 +2590,7 @@ function SectionScaleControls({ sel, pageW, pageH, updateSelected, onResize = nu
 
 // TASKS.csv #4070 part 4 — a viewport's side panel: View, Scale, Refresh, the Result in numbers; #5779 — all on one screen; the frame, the printed scale,
 // the grid and the two "assign to this view" buttons are the Fine-tune fold. The explanations are in Help (Layout > Viewport); each warning keeps one short line.
-function ViewportControls({ steepHoles = false, legendReloaded = false, sel, themes, updateSelected, onRefresh, onLiveView = null, onRebind, onEnter, onFit, onFitAll = null, onCentre = null, noHoleInFrame = false, onRescale, onSyncScaleBar, onSyncNorth, others = [], allViewports = [], hasHoles = true, crsUnset = false }) {
+function ViewportControls({ steepHoles = false, legendReloaded = false, sel, themes, updateSelected, onRefresh, onLiveView = null, onRebind, onEnter, onFit, onFitAll = null, onCentre = null, noHoleInFrame = false, onRescale, onSyncScaleBar, onSyncNorth, others = [], pageElements = [], allViewports = [], hasHoles = true, crsUnset = false }) {
   // TASKS.csv #907 — the scale picker: a preset, "custom" (a typed 1:N), or free (whatever the 3D view frames)
   const [customScale, setCustomScale] = useState(false);
   const scaleChoice = customScale || (sel.fixedScale > 0 && !SCALE_PRESETS.includes(sel.fixedScale)) ? "custom" : sel.fixedScale > 0 ? String(sel.fixedScale) : "";
@@ -2686,14 +2690,8 @@ function ViewportControls({ steepHoles = false, legendReloaded = false, sel, the
   const fine = (
     <AdvancedFold data-fine-tune="viewport" summary={tr("Fine-tune…")} note={frameNote(sel, 1)} changes={changedOf([[tr("Scale text"), !!sel.scaleCaption, false], [tr("Grid"), !!sel.utmGrid, false], [tr("Rotation"), sel.rotation || 0, 0]])}><div className="tl-column">
       <Switch label={tr("Print its scale in the frame")} disabled={!scaleText} checked={!!sel.scaleCaption && !!scaleText} onChange={(e) => updateSelected({ scaleCaption: e.target.checked })}
-        title={scaleText ? tr("Print this frame's scale ({s}) in its lower-right corner: for a page with maps at several scales, where one {scale} cannot name them all.", { s: scaleText }) : tr("Capture the view first: the scale comes from the capture.")} />
-      {/* TASKS.csv #2760 — the page's maps are at several scales and this one does not print its own: say so (one {scale} cannot name them all) */}
-      {scaleText && !sel.scaleCaption && others.some((o) => { const t = viewportScaleText(o); return t && t !== scaleText; }) && (
-        <Note warn>
-          {tr("This page's maps are at different scales ({list}).", { list: [...new Set([scaleText, ...others.map(viewportScaleText).filter(Boolean)])].join(", ") })}{" "}
-          <button type="button" onClick={() => updateSelected({ scaleCaption: true })} className="gs-btn gs-btn--sm">{tr("Print it")}</button>
-        </Note>
-      )}
+        title={scaleText ? tr("Print this frame's scale ({s}) in its corner: for a page with maps at several scales, where one {scale} cannot name them all.", { s: scaleText }) : tr("Capture the view first: the scale comes from the capture.")} />
+      <ScaleHint sel={sel} elements={pageElements} updateSelected={updateSelected} />
       <Switch label={tr("Coordinate grid (labelled)") /* #2300: local metres are not UTM; #2484: nor is MGA / any other projection: the caption names the grid */} disabled={!gridOk} checked={!!sel.utmGrid && gridOk} onChange={(e) => updateSelected({ utmGrid: e.target.checked })}
         title={gridOk ? tr("Draw labelled easting/northing lines over this view") : tr("A coordinate grid needs a top-down, true-scale capture.") /* #2484 */} />
       {gridOk && sel.utmGrid && <Row label={tr("Spacing")} title={tr("Grid spacing (blank = automatic)")}><NumBox unit={mapUnit()} allowEmpty min="1" placeholder={tr("auto")} value={sel.utmGridStep || ""} aria-label={acrossLabel(tr("Grid spacing (m)"))} onChange={asEvent((e) => updateSelected({ utmGridStep: Number(e.target.value) || 0 }))} /></Row>}

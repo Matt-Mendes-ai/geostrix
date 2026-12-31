@@ -126,8 +126,8 @@ export function turnedFrameFit(collars, w, h, presets, traces = null) { // trace
 // holes whose collar or trace lies under the key in that corner (0: none)
 // bottomClear: TASKS.csv #3864 (Scottie Gold review) — the plan's own captions (the traces line, the unlabelled-holes note) are printed along the bottom right, and the key taking that corner
 // was drawn over them (its last row through 'Traces along the downhole surveys ...'): the key's bottom stops this far above the frame's foot (22 px before, for the grid's labels)
-export function emptiestCorner(holes, w, h, kw, kh, points = null, { bottomClear = 22 } = {}) {
-  const corners = [[6, 6], [w - kw - 6, 6], [6, h - kh - 6], [w - kw - 6, h - kh - Math.max(22, bottomClear)]];
+export function emptiestCorner(holes, w, h, kw, kh, points = null, { bottomClear = 22, leftClear = 6 /* #6092 — above the scale's box */ } = {}) {
+  const corners = [[6, 6], [w - kw - 6, 6], [6, h - kh - leftClear], [w - kw - 6, h - kh - Math.max(22, bottomClear)]];
   const pts = points || (holes || []).map((hh) => ({ id: hh.id, x: hh.ax, y: hh.ay }));
   const under = ([x, y]) => new Set(pts.filter((p) => p.x >= x && p.x <= x + kw && p.y >= y && p.y <= y + kh).map((p) => p.id)).size;
   const [[x, y], n] = corners.map((c) => [c, under(c)]).sort((a, b) => a[1] - b[1])[0];
@@ -241,14 +241,15 @@ export function hiddenEastings(xs, keyBox, fontPx) {
 }
 // bottomEastings(hidden, { gf, w, h, inset, boxes }) -> [{ label, x, y, anchor }]: gf the label size, inset the frame margin, boxes the backdrops
 // ({ x, y, w, h }) of the captions along the bottom edge; a label that would touch one of them, or another bottom label, is left out
-export function bottomEastings(hidden, { gf, w, h, inset = 6, boxes = [] } = {}) {
+// corner (#6092): the scale's box, lower left: a label in its place stands above it instead
+export function bottomEastings(hidden, { gf, w, h, inset = 6, boxes = [], corner = null } = {}) {
   const hit = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
-  const out = [], taken = [...boxes];
+  const out = [], taken = [...boxes, ...(corner ? [corner] : [])];
   for (const t of hidden || []) {
     const end = t.px + 2 + String(t.label).length * gf * 0.55 > w - inset, x = end ? t.px - 2 : t.px + 2, anchor = end ? "end" : "start";
-    const b = labelBackdrop(t.label, x, h - inset, gf, anchor);
+    const at = (y) => ({ y, b: labelBackdrop(t.label, x, y, gf, anchor) }), low = at(h - inset), { y, b } = corner && hit(low.b, corner) ? at(corner.y - 4) : low;
     if (b.x < 0 || b.x + b.w > w || taken.some((o) => hit(b, o))) continue;
-    taken.push(b); out.push({ label: t.label, x, y: h - inset, anchor });
+    taken.push(b); out.push({ label: t.label, x, y, anchor });
   }
   return out;
 }

@@ -25,5 +25,5 @@ test("the key's bottom-right corner stops above the captions", () => {
 test("wiring: the plan asks for the caption band", () => {
   const d = read("../src/components/DrillPlanElement.jsx");
   assert.match(d, /const bottomClear = Math\.ceil\(GRID_INSET \+ capLines \* \(capFont \+ 4\) \+ capFont \+ 2\)/);
-  assert.match(d, /emptiestCorner\(\[\.\.\.g\.holes, \.\.\.planned\], g\.w, g\.h, b\.w, b\.h, pts, \{ bottomClear \}\)/);
+  assert.match(d, /emptiestCorner\(\[\.\.\.g\.holes, \.\.\.planned\], g\.w, g\.h, b\.w, b\.h, pts, \{ bottomClear, leftClear: /);
 });

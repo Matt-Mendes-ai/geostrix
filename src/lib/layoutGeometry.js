@@ -94,6 +94,9 @@ function frameScale(e) {
   const text = `${e.trueScale ? "" : "≈ "}1 : ${ratio(n)}`, oblique = obliqueCapture(e), out = oblique ? tr("{scale} in the view plane (oblique view)", { scale: text }) : text;
   return { n, ve: e.ve > 1 ? e.ve : 1, rank: fixed ? 0 : 3, oblique, text: e.ve > 1 ? tr("{scale}, vertical exaggeration {ve}×", { scale: out, ve: e.ve }) : out }; // #2628 — the snapshot is stretched vertically
 }
+// TASKS.csv #6092 — a view's or a drill plan's own scale, as its box prints it | null; and the scales of a page's maps in short, each once, the first element's first
+export const frameScaleText = (el) => (el?.type === "drillplan" ? frameScale(el)?.text ?? null : el ? viewportScaleText(el) : null);
+export const pageScaleTexts = (els) => [...new Set((els || []).map((e) => (isSectionImage(e) ? (sectionScaleDenom(e) ? `1 : ${ratio(sectionScaleDenom(e))}` : null) : e?.type === "drillplan" || e?.type === "viewport" ? frameScaleText(e) : null)).filter(Boolean))];
 // the {scale} placeholder. TASKS.csv #6092 (Codex's deliverables review of v0.2.49) — the page's frames say one scale when they share it (and its vertical exaggeration); else no frame's scale is printed as the
 // page's: a 1:5,000 plan beside a 1:25,000 map printed whichever came first. 0.5 %: a width rounded to page pixels is no other scale. An oblique view's ratio holds in its view plane only, so it is said
 // where nothing else on the page has a scale (#2606, #2139, #946)

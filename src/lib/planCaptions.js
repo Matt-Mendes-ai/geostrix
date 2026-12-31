@@ -15,11 +15,11 @@ function wrap(text, width, wide) {
 
 const SHARES = [1, 0.75, 0.6, 0.48, 0.38], CORNERS = [[true, true], [false, true], [true, false], [false, false]]; // [right, low]
 // the notes as one block in one place -> { at, fs, box, rows: [{ text, x, y, anchor, w }], cost, plain } or null where it does not fit. rows: the notes, top to bottom; at: { step (px smaller), share (of the
-// frame's width), corner }. opts: { w, h, fontPx, family, holes: drillPlanGeometry's, r: a collar's radius, numbers: the grid numbers' boxes, taken: boxes no note may touch, inset: the margin }
-function captionAt(rows, { w, h, fontPx, family = null, holes = [], r = 3, numbers = [], taken = [], inset = 6 }, at) {
+// frame's width), corner }. opts: { w, h, fontPx, family, holes: drillPlanGeometry's, r: a collar's radius, numbers: the grid numbers' boxes, taken: boxes no note may touch, inset: the margin, corner: the scale's box, lower left (#6092): the notes on that side stand above it }
+function captionAt(rows, { w, h, fontPx, family = null, holes = [], r = 3, numbers = [], taken = [], inset = 6, corner = null }, at) {
   const fs = fontPx - at.step, pitch = fs + 4, room = w - 2 * inset, wide = (t) => noteWidth(t, fs, family), [right, low] = CORNERS[at.corner];
   const lines = rows.flatMap((t) => (wide(t) <= room * at.share ? [t] : wrap(t, room * at.share, wide))), bw = lines.reduce((m, t) => Math.max(m, wide(t)), 0), bh = lines.length * pitch - 3;
-  const x = right ? w - inset : inset, y0 = low ? h - inset - (lines.length - 1) * pitch - fs + 1 : fontPx + inset + 4, box = { x0: right ? x - bw - 1 : x - 1, x1: right ? x + 1 : x + bw + 1, y0, y1: y0 + bh };
+  const x = right ? w - inset : inset, y0 = low ? (corner && !right ? corner.y0 - 3 : h - inset) - (lines.length - 1) * pitch - fs + 1 : fontPx + inset + 4, box = { x0: right ? x - bw - 1 : x - 1, x1: right ? x + 1 : x + bw + 1, y0, y1: y0 + bh };
   if (bw > room + 0.01 || y0 < 0 || box.y1 > h || taken.some((b) => boxesMeet(b, box))) return null;
   const under = holes.filter((q) => q.inside && boxesMeet({ x0: q.ax - r, x1: q.ax + r, y0: q.ay - r, y1: q.ay + r }, box)).length, hidden = numbers.filter((b) => boxesMeet(b, box)).length;
   const plain = !at.step && !at.corner && lines.length === rows.length && !under && !hidden;
@@ -55,7 +55,13 @@ export function placeCaptions(rowsOf, place, opts) {
   return best || { labels: alone, notes: tried[0] || null };
 }
 
-// a northing's number that would stand under one of the boxes (the notes) moves along its line to the nearest place clear of them, and of the hole names where there is one. p: { x, y, anchor: "start" }
+// TASKS.csv #6092 — the plan's own scale in the box a view's has, in the lower left corner (the notes are on the right). -> { x0, y0, x1, y1, fs, text }
+export function scaleBoxAt(text, { h, fontPx, family = null }) {
+  const bh = Math.round(fontPx * 1.25) + 4;
+  return { x0: 4, x1: 4 + Math.ceil(noteWidth(text, fontPx, family)) + 12, y0: h - 4 - bh, y1: h - 4, fs: fontPx, text };
+}
+
+// a northing's number that would stand under one of the boxes (the notes, the scale) moves along its line to the nearest place clear of them, and of the hole names where there is one. p: { x, y, anchor: "start" }
 export function numberAside(p, text, { fontPx, w, boxes, names = [], inset = 6 }) {
   const tw = String(text).length * fontPx * 0.56, clear = (x, list) => !list.some((o) => boxesMeet(o, { x0: x - 1, x1: x + tw + 1, y0: p.y - fontPx + 1, y1: p.y + 2 }));
   if (clear(p.x, boxes)) return p;

@@ -5,7 +5,8 @@ import React, { useMemo } from "react";
 import { drillPlanPlanned, planTraces, traceCaption } from "../lib/drillPlan.js"; // TASKS.csv #2259; planTraces / traceCaption: #3367
 import { drillPlanGeometry, placeLabels, drillPlanGrid, drillPlanColouring, colourByKind, emptiestCorner, labelBackdrop, drillPlanShapes, symbolPath, crossPath /* #3375 */, planPoints, wrapKeyText /* #3376 */, bestInterceptGT, bestInterceptRows, interceptLabel, traceBetween /* #3858 */, p90Cutoff, capPlanKey, hiddenEastings, bottomEastings /* #3412 */, applyKeyEdits /* #3415 */ } from "../lib/drillPlan.js"; // capPlanKey: #3026 // best intercept: #2685; // shapes: #2686; // labelBackdrop: #2738; // drillPlanGrid: #2301; colouring: #2473
 import { planResultPaths, planResultsChoice, nameWidth, planLines } from "../lib/drillPlan.js"; // TASKS.csv #5705; planLines: #5732
-import { placeCaptions, numberAside } from "../lib/planCaptions.js"; // TASKS.csv #6095
+import { placeCaptions, numberAside, scaleBoxAt } from "../lib/planCaptions.js"; // TASKS.csv #6095; scaleBoxAt: #6092
+import { frameScaleText } from "../lib/layoutGeometry.js";
 import { planInsets, INSET_HEAD, NAME_SPACE } from "../lib/planInset.js";
 import { planSectionLines, letterBox, SECTION_INK } from "../lib/planSections.js"; // TASKS.csv #5705
 import { resolvedSegments, gradeUnitLabel, computeBestIntercepts } from "../lib/geochem.js"; // TASKS.csv #2473; computeBestIntercepts: #2685
@@ -124,12 +125,13 @@ export function drillPlanDrawing(el, collars, assays = null, assayElements = nul
       h: (lines.length + keyRows) * row + 6 };
   };
   let keyBox = null;
+  const scaleText = el.scaleCaption ? frameScaleText({ ...el, type: "drillplan" }) : null, scaleBox = scaleText ? scaleBoxAt(scaleText, { h: g.h, fontPx: printPx(printPt.small), family: el.fontFamily }) : null; // #6092
   if (keyRows && !framed) {
     const pts = planPoints([...g.holes, ...planned]);
     // TASKS.csv #3864 — the key's bottom-right corner stops above the plan's own captions: the traces line and the room for the unlabelled-holes note (#3858), at the captions' size
     const capFont = Math.max(6, fontPx - 1), capLines = (traceCaption({ surveyed: g.holes.filter((hh) => hh.bent).length, one: g.holes.filter((hh) => hh.surveyed && !hh.bent).length /* #4299 */, straight: g.holes.filter((hh) => !hh.surveyed).length, planned: planned.length, plannedDeviated: planned.filter((hh) => hh.deviated).length, method }) ? 1 : 0) + 1;
     const bottomClear = Math.ceil(GRID_INSET + capLines * (capFont + 4) + capFont + 2);
-    const place = (b) => ({ ...b, ...emptiestCorner([...g.holes, ...planned], g.w, g.h, b.w, b.h, pts, { bottomClear }) });
+    const place = (b) => ({ ...b, ...emptiestCorner([...g.holes, ...planned], g.w, g.h, b.w, b.h, pts, { bottomClear, leftClear: scaleBox ? g.h - scaleBox.y0 + 6 : 6 }) });
     keyBox = place(keyAt(fontPx));
     if (keyBox.under > 0 && fontPx > printPx(5)) { const small = place(keyAt(Math.max(printPx(5), fontPx - 1.5))); if (small.under < keyBox.under) keyBox = small; }
   }
@@ -138,15 +140,15 @@ export function drillPlanDrawing(el, collars, assays = null, assayElements = nul
   const collarBoxes = [...g.holes, ...planned].filter((hh) => hh.inside).map((hh) => ({ x0: hh.ax - r, y0: hh.ay - r, x1: hh.ax + r, y1: hh.ay + r }));
   // TASKS.csv #5705 — the project's section lines on a framed plan: their letters are placed first, clear of collars and grid numbers, and names keep off them
   const drawnLines = planLines([...g.holes, ...planned]); // #5732
-  const sectionLines = framed ? planSectionLines(sections, el, [...collarBoxes, ...gridNumberBoxes(el, fontPx)], drawnLines) : [], letterBoxes = sectionLines.flatMap((s) => s.letters.map(letterBox));
-  const labelAvoid = [...(keyBox ? [{ x0: keyBox.x, y0: keyBox.y, x1: keyBox.x + keyBox.w, y1: keyBox.y + keyBox.h }] : []), ...letterBoxes, ...collarBoxes];
+  const sectionLines = framed ? planSectionLines(sections, el, [...collarBoxes, ...gridNumberBoxes(el, fontPx), ...(scaleBox ? [scaleBox] : [])], drawnLines) : [], letterBoxes = sectionLines.flatMap((s) => s.letters.map(letterBox));
+  const labelAvoid = [...(keyBox ? [{ x0: keyBox.x, y0: keyBox.y, x1: keyBox.x + keyBox.w, y1: keyBox.y + keyBox.h }] : []), ...(scaleBox ? [scaleBox] : []), ...letterBoxes, ...collarBoxes];
   const placeOpts = { fontPx, w: g.w, h: g.h, leaders: el.labels !== "room" /* #3858 — 'Only holes with room beside the collar' keeps the old rule */, ...(framed ? { widthOf: nameWidth, space: NAME_SPACE, maxLeader: 12 * MM_PX } /* #5705 — names never touch; #5732: a leader of 12 mm at most */ : null), lines: drawnLines, lineRoom: el.results ? 2.3 : 0.8 /* #5732 — no name over a trace or the results on it */ };
   let labels = placeLabels(toLabel, { ...placeOpts, avoid: labelAvoid });
   // TASKS.csv #5705 — drilling too crowded to name is drawn again, larger, in room the map has free (lib/planInset.js)
   let insets = [];
   if (framed && el.labels !== "none") {
     const ticks = drillPlanGrid(el), keepOut = ticks ? [{ x0: 0, y0: 0, x1: g.w, y1: fontPx + 10 }, { x0: 0, y0: 0, x1: GRID_INSET + ticks.ys.reduce((m, t) => Math.max(m, t.label.length), 0) * fontPx * 0.55 + 6, y1: g.h }] : [];
-    keepOut.push(...letterBoxes); // an inset covers no letter
+    keepOut.push(...letterBoxes, ...(scaleBox ? [scaleBox] : [])); // an inset covers no letter, nor the scale
     ({ insets, labels } = planInsets({ holes: [...g.holes, ...planned], w: g.w, h: g.h, scale: el.scale, fontPx, r: Math.max(r, 1.35 * MM + 1) /* an inset's collars are drawn full size */, toLabel, labels, keepOut, lines: sectionLines, traces: drawnLines, lineRoom: placeOpts.lineRoom, maxLeader: placeOpts.maxLeader, markAvoid: [...labelAvoid, ...gridNumberBoxes(el, fontPx)], place: (boxes, points) => placeLabels(points, { ...placeOpts, avoid: [...labelAvoid, ...boxes] }) }));
   }
   // TASKS.csv #3367 — the sheet says how the traces were drawn: along the surveys, straight, or both
@@ -159,14 +161,14 @@ export function drillPlanDrawing(el, collars, assays = null, assayElements = nul
   if (!framed) {
     const grid = drillPlanGrid(el), gridText = grid ? `Grid ${across(grid.spacing.toLocaleString("en-US")) /* #5592: the grid is in the map's unit */}` : "", gf = Math.max(6, fontPx - 1), bare = labels;
     ({ labels, notes } = placeCaptions((lb) => [noteOf(lb), caption, gridText && gridCaption ? `${gridText}, ${gridCaption}` : gridText], (boxes) => (boxes.length ? placeLabels(toLabel, { ...placeOpts, avoid: [...labelAvoid, ...boxes] }) : bare), {
-      w: g.w, h: g.h, fontPx: gf, minPx: Math.min(gf, printPx(5)), family: el.fontFamily, holes: [...g.holes, ...planned], r, numbers: gridNumberBoxes(el, fontPx), taken: keyBox ? [{ x0: keyBox.x, y0: keyBox.y, x1: keyBox.x + keyBox.w, y1: keyBox.y + keyBox.h }] : [], inset: GRID_INSET,
+      w: g.w, h: g.h, fontPx: gf, minPx: Math.min(gf, printPx(5)), family: el.fontFamily, holes: [...g.holes, ...planned], r, numbers: gridNumberBoxes(el, fontPx), taken: [...(keyBox ? [{ x0: keyBox.x, y0: keyBox.y, x1: keyBox.x + keyBox.w, y1: keyBox.y + keyBox.h }] : []), ...(scaleBox ? [scaleBox] : [])], inset: GRID_INSET, corner: scaleBox,
     }));
   }
   const unlabelledNote = noteOf(labels);
   // TASKS.csv #5705 — a framed plan's results along its traces, from the rows the grade colouring uses
   const resultSegs = el.results && assays?.length ? resolvedSegments(excludeQAQC(assays), el.results.sym, unitsOf(assayElements)[el.results.sym] || "ppm", unitsOf(assayElements)) : null;
   const results = planResultPaths(el.results, g.holes, resultSegs);
-  return { ...g, insets, results, sectionLines, planned, plannedKey, caption, colouring, shapes, shapeKey, fontPx, labels, labelled: toLabel.length, keyBox, keyOriginal, marks, notes, unlabelledNote, biLabels: !!biRows };
+  return { ...g, insets, results, sectionLines, planned, plannedKey, caption, colouring, shapes, shapeKey, fontPx, labels, labelled: toLabel.length, keyBox, keyOriginal, marks, notes, scaleBox, unlabelledNote, biLabels: !!biRows };
 }
 
 // the boxes of the grid's numbers along the top and left edges, which a section's letter keeps off
@@ -287,14 +289,15 @@ export default function DrillPlanElement({ el, collars, gridCaption = "", assays
           const boxed = (key, text, x, y, anchor = "start") => { const b = labelBackdrop(text, x, y, gf, anchor); return <g key={key}><rect x={b.x} y={b.y} width={b.w} height={b.h} fill="#ffffff" fillOpacity="0.85" /><text x={x} y={y} textAnchor={anchor}>{text}</text></g>; };
           // TASKS.csv #3412 — the eastings the key hides along the top are labelled along the bottom edge, clear of the captions
           const hidden = hiddenEastings(grid.xs, keyBox, d.fontPx), hiddenPx = new Set(hidden.map((t) => t.px));
-          const nameBoxes = d.labels.placed.map((l) => { const b = labelBackdrop(l.id, l.x, l.y, d.fontPx, l.anchor); return { x0: b.x, x1: b.x + b.w, y0: b.y, y1: b.y + b.h }; });
+          const nameBoxes = d.labels.placed.map((l) => { const b = labelBackdrop(l.id, l.x, l.y, d.fontPx, l.anchor); return { x0: b.x, x1: b.x + b.w, y0: b.y, y1: b.y + b.h }; }).concat(d.holes.map((q) => ({ x0: q.ax - 4, x1: q.ax + 4, y0: q.ay - 4, y1: q.ay + 4 })));
           const n = d.notes?.box, capBoxes = n ? [{ x: n.x0, y: n.y0, w: n.x1 - n.x0, h: n.y1 - n.y0 }] : [];
           return <g fontSize={gf} fill="#55606e" fontFamily={FONT}>
             {grid.xs.filter((t) => !hiddenPx.has(t.px)).map((t) => { const p = gridLabelPlace(t, "x", gf, d.w, d.h); return boxed(`lx${t.px}`, t.label, p.x, p.y, p.anchor); })}
-            {bottomEastings(hidden, { gf, w: d.w, h: d.h, inset: GRID_INSET, boxes: capBoxes }).map((p) => boxed(`lb${p.label}`, p.label, p.x, p.y, p.anchor))}
-            {grid.ys.filter((t) => !(keyBox && keyBox.x < 2 + t.label.length * d.fontPx * 0.5 && t.px - d.fontPx < keyBox.y + keyBox.h && t.px > keyBox.y)).map((t) => { const p = numberAside(gridLabelPlace(t, "y", gf, d.w, d.h), t.label, { fontPx: gf, w: d.w, boxes: n ? [n] : [], names: nameBoxes, inset: GRID_INSET }); return boxed(`ly${t.px}`, t.label, p.x, p.y, p.anchor); })}{/* #2611 — not under the key; #3182 — inside the frame */}
+            {bottomEastings(hidden, { gf, w: d.w, h: d.h, inset: GRID_INSET, boxes: capBoxes, corner: d.scaleBox && { x: d.scaleBox.x0, y: d.scaleBox.y0, w: d.scaleBox.x1 - d.scaleBox.x0, h: d.scaleBox.y1 - d.scaleBox.y0 } }).map((p) => boxed(`lb${p.label}`, p.label, p.x, p.y, p.anchor))}
+            {grid.ys.filter((t) => !(keyBox && keyBox.x < 2 + t.label.length * d.fontPx * 0.5 && t.px - d.fontPx < keyBox.y + keyBox.h && t.px > keyBox.y)).map((t) => { const p = numberAside(gridLabelPlace(t, "y", gf, d.w, d.h), t.label, { fontPx: gf, w: d.w, boxes: [n, d.scaleBox].filter(Boolean), names: nameBoxes, inset: GRID_INSET }); return boxed(`ly${t.px}`, t.label, p.x, p.y, p.anchor); })}{/* #2611 — not under the key; #3182 — inside the frame */}
           </g>;
         })()}
+        {d.scaleBox && <g fontFamily={FONT} data-plan-scale=""><rect x={d.scaleBox.x0 + 0.5} y={d.scaleBox.y0 + 0.5} width={d.scaleBox.x1 - d.scaleBox.x0 - 1} height={d.scaleBox.y1 - d.scaleBox.y0 - 1} fill="#ffffff" fillOpacity="0.92" stroke="#c9ced4" /><text x={(d.scaleBox.x0 + d.scaleBox.x1) / 2} y={(d.scaleBox.y0 + d.scaleBox.y1) / 2 + d.scaleBox.fs * 0.36} textAnchor="middle" fontSize={d.scaleBox.fs} fill={INK}>{d.scaleBox.text}</text></g>}{/* #6092 — under the holes: it hides none */}
         {d.notes && ( /* #3858, #3367, #2301 — the holes with no label, how the traces were drawn, the grid and its CRS; #6095 — wrapped, in the frame */
           <g fontSize={d.notes.fs} fill="#55606e" fontFamily={FONT} data-plan-notes="">{d.notes.rows.map((q, i) => <g key={i}><rect x={q.anchor === "end" ? q.x - q.w - 1 : q.x - 1} y={q.y - d.notes.fs + 1} width={q.w + 2} height={d.notes.fs + 1} fill="#ffffff" fillOpacity="0.85" /><text x={q.x} y={q.y} textAnchor={q.anchor}>{q.text}</text></g>)}</g>
         )}
