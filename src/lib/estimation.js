@@ -971,8 +971,11 @@ function makeCellEstimator(samplePoints, opts = {}) {
         { // under a drift these are residuals, counted apart below: #6052. No option turns it off: the old `nonNegative` was never passed, and a signed variable (a log below zero) is held within its own samples, not at 0
           let low = Infinity, top = -Infinity; for (const u of used) { if (u.value < low) low = u.value; if (u.value > top) top = u.value; }
           if (opts.driftAt) { const v = Math.min(Math.max(value, low), top); resGap = v - value; value = v; }
-          else if (value < low) { value = low; okRes = { ...okRes, clampedLow: true }; }
-          else if (okRes && !okRes.fallback && value > top) { value = top; okRes = { ...okRes, clampedHigh: true }; }
+          else { // TASKS.csv #6137 — a difference in the last digits (samples of one grade) is set right without being counted as a grade that was held
+            const tol = 1e-9 * (Math.abs(low) + Math.abs(top));
+            if (value < low) { if (low - value > tol) okRes = { ...okRes, clampedLow: true }; value = low; }
+            else if (okRes && !okRes.fallback && value > top) { if (value - top > tol) okRes = { ...okRes, clampedHigh: true }; value = top; }
+          }
         }
       } else {
         value = idwValue(used, power);
@@ -1467,7 +1470,7 @@ function memberValuesAt(MV, used, method, power, mlsMode, cx, cy, cz, hit) {
   const at = (m, s) => MV[m][s.p._mi];
   if (hit) { for (let m = 0; m < M; m++) out[m] = collocated(hit.on.map((s) => ({ ...s, value: at(m, s) }))).value; return out; } // #4704
   if (method === "nn") { for (let m = 0; m < M; m++) out[m] = at(m, used[0]); return out; }
-  const idw = (m, pw) => { let wSum = 0, vSum = 0; for (let i = 0; i < used.length; i++) { const s = used[i], w = s.len / Math.pow(s.d2, pw / 2); wSum += w; vSum += w * at(m, s); } return wSum > 0 ? vSum / wSum : null; };
+  const idw = (m, pw) => { let wSum = 0, vSum = 0, lo = Infinity, hi = -Infinity; for (let i = 0; i < used.length; i++) { const s = used[i], w = s.len / Math.pow(s.d2, pw / 2), v = at(m, s); wSum += w; vSum += w * v; if (v < lo) lo = v; if (v > hi) hi = v; } return wSum > 0 ? heldWithin(vSum / wSum, lo, hi) : null; }; // held: #6137
   for (let m = 0; m < M; m++) {
     if (method === "mls1") {
       if (mlsMode === "idw") { out[m] = idw(m, 2); continue; }
@@ -1477,14 +1480,18 @@ function memberValuesAt(MV, used, method, power, mlsMode, cx, cy, cz, hit) {
   }
   return out;
 }
+// TASKS.csv #6137 — a weighted mean lies within its samples: twelve samples of 5 % gave 4.999999999999999 %, and a 5 % cut-off then counted no
+// block. Held there, samples of one grade give that grade exactly.
+const heldWithin = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 function idwValue(used, power) {
-  let wSum = 0, vSum = 0;
+  let wSum = 0, vSum = 0, lo = Infinity, hi = -Infinity;
   for (let i = 0; i < used.length; i++) {
     const s = used[i];
     const w = s.len / Math.pow(s.d2, power / 2);
     wSum += w; vSum += w * s.value;
+    if (s.value < lo) lo = s.value; if (s.value > hi) hi = s.value;
   }
-  return wSum > 0 ? vSum / wSum : null;
+  return wSum > 0 ? heldWithin(vSum / wSum, lo, hi) : null;
 }
 
 // TASKS.csv #87 — moving least squares, degree 1: weighted-least-squares fit of v ≈ a + b·dx + c·dy +

@@ -110,7 +110,7 @@ export function stopeOutlines(model, { cutoff, levelH, zMin = null, zMax = null,
   for (let rl = from; rl < to - 1e-9; rl += levelH) {
     onLevel?.(++levelNo, nLevels);
     const top = Math.min(rl + levelH, to);
-    const t = new Float64Array(N), m = new Float64Array(N), cover = new Float64Array(N); // cover: the slab height the blocks fill (#1919)
+    const t = new Float64Array(N), m = new Float64Array(N), cover = new Float64Array(N), low = new Float64Array(N).fill(Infinity), high = new Float64Array(N).fill(-Infinity) /* #6137 — the column's lowest and highest block */; // cover: the slab height the blocks fill (#1919)
     // TASKS.csv #2107 (review #2013, Woodjam) — the tonnes and metal of the BLOCKS at or above the cut-off, per column: 'Ore above
     // cut-off' used to sum whole ore columns (a column whose mean passed brought its 2,805 ppm blocks along at a 3,000 ppm cut-off),
     // so with no skin it equalled the diluted tonnes and dilution read 0 %
@@ -122,14 +122,14 @@ export function stopeOutlines(model, { cutoff, levelH, zMin = null, zMax = null,
       if (h <= 0) continue;
       for (let e = start[n]; e < start[n + 1]; e++) { // #4888
         const q = atQ[e], share = atF[e] * (fin(c.coverage) ? c.coverage : 1), tt = h * area * share * (c.density > 0 ? c.density : density) /* #5762 — the block's own, where lib/blockDensity.js left it */; // the uncovered part of a block is rock with no block: #4889
-        t[q] += tt; if (fin(c.value)) m[q] += tt * c.value; cover[q] += h * share;
+        t[q] += tt; if (fin(c.value)) m[q] += tt * c.value; cover[q] += h * share; { const v = fin(c.value) ? c.value : 0; if (v < low[q]) low[q] = v; if (v > high[q]) high[q] = v; }
         if (fin(c.value) && c.value >= cutoff) { tA[q] += tt; mA[q] += tt * c.value; if (oneHoleBlock(c)) tH[q] += tt; if (c.support === "extrapolated" || c.support === "unsupported") tX[q] += tt; if (c.beyond === "above" || c.beyond === "below") tB[q] += tt; } // #2107; #3794
         for (let k = 0; k < nAlso; k++) { const g = c.also?.[k]; if (fin(g)) { aM[k][q] += tt * g; aT[k][q] += tt; } } // #3084
       }
     }
     let mask = new Uint8Array(N);
     const slabH = top - rl;
-    for (let q = 0; q < N; q++) if (t[q] > 0 && m[q] / t[q] >= cutoff && cover[q] >= 0.5 * slabH - 1e-9) { mask[q] = 1; oreColumns++; } // half the slab at least (#1919)
+    for (let q = 0; q < N; q++) if (t[q] > 0 && Math.min(high[q], Math.max(low[q], m[q] / t[q])) /* a mean of its blocks: #6137 */ >= cutoff && cover[q] >= 0.5 * slabH - 1e-9) { mask[q] = 1; oreColumns++; } // half the slab at least (#1919)
     let shut = null; // shut(q) -> 0 open, 1 the pit's, 2 above the ground; worked out once, for the columns asked about
     if (ceilingAt || groundAt) { // #1964; the ground (2): #2438
       const zs = sweep(rl, top), known = new Int8Array(N).fill(-1);

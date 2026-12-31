@@ -25,9 +25,11 @@ test("#1454: a planned hole from an existing pad is 'same pad', compared below i
 });
 
 test("#1412: ordinary kriging never writes a negative grade", async () => {
-  const { okEstimate } = await import("../src/lib/estimation.js");
-  assert.equal(typeof okEstimate, "function"); // the clamp sits in the estimation loop (source check below)
-  const src = (await import("node:fs")).readFileSync("src/lib/estimation.js", "utf8");
+  const { estimateBlockModel } = await import("../src/lib/estimation.js");
   // TASKS.csv #4110 — the floor is now the poorest sample used (>= 0 for grades), not zero: still never negative
-  assert.match(src, /if \(value < low\) \{ value = low; okRes = \{ \.\.\.okRes, clampedLow: true \}; \}/);
+  // a rich sample screened by two poor ones takes a negative weight; the block is set to the poorest sample, and counted
+  const pts = [[10, 0.01], [12, 0.02], [30, 50]].map(([x, value], i) => ({ x, y: 0, z: 0, value, hole_id: "H" + i, length: 1 }));
+  const r = estimateBlockModel(pts, { method: "ok", variogram: { model: "gaussian", range: 60, sill: 1, nugget: 0.001 }, searchRadius: 100, minSamples: 1, maxSamples: 8, cellSize: { dx: 2, dy: 2, dz: 2 }, bounds: { xmin: -1, xmax: 1, ymin: -1, ymax: 1, zmin: -1, zmax: 1 } });
+  assert.equal(r.okCounts.clampedLow + r.okCounts.clampedHigh, 1);
+  assert.ok(r.cells[0].value === 0.01 || r.cells[0].value === 50, String(r.cells[0].value));
 });

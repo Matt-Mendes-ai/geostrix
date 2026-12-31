@@ -56,7 +56,7 @@ test("wiring: the dialog asks for the NN model as columns and unlogs its values 
   // #3784 — the check's task also records it (and the composites' grades and metal carriers) on the model
   assert.match(m, /await nextTask\(\);\s+\/\/ TASKS\.csv #3784[^\n]*\n[^\n]*\n\s+\{ const ck = estimateCheck\(est\.cells, nnCheck, points\);[\s\S]{0,1200}?\}\s+await nextTask\(\); swath\(est\.cells, nnCheck, points, "x"\);/);
   assert.match(m, /await nextTask\(\); \/\/ TASKS\.csv #3060 — compositing, placing the points/);
-  assert.match(m, /const v = nnEst\.checkColumns\.value; for \(let i = 0; i < v\.length; i\+\+\) v\[i\] = unlogValue\(v\[i\]\)/);
+  assert.match(m, /const v = nnEst\.checkColumns\.value; for \(let i = 0; i < v\.length; i\+\+\) v\[i\] = logInfo\.back\(v\[i\]\)/);
   const cl = readFileSync(new URL("../src/lib/estimationClient.js", import.meta.url), "utf8");
   assert.match(cl, /const cells = await cellsFromColumnsSliced\(columns, \{ signal \}\);/); // #3163 — members' cells after it
   assert.match(cl, /if \(checkOnly\) return \{ \.\.\.rest, checkColumns: checkColumns\(columns\),/); // #3163 — and the members' check columns

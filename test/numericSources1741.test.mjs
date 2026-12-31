@@ -52,12 +52,12 @@ test("the dialogs: a Source select in Estimation, the logs in the Grade shell el
   assert.match(m, /<option value="assay">\{tr\("Assays"\)\}<\/option>/);
   assert.match(m, /if \(logValues\) logInfo = logPoints\(points\);/);
   assert.equal((m.match(/runEstimation\("block", estPts, (\{|nnOpts, \{)/g) || []).length, 2); // the raw points stay for the checks; nnOpts: #3271
-  assert.match(m, /c\.value = unlogValue\(c\.value\)/);
+  assert.match(m, /c\.value = logInfo\.back\(c\.value\)/);
   const p = modellingPanesSource();
   assert.match(p, /<optgroup label=\{tr\("Downhole logs and numeric layers"\)\}>/);
   assert.match(p, /const numSrc = findNumericSource\(numericSymbol, \{ layers, customLayers: customLayersAll \}\);/);
   const r = readFileSync(new URL("../src/modules/viewer/modellingRuns.js", import.meta.url), "utf8");
   assert.match(r, /const numSrc = findNumericSource\(numericSymbol, \{ layers, customLayers, logValidRange \}\);/);
   assert.match(r, /const logInfo = numSrc\?\.logScale \? logPoints\(gridPoints\) : null;/);
-  assert.match(r, /if \(logInfo\) unlogGrid\(g\);/);
+  assert.match(r, /if \(logInfo\) unlogGrid\(g, logInfo\.back\);/);
 });

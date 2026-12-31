@@ -74,7 +74,7 @@ import { holeSpacingSummary, zeroBlockAdvice, searchFromSpacingM } from "../lib/
 import { SPARSE_SITES } from "../lib/siteYardstick.js"; // TASKS.csv #4293
 import { topCompositesWithoutBlocks } from "../lib/shellSupport.js"; // TASKS.csv #1735 // TASKS.csv #786
 import { domainLayerChoices, foldDomainRows } from "../lib/domainLayers.js"; // TASKS.csv #1571; foldDomainRows: #2427
-import { numericSourceChoices, sourceAssays, logPoints, unlogValue, sourceLabel } from "../lib/numericSources.js"; // TASKS.csv #1741 — a downhole log or a numeric layer field as the source
+import { numericSourceChoices, sourceAssays, logPoints, sourceLabel } from "../lib/numericSources.js"; // TASKS.csv #1741 — a downhole log or a numeric layer field as the source
 import DomainCaps from "./DomainCaps.jsx"; // TASKS.csv #1571
 import { useCrossing } from "./useCrossing.js";
 import { crossText } from "../lib/solidCrossing.js";
@@ -837,7 +837,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
         if (wholePass) {
           try {
             const placed = heights.on ? heights.place(beforeShell, wholeBounds, cell3) : null, all = placed?.points || beforeShell;
-            const pts = logValues ? logPoints(all).points : all;
+            const lp = logValues ? logPoints(all) : null, pts = lp ? lp.points : all;
             const { supportRef: _unused, carry: _c, ...plain } = baseOpts;
             const r = await runEstimation("block", pts, {
               ...plain, ...(placed?.opts || {}), bounds: wholeBounds, support: false, searchRadius: searchRadius > 0 ? searchRadius : unlimitedReach([pts], wholeBounds, trendOpts, alongRun?.surface),
@@ -845,10 +845,10 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
               ...(highGrade ? { highGrade: { ...highGrade, radiusM: highGradeRadiusM } } : {}),
             }, { onProgress: (f) => setProgress(share * (1 + f)), signal: ac.signal, checkOnly: true });
             whole = r.checkColumns;
-            if (logValues) for (let i = 0; i < whole.n; i++) whole.value[i] = unlogValue(whole.value[i]);
+            if (lp) for (let i = 0; i < whole.n; i++) whole.value[i] = lp.back(whole.value[i]);
           } catch (err) { if (err.cancelled) throw err; } // e.g. over the block budget at this cell size: the result says it was not computed
         }
-        if (logInfo) { for (const c of est.cells) c.value = unlogValue(c.value); if (nnEst !== est) { const v = nnEst.checkColumns.value; for (let i = 0; i < v.length; i++) v[i] = unlogValue(v[i]); } } // #1741 — back to data units
+        if (logInfo) { for (const c of est.cells) c.value = logInfo.back(c.value) /* #6137 */; if (nnEst !== est) { const v = nnEst.checkColumns.value; for (let i = 0; i < v.length; i++) v[i] = logInfo.back(v[i]); } } // #1741 — back to data units
         // TASKS.csv #404 — the parameters are captured AT RUN TIME (the form can be edited before
         // "Add to project"), and travel with the block model into the project file.
         let outsideArea = 0; // #1570 — set below when a design-string area drops blocks; params read it, so it is declared first
@@ -1044,7 +1044,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
         const withBlocks = members.filter((m) => m.cells.length);
         if (withBlocks.length) { const set = setRecord(newSetId(), symbol, withBlocks.map((m) => m.element)); params.set = set; for (const m of withBlocks) m.params.set = set; }
         // TASKS.csv #4963 — the hole-out check runs on this run's composites and settings (its fitted variogram, not a refit)
-        const cvRun = { points: estPts, opts: { ...baseOpts, ...(method === "ok" ? { variogram: est.variogram || { model: vgUse }, ...(est.drift ? { drift } : {}) /* #4964 */ } : {}), ...(highGrade ? { highGrade: { ...highGrade, radiusM: highGradeRadiusM } } : {}), ...(logInfo ? { log10: true } : {}) /* #5382 */, ...(alongRun?.made ? { surface: { ...alongRun.surface, made: alongRun.made } } : {}) /* #5990 */ }, back: logInfo ? unlogValue : null, grid: est.grid, trim: (cells, signal) => trimLikeSliced(cells, { inShell, inArea, groundAt: cutGround }, { signal }).then((t) => t.cells) /* #6055 */ };
+        const cvRun = { points: estPts, opts: { ...baseOpts, ...(method === "ok" ? { variogram: est.variogram || { model: vgUse }, ...(est.drift ? { drift } : {}) /* #4964 */ } : {}), ...(highGrade ? { highGrade: { ...highGrade, radiusM: highGradeRadiusM } } : {}), ...(logInfo ? { log10: true } : {}) /* #5382 */, ...(alongRun?.made ? { surface: { ...alongRun.surface, made: alongRun.made } } : {}) /* #5990 */ }, back: logInfo?.back ?? null, grid: est.grid, trim: (cells, signal) => trimLikeSliced(cells, { inShell, inArea, groundAt: cutGround }, { signal }).then((t) => t.cells) /* #6055 */ };
         setResult({ ...est, params, members, volumes /* #5613 */, solidWithheld: shellInfo?.withheldText || null /* #5720 */, nnCells: nnCheck /* #3060 */, checkPoints: points, cvRun, compositingSkipped, coverageLeftOut: coverageStats.leftOut > 0 ? { leftOut: coverageStats.leftOut, readings: coverageStats.readings, minCoverage } : null /* #3269 */, samplePointCount: points.length, outsideShell: shellInfo?.samplesOutside || 0 /* #5680 */, noCodeComposites: domainKey ? points.filter((p) => p.domain == null).length : 0 /* #2541 */, droppedCount: dropped, clampedCount: clamped, beyondTraceCount: beyondTrace, rawStats, intervalCount: intervals.length });
         setResultSig(runSig.current);
         setModelName(""); setCheckOf(null); setHoleOutOpen(false); // #5779: a name is for the result it was given to

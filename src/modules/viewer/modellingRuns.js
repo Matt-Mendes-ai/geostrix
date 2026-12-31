@@ -3283,7 +3283,7 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
             ? { variogram: { model: numericVariogram.model || "spherical", nugget: Number(numericVariogram.nugget), sill: Number(numericVariogram.sill), range: Number(numericVariogram.range) * (anisotropy.enabled ? gsScl.major : 1) } }
             : numericMethod === "ok" ? { variogram: { model: numericVariogram?.model || "spherical" } } : {}),
         }, { signal: ac.signal, onProgress: (f) => ownTask(taskLabel).set(20 + (60 * (before + f * boxN[bi])) / boxTotal, () => ac.abort()) });
-        if (logInfo) unlogGrid(g); // #1741 — back to data units: the iso-surface at the cutoff is unchanged, each node a geometric mean
+        if (logInfo) unlogGrid(g, logInfo.back); // #1741 — back to data units: the iso-surface at the cutoff is unchanged, each node a geometric mean
         grids.push(g);
         }
         if (!(await landed(job))) { ownTask(taskLabel).clear(); setNumericBusy(false); return; } // TASKS.csv #3953 — its notices and shell in its own project

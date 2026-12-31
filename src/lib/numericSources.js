@@ -174,13 +174,19 @@ export function logPoints(points) {
   const floor = Number.isFinite(minPos) ? minPos / 2 : 1e-6;
   let belowFloor = 0;
   const out = points.map((p) => { let v = p.value; if (!(v > floor)) { if (v <= 0 || v < floor) belowFloor++; v = floor; } return { ...p, value: Math.log10(v), rawValue: p.value }; }); // rawValue: a grade limit is in data units (#4853)
-  return { points: out, floor, belowFloor };
+  return { points: out, floor, belowFloor, back: backFrom(out, floor) };
 }
 export const unlogValue = (v) => 10 ** v;
+// TASKS.csv #6137 — 10 ** log10(v) is often not v (0.3 comes back as 0.30000000000000004 or a digit under): a block whose log is exactly a sample's
+// gets that sample's own value back
+function backFrom(points, floor) {
+  let own = null; // filled on the first use
+  return (v) => { if (!own) { own = new Map(); for (const p of points) own.set(p.value, p.rawValue > floor ? p.rawValue : floor); } return own.get(v) ?? 10 ** v; };
+}
 // a dense grid's values back to data units, in place (NaN = no data stays NaN)
-export function unlogGrid(grid) {
+export function unlogGrid(grid, back = unlogValue) { // back: logPoints' own (#6137)
   const v = grid?.values;
   if (!v) return grid;
-  for (let i = 0; i < v.length; i++) if (Number.isFinite(v[i])) v[i] = 10 ** v[i];
+  for (let i = 0; i < v.length; i++) if (Number.isFinite(v[i])) v[i] = back(v[i]);
   return grid;
 }
