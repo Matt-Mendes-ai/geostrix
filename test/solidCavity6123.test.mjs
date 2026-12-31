@@ -2,6 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { solidBoolean, clipSolidBySurface } from "../src/lib/solidBoolean.js";
+import { orientShells } from "../src/lib/shellWinding.js";
 import { trimByDistance } from "../src/lib/trimByDistance.js";
 import { computeMeshVolume } from "../src/lib/volumetrics.js";
 import { validateSolid } from "../src/lib/meshValidate.js";
@@ -41,6 +42,11 @@ test("#6123 two bodies apart, one of them inside out", () => {
   const n = join(box(0, 0, 0, 10, 10, 10), box(20, 0, 0, 25, 5, 5, true));
   right(solidBoolean(n, box(-1, -1, -1, 30, 11, 11), "intersection"), 1125, 0.01, "both");
   right(solidBoolean(n, box(22, -1, -1, 30, 11, 11), "difference"), 1000 + 50, 0.2, "the second one cut");
+});
+
+test("#6123 a solid listed twice is not a cavity in itself", () => {
+  const n = join(box(0, 0, 0, 10, 10, 10), box(0, 0, 0, 10, 10, 10)), i = Array.from(n.indices);
+  assert.deepEqual(Array.from(orientShells(n).indices), i);
 });
 
 test("#6123 the solids given are left as they were", () => {

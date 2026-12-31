@@ -27,12 +27,12 @@ test("by share: a block the face cuts counts by its share, and the sum is the bo
   assert.equal(r.inside, 1); // only the block at 15, 15, 15 is wholly inside
   assert.ok(r.partial === 26 && r.outside === 98, `${r.partial} ${r.outside}`);
   const t = gradeTonnageTable(r.cells, { cutoffs: [0] })[0];
-  // the box is 8,000 m3; sampled at 2 x 2 x 2 the faces at 4 and 24 fall between the sample points 2.5 / 7.5 and 22.5 / 27.5, so each cut block is half in
+  // the box is 8,000 m3: its face at 4 leaves 6 m of the block at 0-10 inside, the one at 24 leaves 4 m of the block at 20-30 (TASKS.csv #6120)
   assert.ok(Math.abs(t.volumeM3 - 8000) < 1e-6, String(t.volumeM3));
   const cut = r.cells.find((c) => c.x === 5 && c.y === 15 && c.z === 15);
-  assert.ok(cut && Math.abs(cut.coverage - 0.5) < 1e-9);
+  assert.ok(cut && Math.abs(cut.coverage - 0.6) < 1e-9);
   const corner = r.cells.find((c) => c.x === 5 && c.y === 5 && c.z === 25);
-  assert.ok(corner && Math.abs(corner.coverage - 0.125) < 1e-9);
+  assert.ok(corner && Math.abs(corner.coverage - 0.6 * 0.6 * 0.4) < 1e-9);
 });
 
 test("by bench: a block spanning two benches splits by its overlap, benches listed top-down", () => {

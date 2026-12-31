@@ -115,6 +115,12 @@ function repeatedTriangles(positions, indices, triCount) {
   return { keep: Uint32Array.from(once), dropped: triCount - once.length, sets };
 }
 
+// #4634, #6120 — a mesh's triangles less the extra copies of a solid that was all repeated (the same array when there are none)
+export function withoutCopies(positions, indices) {
+  const keep = repeatedTriangles(positions, indices, Math.floor(indices.length / 3))?.keep;
+  return keep ? Uint32Array.from(Array.from(keep).flatMap((t) => [indices[3 * t], indices[3 * t + 1], indices[3 * t + 2]])) : indices;
+}
+
 // #4634 — the query the inside test uses: q itself, or one over q's triangles less the extra copies (built once, on the first inside
 // question; triangle numbers unchanged)
 function insideQuery(q) {

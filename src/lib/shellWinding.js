@@ -32,9 +32,11 @@ function shellsOf(I, nT) {
   return { shells, flip };
 }
 
-export function orientShells(mesh) {
+export const orientShells = (mesh) => orientedShells(mesh) || mesh;
+// the same, or null when the mesh is open or its faces cannot agree on a side (then orientShells leaves it alone)
+export function orientedShells(mesh) {
   const P = mesh.positions, I = mesh.indices, nT = (I.length / 3) | 0, s = shellsOf(I, nT);
-  if (!s) return mesh;
+  if (!s) return null;
   const boxes = s.shells.map((list) => {
     const b = { v6: 0, lo: [Infinity, Infinity, Infinity], hi: [-Infinity, -Infinity, -Infinity], in: 0 }, o = 3 * I[3 * list[0]];
     for (const t of list) {
@@ -50,7 +52,8 @@ export function orientShells(mesh) {
       const A = boxes[a], [i, j, k] = [0, 1, 2].map((c) => 3 * I[3 * s.shells[a][0] + c]), at = (c) => (P[i + c] + P[j + c] + P[k + c]) / 3, point = { x: at(0), y: at(1), z: at(2) };
       open = open.filter((b) => boxes[b].hi[0] >= A.lo[0]);
       for (const b of open) {
-        if (![0, 1, 2].every((c) => A.lo[c] >= boxes[b].lo[c] && A.hi[c] <= boxes[b].hi[c])) continue;
+        const B = boxes[b], axes = [0, 1, 2]; // a box of the same size is a copy of the shell, not one inside it
+        if (!axes.every((c) => A.lo[c] >= B.lo[c] && A.hi[c] <= B.hi[c]) || axes.every((c) => A.lo[c] === B.lo[c] && A.hi[c] === B.hi[c])) continue;
         if (!query.has(b)) query.set(b, buildMeshQuery(P, Uint32Array.from(s.shells[b].flatMap((t) => [I[3 * t], I[3 * t + 1], I[3 * t + 2]]))));
         if (isPointInsideMesh(query.get(b), point)) A.in++;
       }

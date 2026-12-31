@@ -164,14 +164,18 @@ export function gradeTonnageTable(cells, { cutoffs, density = null, unit = null,
 export const tonnesShown = (cells, { density = null, densityOf = null } = {}) => Number(density) > 0 || (!!densityOf && cells.some((c) => densityOf(c) > 0));
 
 // TASKS.csv #1949 (Vulcan review) — the blocks of a model INSIDE a closed solid (a lofted, linked, vein, modelled or imported body):
-// by block centre (whole blocks, as the Strings tool reports), or by the SHARE of each block inside, sampled on a lattice of
-// `samples` points per axis (2 -> the eight sub-block centres). A kept block carries its share as `coverage` (times any coverage it
-// had), which blockVolume already honours, so the grade-tonnage sums need no other change. -> { cells, inside, partial, outside }
-// TASKS.csv #4864 (audit 24, GS-217) — and `zCover`, the share inside of each horizontal layer of samples, bottom to top: the benches split a
+// by block centre (whole blocks, as the Strings tool reports), or by the SHARE of each block inside, worked out from the solid's faces (blockShare.js, TASKS.csv #6120);
+// a mesh that encloses no volume is sampled on a lattice of `samples` points per axis (2 -> the eight sub-block centres), as all were before (exact: false). A kept block carries its share as `coverage` (times any coverage it
+// had), which blockVolume already honours, so the grade-tonnage sums need no other change. -> { cells, inside, partial, outside, exact }
+// TASKS.csv #4864 (audit 24, GS-217) — and `zCover`, the share inside of each of its LAYERS horizontal layers, bottom to top: the benches split a
 // clipped block by where its inside part is (forEachBench), not over its full height (a cube half in at its top put half its volume on the
 // bench below the solid).
 import { buildMeshQuery, isPointInsideMesh } from "./meshQuery.js";
+import { solidInBlocks } from "./blockShare.js";
+const LAYERS = 10;
 export function blocksInsideSolid(cells, positions, indices, { mode = "centre", samples = 2 } = {}) {
+  const within = mode === "share" && cells?.length ? solidInBlocks(positions, indices, cells[0]) : null; // #6120
+  if (within) return sharesInside(cells, within);
   const q = buildMeshQuery(positions, indices);
   if (!q) return { cells: [], inside: 0, partial: 0, outside: cells.length };
   const out = [];
@@ -191,7 +195,20 @@ export function blocksInsideSolid(cells, positions, indices, { mode = "centre", 
     if (share >= 1) inside++; else partial++;
     out.push(share >= 1 ? c : { ...c, coverage: (Number.isFinite(c.coverage) ? c.coverage : 1) * share, ...(n > 1 ? { zCover: layers.map((h) => h / (n * n)) } : {}) });
   }
-  return { cells: out, inside, partial, outside };
+  return { cells: out, inside, partial, outside, exact: false };
+}
+// #6120 — a share within a billionth of all or nothing is that: a face on the block's own side
+function sharesInside(cells, within) {
+  const out = [], n = { inside: 0, partial: 0, outside: 0 }, part = (v, of) => Math.max(0, Math.min(1, v / of));
+  for (const c of cells) {
+    const vol = c.dx > 0 && c.dy > 0 && c.dz > 0 ? c.dx * c.dy * c.dz : 0, share = vol ? part(within(c)[0], vol) : 0;
+    if (share < 1e-9) { n.outside++; continue; }
+    if (share > 1 - 1e-9) { n.inside++; out.push(c); continue; }
+    n.partial++;
+    const zCover = within(c, LAYERS).map((v) => part(v, vol / LAYERS));
+    out.push({ ...c, coverage: (Number.isFinite(c.coverage) ? c.coverage : 1) * share, zCover });
+  }
+  return { cells: out, ...n, exact: true };
 }
 
 // TASKS.csv #1957 (Vulcan review) — the same sums bench by bench at one cutoff: bench height and datum typed by the user (floors at
