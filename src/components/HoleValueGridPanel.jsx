@@ -103,7 +103,7 @@ export default function HoleValueGridPanel() {
     if (res.error === "few") { setMsg({ err: true, text: tr("Too few holes with a value to grid ({n}): at least 3 are needed.", { n: res.n }) }); return; }
     if (res.error === "mincurvCells") { setMsg({ err: true, text: tr("Minimum curvature takes grids up to {max} cells, and this one is {gridW}×{gridH}. Use a bigger cell size, or IDW.", { max: MINCURV_MAX_CELLS.toLocaleString(), gridW: res.nx, gridH: res.ny }) }); return; }
     if (res.error === "natneighWork") { setMsg({ err: true, text: tr("Natural neighbour at this cell size is far finer than the sample spacing ({gridW}×{gridH} cells): use a bigger cell size.", { gridW: res.nx, gridH: res.ny }) }); return; }
-    if (res.error === "cells") { setMsg({ err: true, text: tr("That cell size would produce a {gridW}×{gridH} grid — too large. Use a bigger cell size.", { gridW: res.nx, gridH: res.ny }) }); return; }
+    if (res.error === "cells") { setMsg({ err: true, text: tr("That cell size makes a {gridW}×{gridH} grid: too large. Use a bigger one.", { gridW: res.nx, gridH: res.ny }) }); return; }
     const { grid, bbox } = res;
     const { unit, what } = coded ? codedMeta(source.symbol, codesOn, st, vertical) : holeValueMeta(source, st, threshold, { verticalDepth: vertical }); // #2991
     const colour = rasterColourFields(grid.values, grid.nx, grid.ny, { palette: "viridis", stretch: log ? "log" : "p2-98", invert: false });

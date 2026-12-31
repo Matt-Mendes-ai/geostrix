@@ -24,7 +24,7 @@ test("#4619 both import paths (read whole, and read in pieces) take the Value th
   const src = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8");
   const whole = src.slice(src.indexOf("const confirmImportXYZ = async"), src.indexOf("const confirmImportXYZ = async") + 1400);
   assert.match(whole, /const valueCol = valueColOrChannel\(xyzPending\.valueCol, xyzPending\.channels, xyzPending\.channelPick\)/);
-  assert.ok(whole.indexOf("valueColOrChannel(") < whole.indexOf("Pick an X, Y, and Value column"), "defaulted before the check");
+  assert.ok(whole.indexOf("valueColOrChannel(") < whole.indexOf("Pick X, Y and Value columns first"), "defaulted before the check");
   const pieces = src.slice(src.indexOf("const confirmStreamed = async"), src.indexOf("const confirmStreamed = async") + 900);
   assert.match(pieces, /const pValue = valueColOrChannel\(p\.valueCol, p\.channels, p\.channelPick\)/);
   assert.match(pieces, /if \(!p\.xCol \|\| !p\.yCol \|\| !pValue\)/);

@@ -28,7 +28,7 @@ export async function runSurveyGrid(g) {
   const xs = pts.map((r) => r.x), ys = pts.map((r) => r.y);
   const { xmin, xmax, ymin, ymax } = snappedGridExtent({ xmin: arrMin(xs), xmax: arrMax(xs), ymin: arrMin(ys), ymax: arrMax(ys) }, idwCellSize); // #2872 — nodes on multiples of the cell, every station inside
   const gridW = Math.round((xmax - xmin) / idwCellSize), gridH = Math.round((ymax - ymin) / idwCellSize);
-  if (gridW * gridH > 4_000_000) { setError(tr("That cell size would produce a {gridW}×{gridH} grid — too large. Use a bigger cell size.", { gridW, gridH })); return; }
+  if (gridW * gridH > 4_000_000) { setError(tr("That cell size makes a {gridW}×{gridH} grid: too large. Use a bigger one.", { gridW, gridH })); return; }
   // (TASKS.csv #3363 measured IDW: its time follows the CELLS, about 10 microseconds each, 11.5 s at 1.2 million. #3444: it now runs in a worker, with progress and Cancel, so no gate)
   const blank = idwBlank === "" ? idwAutoBlank ?? Infinity : Number(idwBlank) > 0 ? Number(idwBlank) : Infinity; // #538; #3322 — at least 1.5 cells
   const label = surveyLabel(idwKey); // #2559 — 'file.csv · K_pct' kept its channel ('[^.]+$' took '.csv · K_pct' off)
@@ -71,7 +71,7 @@ export async function runSurveyGrid(g) {
     }
     if (res.error === "mincurvCells") { setError(tr("Minimum curvature takes grids up to {max} cells, and this one is {gridW}×{gridH}. Use a bigger cell size, or IDW.", { max: MINCURV_MAX_CELLS.toLocaleString(), gridW: res.nx, gridH: res.ny })); return; }
     if (res.error === "splineCells") { setError(tr("The spline takes grids up to {max} cells, and this one is {gridW}×{gridH}. Use a bigger cell size.", { max: SPLINE_MAX_CELLS.toLocaleString(), gridW: res.nx, gridH: res.ny })); return; }
-    if (res.error === "cells") { setError(tr("That cell size would produce a {gridW}×{gridH} grid — too large. Use a bigger cell size.", { gridW: res.nx, gridH: res.ny })); return; }
+    if (res.error === "cells") { setError(tr("That cell size makes a {gridW}×{gridH} grid: too large. Use a bigger one.", { gridW: res.nx, gridH: res.ny })); return; }
     if (res.error) { setError(tr("Too few points to grid ({n}): at least 3 with a value are needed.", { n: res.n ?? 0 })); return; }
     raster = gridValuesToRasterInput(res.grid.values, res.grid.nx, res.grid.ny, { xmin: res.bbox[0], ymax: res.bbox[3], cellSize: res.cellM, name: gName, stretch: idwStretch });
     how = idwMethod === "mincurv" ? { tension: idwTension, iterations: res.iterations } : { damping: res.damping, cvR2: res.cvScore, splinePoints: res.splinePoints, blockM: res.blockM };

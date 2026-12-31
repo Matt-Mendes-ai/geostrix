@@ -331,6 +331,12 @@ input, select { font-family: inherit; }
 .d3-side { min-width: 0; display: flex; flex-direction: column; gap: 9px; }
 .d3-map-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; }
 .d3-ground { display: block; margin: 0 auto; background: var(--color-bg-subtle); border-radius: 6px; }
+.d3-test-start { max-width: 560px; }
+.d3-test-start .d3-map-head > span, .d3-test-go > small { color: var(--color-text-muted); }
+.d3-test-go { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.d3-test-go > .gs-btn--block { width: auto; }
+.d3-test-list th { white-space: normal; vertical-align: bottom; }
+.d3-test-chart text { font-size: 11px; fill: var(--color-text-secondary); }
 .d3-count { cursor: pointer; outline: none; }
 .d3-count circle { fill: #f3d3a1; stroke: #8a4b12; stroke-width: 1.4; }
 .d3-count text { font-size: 11px; font-weight: 700; fill: #5a2f08; text-anchor: middle; pointer-events: none; }

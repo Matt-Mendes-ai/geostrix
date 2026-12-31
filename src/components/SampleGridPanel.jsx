@@ -62,7 +62,7 @@ export default function SampleGridPanel({ setNotices: setNoticesOf }) {
     if (res.error === "mincurvCells") { setNotices((p) => [...p, errorNotice(tr("Minimum curvature takes grids up to {max} cells, and this one is {gridW}×{gridH}. Use a bigger cell size, or IDW.", { max: MINCURV_MAX_CELLS.toLocaleString(), gridW: res.nx, gridH: res.ny }))]); return; }
     if (res.error === "splineCells") { setNotices((p) => [...p, errorNotice(tr("The spline takes grids up to {max} cells, and this one is {gridW}×{gridH}. Use a bigger cell size.", { max: SPLINE_MAX_CELLS.toLocaleString(), gridW: res.nx, gridH: res.ny }))]); return; }
     if (res.error === "natneighWork") { setNotices((p) => [...p, errorNotice(tr("Natural neighbour at this cell size is far finer than the sample spacing ({gridW}×{gridH} cells): use a bigger cell size.", { gridW: res.nx, gridH: res.ny }))]); return; }
-    if (res.error === "cells") { setNotices((p) => [...p, errorNotice(tr("That cell size would produce a {gridW}×{gridH} grid — too large. Use a bigger cell size.", { gridW: res.nx, gridH: res.ny }))]); return; }
+    if (res.error === "cells") { setNotices((p) => [...p, errorNotice(tr("That cell size makes a {gridW}×{gridH} grid: too large. Use a bigger one.", { gridW: res.nx, gridH: res.ny }))]); return; }
     const { grid, bbox } = res;
     const style = { palette: "viridis", stretch: log ? "log" : "p2-98", invert: false };
     const colour = rasterColourFields(grid.values, grid.nx, grid.ny, style);

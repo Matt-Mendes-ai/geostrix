@@ -534,6 +534,69 @@ def test_ip_without_a_signal():
     assert none["ip"] is None and "chargeability" not in none["cells"]
 
 
+def test_line_test():
+    """TASKS.csv #6112 — each line's chargeability hidden in turn: what comes back for it is what a run without that line's chargeability predicts, whatever the hidden readings hold."""
+    from fastapi import HTTPException
+    from app.main import _validate_dcip3d
+    rows, chain = _readings(False)
+    req, rho, ip = _synthetic_data(rows, chain)
+    on = [LINES_Y.index(r[1]) for r in rows]
+    base = {**req, "rho": rho.tolist(), "ipUncertainty": {"percent": 3, "floor": 0.5}, "maxIter": 4}
+    full = D.run_job({**base, "chargeability": ip.tolist()}, lambda e: None)
+    t = D.run_job({**base, "chargeability": ip.tolist(), "lineTest": {"lineOf": on, "hide": [1, 0], "cut": 0.5}}, lambda e: None)
+    assert t["kind"] == "dcip3dLineTest" and "cells" not in t and [q["line"] for q in t["lines"]] == [1, 0]
+    assert np.allclose(t["dcPredicted"], full["predicted"]) and np.allclose(t["predicted"], full["ip"]["predicted"]) and abs(t["phi_d"] - full["ip"]["phi_d"]) < 1e-6 * full["ip"]["phi_d"]
+    c = {k: np.array(v) for k, v in full["cells"].items()}
+    k = np.argmax(np.where(c["support"] >= 0.5, c["chargeability"], -1))
+    assert np.allclose(t["top"], [c["x"][k], c["y"][k], c["z"][k], c["chargeability"][k]], rtol=1e-5)
+    for q in t["lines"]:
+        use = [v != q["line"] for v in on]
+        alone = D.run_job({**base, "chargeability": np.where(use, ip, 500.0).tolist(), "ipUse": use}, lambda e: None)
+        got = [v for v, u in zip(q["predicted"], use) if not u]
+        assert all((v is None) == u for v, u in zip(q["predicted"], use)) and np.allclose(got, np.array(alone["ip"]["predicted"])[~np.array(use)])
+        assert q["target"] == sum(use) and abs(q["phi_d"] - alone["ip"]["phi_d"]) < 1e-6 * alone["ip"]["phi_d"]
+        print(f"  line {q['line']} hidden: mean error {np.mean(np.abs(np.array(got) - ip[~np.array(use)])):.2f} mV/V, highest block at {q['top'][:3]}")
+    _check_line_test(rows, on, base, ip, _validate_dcip3d, HTTPException)
+
+
+def _check_line_test(rows, on, base, ip, validate, refused):
+    import json
+    good = json.loads(json.dumps({**base, "chargeability": ip.tolist()}, default=float))  # as the server receives it: plain numbers
+    validate({**good, "lineTest": {"lineOf": on, "hide": [0]}})
+    bad = [{"lineOf": on[1:], "hide": [0]}, {"lineOf": on, "hide": []}, {"lineOf": on, "hide": [9]}, {"lineOf": [0] * len(rows), "hide": [0]}, {"lineOf": on, "hide": [True]}, []]
+    for t in bad:
+        try:
+            validate({**good, "lineTest": t})
+        except refused:
+            continue
+        raise AssertionError(f"not refused: {str(t)[:60]}")
+    first = [v == 0 for v in on]
+    for more in ({"ipUse": first}, {"chargeability": None}):  # the only line with a chargeability; none at all
+        try:
+            validate({**good, "lineTest": {"lineOf": on, "hide": [0]}, **more})
+        except refused:
+            continue
+        raise AssertionError(f"not refused: {list(more)}")
+
+
+def test_line_test_request():
+    """The checks of the request alone, and the memory: the test holds a copy of the matrix without the hidden line. No solve."""
+    from fastapi import HTTPException
+    from app.main import _validate_dcip3d
+    rows, chain = _readings(False)
+    on = [LINES_Y.index(r[1]) for r in rows]
+    base = {**_req(rows, chain), "ipUncertainty": {"percent": 3, "floor": 0.5}}
+    _check_line_test(rows, on, base, np.full(len(rows), 5.0), _validate_dcip3d, HTTPException)
+    shares, rule = [], D.memory_need  # a survey this small peaks in the factorization, so the share is what can be seen
+    D.memory_need = lambda *a: (shares.append(a[4]), rule(*a))[1]
+    try:
+        for more in ({}, {"lineTest": {"lineOf": on, "hide": [0, 1]}}):
+            assert D.plan({**base, "chargeability": [5.0] * len(rows), **more}, 4e9)["ok"]
+    finally:
+        D.memory_need = rule
+    assert shares[0] == 0 and abs(shares[-1] - max(np.mean([v != k for v in on]) for k in (0, 1))) < 1e-12, shares
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_") and callable(fn):

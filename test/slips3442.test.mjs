@@ -22,7 +22,7 @@ test("#3442 (3) (7) (8) (9) wording and stale messages", () => {
   assert.match(g, /const about = \(e\) => \(e && typeof e === "object" && String\(e\.text \|\| ""\)\.includes\(`"\$\{key\}"`\) \? null : e\);\s+setXyzError\(about\); setError\(about\);/);
   assert.match(g, /Point surveys and rasters are not cut down\./);
   const d = rd("../src/components/DcipPanel.jsx");
-  assert.match(d, /Choose the columns for A, M and the apparent resistivity in the lists above\./); assert.doesNotMatch(d, /columns below\./);
+  assert.match(d, /Choose the A, M and apparent resistivity columns above\./); assert.doesNotMatch(d, /columns below\./);
   const m = rd("../src/components/MtSoundingsPane.jsx");
   assert.match(m, /try a DC \/ IP line table in the DC \/ IP pane\./);
 });

@@ -37,6 +37,7 @@ half the fill of the default and a 3.4x faster factorization on the Woodjam mesh
 factorized as SimPEG does by default (bfgsH0): with SuperLU that alone took over 20 minutes on Woodjam; a Jacobi
 preconditioner (UpdatePreconditioner) is used instead, as in 2D.
 """
+import gc
 import math
 import time
 
@@ -326,6 +327,10 @@ def plan(req, cap_bytes, ram_budget_bytes=None, limits=None):
     # sensitivities: seconds, not iterations' worth of solves
     seconds = it * (min(max_iter, 8) + 2) + 15
     used = np.asarray(req["ipUse"], dtype=bool) if ip and req.get("ipUse") is not None else np.ones(1, dtype=bool)
+    test = req.get("lineTest")
+    if ip and test:  # #6112 — the largest copy the test holds: the readings used, less the hidden line's
+        on = np.asarray(test["lineOf"])
+        used = max((used & (on != k) for k in test["hide"]), key=np.count_nonzero)
     ip_part = 0.0 if used.all() else float(used.mean())
     j_bytes, ram = memory_need(n_data, n_act, mesh.n_nodes, len(elec), ip_part)
     reasons, limit = [], None
@@ -447,6 +452,30 @@ def smoothing_metres(req):
 # place that converts
 def length_scales(mesh, metres):
     return {f"length_scale_{k}": metres / float(mesh.edge_lengths.min()) for k in "xyz"}
+
+
+# TASKS.csv #6112 — how well the other lines give a line's chargeability back: it is left out, the rest is inverted again on the same resistivity (every
+# reading of it kept), and the line is predicted. test: { lineOf: each reading's line, in the request's order, hide: the lines left out, one at a time, cut: the
+# support from which a block counts as seen }. The highest block is looked for in the same blocks every time: those the whole survey sees. No model is returned.
+def line_test(test, ip_fit, keep, order, back, whole, dc_pred, centres, support, seconds):
+    on, seen = np.asarray(test["lineOf"])[order], support >= float(test.get("cut") or 0)
+    if not seen.any():
+        seen = np.ones(len(support), dtype=bool)
+    t0 = time.time()
+
+    def top(m):
+        k = np.flatnonzero(seen)[np.argmax(m[seen])]
+        return [round(float(v), 2) for v in centres[k]] + [float(m[k]) * 1000]
+    lines = []
+    for k in test["hide"]:
+        used = keep & (on != k)
+        m, hist, _, _, p, phi = ip_fit(used)
+        gc.collect()  # the copy of the matrix without this line, before the next one
+        lines.append({"line": int(k), "predicted": [float(v) * 1000 if hid else None for v, hid in zip(p[back], (keep & (on == k))[back])],
+                      "phi_d": phi, "target": float(used.sum()), "iterations": len(hist), "top": top(m)})
+    m, p, phi = whole
+    return {"kind": "dcip3dLineTest", "dcPredicted": dc_pred[back].tolist(), "predicted": (p[back] * 1000).tolist(), "phi_d": phi, "target": float(keep.sum()), "top": top(m), "lines": lines,
+            "seconds": seconds + time.time() - t0}
 
 
 def run_job(req, progress, cap_bytes=None):
@@ -628,20 +657,26 @@ def run_job(req, progress, cap_bytes=None):
         G_ip = np.negative(J, out=J)
         G_ip /= pred[:, None]
         sim._J = sim._Jkey = sim._E = sim._Ekey = None
-        ip_sim = _linear_class()(G=G_ip if ip_keep.all() else G_ip[ip_keep], model_map=maps.IdentityMap(nP=n_act))
-        ip_data = sdata.Data(ip_sim.survey, dobs=eta_obs[ip_keep], standard_deviation=ip_std[ip_keep])
-        ip_reg = regularization.WeightedLeastSquares(mesh, active_cells=active, mapping=maps.IdentityMap(nP=n_act), **scales)
-        ip_opt = optimization.ProjectedGNCG(maxIter=max_iter, lower=0.0, upper=1.0, cg_maxiter=10, cg_atol=1e-3, cg_rtol=0.0)
+
+        def ip_fit(keep):
+            """The chargeability from the readings in keep -> model, history, how it was chosen, a model of zero (#5986), every reading predicted, the misfit of those kept."""
+            ip_sim = _linear_class()(G=G_ip if keep.all() else G_ip[keep], model_map=maps.IdentityMap(nP=n_act))
+            ip_data = sdata.Data(ip_sim.survey, dobs=eta_obs[keep], standard_deviation=ip_std[keep])
+            ip_reg = regularization.WeightedLeastSquares(mesh, active_cells=active, mapping=maps.IdentityMap(nP=n_act), **scales)
+            ip_opt = optimization.ProjectedGNCG(maxIter=max_iter, lower=0.0, upper=1.0, cg_maxiter=10, cg_atol=1e-3, cg_rtol=0.0)
+            null = fit_target.zero_model(eta_obs[keep], ip_std[keep])  # #5986
+            if null and null["readingsZero"]:
+                m, hist, fit = np.zeros(n_act), [], {"how": "zero"}
+            else:
+                m, hist, fit = inv_run(data_misfit.L2DataMisfit(data=ip_data, simulation=ip_sim), ip_reg, ip_opt, np.full(n_act, 1e-3), "ip", float(keep.sum()),
+                                       phi_fn=lambda mm: float(np.sum(((eta_obs[keep] - ip_sim.dpred(mm)) / ip_std[keep]) ** 2)),
+                                       opt_factory=lambda: optimization.ProjectedGNCG(maxIter=1, lower=0.0, upper=1.0, cg_maxiter=10, cg_atol=1e-3, cg_rtol=0.0))
+            p = G_ip @ m  # every reading, used or not (an unused one's prediction is still shown)
+            return m, hist, fit, null, p, float(np.sum((((eta_obs - p) / ip_std)[keep]) ** 2))
         n_ip = int(ip_keep.sum())
-        null = fit_target.zero_model(eta_obs[ip_keep], ip_std[ip_keep])  # #5986
-        if null and null["readingsZero"]:
-            m_ip, hist_ip, fit_ip = np.zeros(n_act), [], {"how": "zero"}
-        else:
-            m_ip, hist_ip, fit_ip = inv_run(data_misfit.L2DataMisfit(data=ip_data, simulation=ip_sim), ip_reg, ip_opt, np.full(n_act, 1e-3), "ip", float(n_ip),
-                                            phi_fn=lambda mm: float(np.sum(((eta_obs[ip_keep] - ip_sim.dpred(mm)) / ip_std[ip_keep]) ** 2)),
-                                            opt_factory=lambda: optimization.ProjectedGNCG(maxIter=1, lower=0.0, upper=1.0, cg_maxiter=10, cg_atol=1e-3, cg_rtol=0.0))
-        ip_pred = G_ip @ m_ip  # every reading, used or not (an unused one's prediction is still shown)
-        ip_phi = float(np.sum((((eta_obs - ip_pred) / ip_std)[ip_keep]) ** 2))
+        m_ip, hist_ip, fit_ip, null, ip_pred, ip_phi = ip_fit(ip_keep)
+        if req.get("lineTest"):
+            return line_test(req["lineTest"], ip_fit, ip_keep, order, back, (m_ip, ip_pred, ip_phi), pred, mesh.cell_centers[active], sens if sens_ip is None else sens_ip, time.time() - t0)
         out_ip = {"model": m_ip, "predicted": (ip_pred[back] * 1000).tolist(), "phi_d": ip_phi, "target": float(n_ip), "readingsUsed": n_ip, "reachedTarget": ip_phi <= 1.05 * n_ip, "iterations": len(hist_ip),
                   "history": hist_ip, "standardDeviation": (ip_std[back] * 1000).tolist(), "fitChoice": fit_ip, **({"zeroModel": null} if null else {})}
 

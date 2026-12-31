@@ -85,7 +85,7 @@ export default function Dcip3dPanel() {
     if (!(num(val("pct", first.pct)) > 0) && !(num(val("floor", first.floor)) > 0)) list.push({ text: tr("Enter the resistivity uncertainty (%, floor)."), to: { card: err, need: "rho" } });
     if (withIp && !(num(val("ipPct", first.ipPct)) > 0) && !(num(val("ipFloor", first.ipFloor)) > 0)) list.push({ text: phaseIp ? tr("Enter the IP phase uncertainty (%, floor mrad).") : tr("Enter the chargeability uncertainty (%, floor mV/V)."), to: { card: err, need: "ip" } });
     if (!(num(val("core", sug.core)) >= 5)) list.push({ text: tr("Cell size: at least 5 m."), to: { card: "lines", need: "mesh" } });
-    if (gfModes.length > 1) list.push({ text: tr("The lines' apparent resistivity differs (flat-ground or draped, in each line's options). Make them match, or leave one out."), to: { card: "lines", need: "lines" } }); // #929
+    if (gfModes.length > 1) list.push({ text: tr("The lines' apparent resistivity differs (flat-ground or draped, in each line's options). Match them, or leave one out."), to: { card: "lines", need: "lines" } }); // #929
     return list;
   };
   const stopped = useStopped("dcip3d", { quiet: running, failed: jobFailed(job, "lines"), reasons: problems });
@@ -174,7 +174,7 @@ export default function Dcip3dPanel() {
         sizeStep({ plan, ready: !!shown, note: plan && fellBackNote(plan), estimate, running }),
       ].filter(Boolean)}
       needsMetres action={runAction({ plan, estimate, run, running })}
-      result={shown ? { key: shown.key, body: <Dcip3dCard run={shown} said={msg?.key === shown.key ? msg : null} onFit={(field) => setAt((a) => ({ ...a, tab: "fit", field, reading: null }))} /> } : null}
+      result={shown ? { key: shown.key, body: <Dcip3dCard run={shown} said={msg?.key === shown.key ? msg : null} onFit={(field) => setAt((a) => ({ ...a, tab: "fit", field, reading: null }))} onTest={() => setAt((a) => ({ ...a, tab: "test" }))} /> } : null}
       after={stopButton(running, job)}
       fineTune={/* TASKS.csv #4089 — the settings with a filled-in answer */
       <><AdvancedFold summary={tr("Fine-tune…")} data-fine-tune="dcip3d" changes={changedOf([...(askErr ? [] : [["Uncertainty", `${o.pct}|${o.floor}`, "|"]]), ...(withIp && !askErr ? [["IP uncertainty", `${o.ipPct}|${o.ipFloor}`, "|"]] : []), ["Support cut-off", Number(o.cutoff), SEEN]])} note={askErr ? tr("Support cut-off") : tr("uncertainty, support")}>

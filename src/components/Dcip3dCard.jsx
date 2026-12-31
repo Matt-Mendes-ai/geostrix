@@ -8,6 +8,8 @@ import { requestModuleAction } from "../lib/menuRequests.js";
 import { currentLanguage, t as tr } from "../lib/i18n.js";
 import MoreFold from "./MoreFold.jsx";
 import OuterCells from "./InversionOuter.jsx"; // TASKS.csv #6084
+import { hasLineTest, lineTestOf } from "../lib/dcip3dLineTest.js"; // TASKS.csv #6112
+import { notRun, testName } from "./Dcip3dLineTest.jsx";
 
 export const RESULT = "dcip3d.result"; // what the main area shows, per project: { key: the run, tab, field, area, reading, zoom }
 export const propertyName = (model) => (/^dc/.test(model.method) ? tr("Resistivity") : /phase/i.test(model.property || "") ? tr("IP phase") : tr("Chargeability"));
@@ -20,14 +22,16 @@ const word = (f) => (f.state === "reached" ? tr("Reached") : f.state === "stoppe
 const poorCount = (model) => { const d = readingsOf(model); return d ? poorOf(d).length : null; };
 
 // run: dcip3dReadings.js savedRuns; onFit(field): opens the data fit; said: what the run itself said ({ hint, left, notes, more, text }), while the project is open
-export default function Dcip3dCard({ run, onFit, said = null }) {
+export default function Dcip3dCard({ run, onFit, onTest, said = null }) {
   const cols = ["dc", "ip"].filter((k) => run[k]).map((k) => ({ k, model: run[k], fit: fitOf(run.params, k === "ip"), poor: poorCount(run[k]) })), rests = cols.some((c) => c.fit?.rests);
   const row = (head, cell) => <tr><th scope="row">{head}</th>{cols.map((c) => <td key={c.k}>{cell(c)}</td>)}</tr>;
+  const test = hasLineTest(run) ? lineTestOf(run.ip) : undefined; // null: not run
   return (<>
     <div className="d3-card-in"><table className="d3-card"><thead><tr><td />{cols.map((c) => <th key={c.k} scope="col">{propertyName(c.model)}</th>)}</tr></thead><tbody>
       {row(<>{fitWord()}<small>{tr("× the target")}</small></>, ({ fit }) => (fit ? <><b className={fit.state === "reached" ? "" : "d3-off"} dir="ltr">{fit.x.toFixed(2)}×</b><small className={fit.state === "reached" ? "d3-ok" : "d3-off"}>{word(fit)}</small></> : "–"))}
       {row(tr("Readings"), ({ fit }) => (fit ? fit.readings.toLocaleString() : "–"))}
       {row(tr("Over 3 errors"), ({ k, poor }) => (poor == null ? "–" : poor ? <button type="button" data-btn-own="" className="sp-link" onClick={() => onFit(k)}>{poor.toLocaleString()}</button> : 0))}
+      {test !== undefined && row(testName(), ({ k }) => (k === "dc" ? "–" : <button type="button" data-btn-own="" className="sp-link" onClick={onTest} disabled={!readingsOf(run.ip)}>{test ? tr("{n} of {m} predicted", { n: test.passed, m: test.lines.length }) : notRun()}</button>))}
     </tbody></table></div>
     <OuterCells className="cp-note" />
     {(said?.hint || rests) && <div className="cp-warn">{[said?.hint, rests && tr("The chargeability rests on a resistivity model that did not fit.")].filter(Boolean).join(" ")}</div>}

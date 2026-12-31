@@ -21,7 +21,7 @@ test("#3812 a 3D UBC mesh is told where it goes; the pane says where a 3D model 
   assert.match(p, /import it under 3D Modelling › Block models › Import\. This reads one 2D line\./);
   assert.match(p, /One 2D line only\. A UBC 3D mesh goes to Block models/);
   hasKeys(['"{name}" is a 3D UBC mesh ({nx} × {ny} × {nz} cells): import it under 3D Modelling › Block models › Import. This reads one 2D line.',
-    "One 2D line only. A UBC 3D mesh goes to Block models; a cloud of apparent values (X Y Z value) to Point survey."]);
+    "One 2D line only. A UBC 3D mesh goes to Block models, apparent values (X Y Z value) to Point survey."]);
 });
 
 test("#3813 the notice names the route this project can use; a repeat evaluation replaces its layer", () => {

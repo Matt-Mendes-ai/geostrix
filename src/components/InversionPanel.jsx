@@ -65,7 +65,7 @@ import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 G4 — '0,05' an
 import { stationCoverage, coverageCount } from "../lib/stationCoverage.js"; // TASKS.csv #4104 — one station count, the plan's when it has one
 
 const METHODS = {
-  mag: { label: "Magnetics (TMI)", unit: "nT", confirm: "These values are the measured total field in nT (not RTP, not a derivative). Over a larger area, Remove base level > Subtract the IGRF field takes the computed IGRF-14 out first.", property: "susceptibility (SI)", contrastLabel: "Susceptibility (SI)" },
+  mag: { label: "Magnetics (TMI)", unit: "nT", confirm: "Measured total field in nT (not RTP, not a derivative). Over a larger area, Remove base level > Subtract the IGRF field takes the computed IGRF-14 out first.", property: "susceptibility (SI)", contrastLabel: "Susceptibility (SI)" },
   grav: { label: "Gravity (gz)", unit: "mGal", confirm: "These values are Bouguer/residual gravity in mGal, positive over dense rock (terrain-corrected, regional removed).", property: "density contrast (g/cc)", contrastLabel: "Density contrast (g/cc)" },
 };
 
@@ -217,7 +217,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
   // TASKS.csv #2238 (review #2174) — with the CRS not set, project.epsg is the placeholder (BC UTM 9N): IGRF and the grid convergence were computed
   // for a spot in the Pacific (32,624 nT, +20.5°) instead of the Yilgarn (56,906 nT, -62.7°). Both need the survey's real location.
   const crsUnset = project?.crsSet === false, noCrs = needsCrsText(project); // noCrs: TASKS.csv #5304, on a mine grid
-  const igrfNo = noCrs || (crsUnset ? tr("IGRF needs the survey's real location: set the project CRS in the status bar.") : null);
+  const igrfNo = noCrs || (crsUnset ? tr("IGRF needs the project CRS: set it in the status bar.") : null);
   // TASKS.csv #1589 (review #1497, Lawyers) — how much of the survey the terrain covers, said BEFORE Estimate (the review found out
   // after: '275 station(s) fell outside the terrain'); and a ground surface from the stations' own elevations when there is none
   // TASKS.csv #4104 — every station counted (it sampled ~2,000 and called 99.95 % "every station"), the plan's count preferred once it has one
@@ -395,7 +395,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
     const d = decimalYear(field.date);
     const range = igrfYearRange(); // #2563 — refused here, with the date as typed
     if (Number.isFinite(d) && (d < range.first || d > range.last)) { setIgrfMsg({ ok: false, text: tr("IGRF-14 covers {first} to {last}; {date} is outside it.", { first: range.first, last: range.last, date: field.date }) }); return; }
-    if (!Number.isFinite(d)) { setIgrfMsg({ ok: false, text: tr("Enter the survey date first — the field changes by tens of nT per year.") }); return; }
+    if (!Number.isFinite(d)) { setIgrfMsg({ ok: false, text: tr("Enter the survey date first: the field changes every year.") }); return; }
     const cx = xs.reduce((a, b) => a + b, 0) / xs.length, cy = ys.reduce((a, b) => a + b, 0) / ys.length;
     const ll = await toLonLat(cx, cy, project.epsg);
     if (!ll) { setIgrfMsg({ ok: false, text: tr("Can't convert EPSG:{epsg} to longitude/latitude for IGRF.", { epsg: project.epsg }) }); return; }
@@ -590,9 +590,9 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
   // what an inversion still needs (TASKS.csv #1429: the terrain was found missing only after Estimate); with nothing missing the Survey card says it
   const needs = engine?.available && (!allRows.length || !counts.usable.length || !terrain) && (
     <div className="tl-card" aria-label={tr("What an inversion needs")}>
-      <div>{!allRows.length ? "○ " + tr("Survey: none yet (Geophysics › Point survey: x, y, z and the value per station).")
+      <div>{!allRows.length ? "○ " + tr("Survey: none yet (Geophysics › Point survey: x, y, z, value).")
         : counts.n === 1 && !counts.skipped.length ? "✓ " + tr("Survey: {n} reading(s) loaded.", { n: counts.total.toLocaleString() })
-        : !counts.usable.length ? "○ " + tr("{k} survey(s) loaded, none of them measured total magnetic field or Bouguer gravity, the two inverted here.", { k: counts.n })
+        : !counts.usable.length ? "○ " + tr("{k} survey(s) loaded, none measured total magnetic field or Bouguer gravity, the two inverted here.", { k: counts.n })
         : "✓ " + tr("{k} survey(s) loaded; {u} can be inverted (magnetic or gravity): {list}.", { k: counts.n, u: counts.usable.length, list: counts.usable.slice(0, 3).map((x) => `${x.key} (${x.count.toLocaleString()})`).join(", ") + (counts.usable.length > 3 ? "…" : "") })}</div>
       <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
         <span>{terrain ? "✓ " + tr("Terrain: {name}.", { name: terrain.name || tr("loaded") }) : "○ " + tr("Terrain: none yet.")}</span>
@@ -624,7 +624,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
       options={[["", tr("— choose one —")], ...surveys.map((sv) => [sv, tr("{sv} ({n} stations)", { sv, n: allRows.filter((r) => (r._src || tr("(unnamed import)")) === sv).length.toLocaleString() })])]} />}
     {stepsShown && <><Segmented label={null} name={tr("Survey type")} fill options={Object.entries(METHODS).map(([k, m]) => [k, tr(m.label)])} value={method} onChange={(k) => { setMethod(k); setConfirmed(false); setPlan(null); }} />
     {methodClash && <div style={{ ...small, color: "var(--color-danger-fg)" }}>{tr("\"{survey}\" is labelled {label}: invert it as {label}, or change its label under Point survey first.", { survey: activeSurvey, label: tr(SURVEY_METHODS[labelled]?.label || labelled) })}</div>}
-    {M && <label className="cp-tick" title={tr(M.confirm)}><input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} /><span>{method === "mag" ? tr("These values are the measured total field in nT (not RTP, not a derivative).") : tr(M.confirm)}</span></label>}
+    {M && <label className="cp-tick" title={tr(M.confirm)}><input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} /><span>{method === "mag" ? tr("Measured total field in nT (not RTP, not a derivative).") : tr(M.confirm)}</span></label>}
     <div className="tl-two">
       {!planned.on && surveyRowsAll.length > 0 && <PickBox label={tr("Area")} value={area.mode} onChange={(v) => setArea((p) => ({ ...p, mode: v }))} /* TASKS.csv #4250 — the area to invert */
         options={[["all", tr("Whole survey")], ...((collars || []).length || area.mode === "holes" ? [["holes", tr("Holes + margin")]] : []), ["typed", tr("Typed corners")]]} />}
@@ -655,7 +655,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
     </div>
     {(zMode === "sensor" || zMode === "ground") && zDatum !== "same" && <div style={{ ...small, color: "var(--color-danger-fg)" }}>{tr("Heights and terrain on different datums shift every clearance by the geoid height (15-20 m here): compare with the contractor's survey height.")}</div>}
     {rows.length > 0 && (!terrain // TASKS.csv #1589
-      ? <div className="cp-warn">{tr("No terrain yet: an inversion needs one to know which cells are underground.")}</div>
+      ? <div className="cp-warn">{tr("No terrain yet: an inversion needs one to tell ground from air.")}</div>
       : covered?.outside > 0 && <div className={covered.outside > 0.1 * covered.total ? "cp-warn" : "cp-note"}>{tr("{n} of {total} stations outside the terrain would be left out.", { n: covered.outside.toLocaleString(), total: covered.total.toLocaleString() }) /* #2247; #4104: 'every' only when none is outside, and the plan's own count */}</div>)}
     {rows.length > 0 && lowTerrain && !ownGroundShown && <button className="gs-btn gs-btn--block" style={{ marginBottom: 0 }} onClick={groundFromStations}>{fromStations}</button>}
     {(groundNote || ownGroundShown) && <div className="cp-note">{groundNote}{" "}{ownGroundShown && <button data-btn-own="" className="sp-link" type="button" onClick={groundToProject}>{tr("Make it the project's terrain…")}</button>}</div>}{/* #2638 */}
@@ -687,7 +687,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
     </div>
   );
   const cellHint = coreHint && !mesh.coreCell && (<div className="cp-note">
-    {coreHint.lineSpacing && <>{tr("Readings {s} m apart, lines {l} m: the core cell is a quarter of the line spacing ({c} m) and readings are thinned to it.", { s: spacing.toFixed(spacing < 10 ? 1 : 0), l: Math.round(coreHint.lineSpacing), c: coreHint.cell })}{" "}</>}{/* #1590 */}
+    {coreHint.lineSpacing && <>{tr("Readings {s} m apart, lines {l} m: core cell a quarter of the line spacing ({c} m), readings thinned to it.", { s: spacing.toFixed(spacing < 10 ? 1 : 0), l: Math.round(coreHint.lineSpacing), c: coreHint.cell })}{" "}</>}{/* #1590 */}
     <button data-btn-own="" className="sp-link" type="button" onClick={() => { setMesh((p) => ({ ...p, coreCell: String(coreHint.cell) })); if (coreHint.lineSpacing && !(num(thin) > 0)) setThin(String(coreHint.cell)); }}>{coreHint.lineSpacing ? tr("≈ quarter line spacing") : tr("≈ half spacing")}</button>
   </div>);
   const fitCard = (<>
@@ -904,7 +904,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
               {method === "mag" && noCrs && <div className="cp-warn" data-needs-crs="">{noCrs}</div>}{needs}{noSurvey}
               {/* TASKS.csv #1151 — a derivative, a filtered product or another method is not the field this tool inverts */}
               {activeSurvey && geophysSurveys?.[activeSurvey]?.method && !methodIsInvertible(geophysSurveys[activeSurvey].method) && (
-                <div className="tl-caution">{tr("\"{survey}\" is labelled {label}. Only measured total magnetic field and Bouguer gravity are inverted: never a derivative, a filtered product or another method.", { survey: activeSurvey, label: tr(SURVEY_METHODS[geophysSurveys[activeSurvey].method].label) })}</div>
+                <div className="tl-caution">{tr("\"{survey}\" is labelled {label}. Only measured total magnetic field and Bouguer gravity are inverted, never a derivative or filtered product.", { survey: activeSurvey, label: tr(SURVEY_METHODS[geophysSurveys[activeSurvey].method].label) })}</div>
               )}
             </>}
             steps={[
@@ -951,7 +951,7 @@ function FitView({ last, method, mapSize = 78 }) {
           const name = `${tr("Planned grid")}: ${tr("predicted")} ${method === "grav" ? "gz" : "TMI"}`;
           const add = () => { const pts = st.map((s, i) => ({ x: s[0], y: s[1], z: s[2], value: pred[i], _src: name, line: `L${Math.round(s[0])}` })); setLayers((l) => ({ ...l, geophys_pts: replaceSurveyPoints(l.geophys_pts, pts).rows })); updateGeophysSurvey(name, { method: method === "grav" ? "grav" : "mag", units: SM[method === "grav" ? "grav" : "mag"].units, predicted: true }); setAddedPlanned(true); };
           return (<div style={small}>
-            {tr("Predicted anomaly over the {n} planned stations: {lo} to {hi} {unit} (peak-to-peak {pp} {unit}). Worth walking if clearly above the noise.", { n: st.length.toLocaleString(), lo: Number.isFinite(lo) ? lo.toFixed(1) : "—", hi: Number.isFinite(hi) ? hi.toFixed(1) : "—", pp: Number.isFinite(hi - lo) ? (hi - lo).toFixed(1) : "—", unit })}
+            {tr("Predicted anomaly over the {n} planned stations: {lo} to {hi} {unit} (peak-to-peak {pp} {unit}). Worth walking if clearly above noise.", { n: st.length.toLocaleString(), lo: Number.isFinite(lo) ? lo.toFixed(1) : "—", hi: Number.isFinite(hi) ? hi.toFixed(1) : "—", pp: Number.isFinite(hi - lo) ? (hi - lo).toFixed(1) : "—", unit })}
             {" "}<button className="gs-btn gs-btn--sm" onClick={add} disabled={addedPlanned}>{addedPlanned ? tr("Added ✓") : tr("Add the predicted anomaly as a survey")}</button>
           </div>);
         })()}
@@ -986,7 +986,7 @@ function FitView({ last, method, mapSize = 78 }) {
         <MisfitChart history={result.history} target={result.target} />
       </div></div>
       <PointMaps stations={st} observed={obs} predicted={result.predicted} std={std} unit={unit} size={mapSize} />
-      <div style={{ ...small, marginTop: 6 }}>{tr("Added to Block models as \"{property}\". {v}. No volume or tonnage is computed from it.", { property: resultToVoxelModel({ ...result, cells: { value: [], x: [], y: [], z: [], dx: [], dy: [], dz: [], support: [] } }, { surveyName: "" }).property, v: result.magModel === "vector" ? tr("One vector model of many that fit: amplitude in each cell, with its own direction; depth is weakly resolved") : result.style === "compact" ? tr("One compact model of many that fit: it assumes a few sharp-edged bodies, tighter than the smooth model, and peaks can overshoot; compare the two") : tr("One smooth model of many that fit: amplitudes are underestimated and bodies smeared with depth") })}</div>
+      <div style={{ ...small, marginTop: 6 }}>{tr("Added to Block models as \"{property}\". {v}. No volume or tonnage is computed from it.", { property: resultToVoxelModel({ ...result, cells: { value: [], x: [], y: [], z: [], dx: [], dy: [], dz: [], support: [] } }, { surveyName: "" }).property, v: result.magModel === "vector" ? tr("One vector model of many that fit: each cell has its own amplitude and direction; depth is weakly resolved") : result.style === "compact" ? tr("One compact model of many that fit: it assumes a few sharp-edged bodies and peaks can overshoot; compare with the smooth one") : tr("One smooth model of many that fit: amplitudes underestimated, bodies smeared with depth") })}</div>
     </div>
   );
 }
@@ -997,7 +997,7 @@ function GeoModelFit({ run, rmsObserved, geo, unit }) {
   const left = rmsObserved > 0 && Number.isFinite(run.rmsResidual) ? run.rmsResidual / rmsObserved : null;
   return (
     <>
-      <div role="status" style={{ ...small, color: "var(--color-text-secondary)" }}>{tr("RMS about the mean {v} {unit}; after the model and a base level of {v2} {unit}: {v3} {unit}{v4}{v5}.{v6} A good fit does not prove the model; a poor one disproves it.", { v: rmsObserved?.toFixed(2), unit, v2: run.baseLevel?.toFixed(2), v3: run.rmsResidual?.toFixed(2), v4: left != null ? tr(" ({v}% of it)", { v: Math.round(100 * left) }) : "", v5: Number.isFinite(run.correlation) ? tr("; correlation between the data and the model's response {correlation}", { correlation: run.correlation.toFixed(2) }) : "", v6: left != null && (left < 0.5 ? tr(" The model explains most of the anomaly with these properties.") : left < 0.9 ? tr(" The model explains part of the anomaly.") : left <= 1.02 ? tr(" The model explains almost none of the anomaly.") : tr(" WORSE than with no model: its anomaly is in the wrong place or far too strong.")) })}</div>
+      <div role="status" style={{ ...small, color: "var(--color-text-secondary)" }}>{tr("RMS about the mean {v} {unit}; after the model and a base level of {v2} {unit}: {v3} {unit}{v4}{v5}.{v6} A good fit does not prove the model; a poor one disproves it.", { v: rmsObserved?.toFixed(2), unit, v2: run.baseLevel?.toFixed(2), v3: run.rmsResidual?.toFixed(2), v4: left != null ? tr(" ({v}% of it)", { v: Math.round(100 * left) }) : "", v5: Number.isFinite(run.correlation) ? tr("; correlation between the data and the model's response {correlation}", { correlation: run.correlation.toFixed(2) }) : "", v6: left != null && (left < 0.5 ? tr(" The model explains most of the anomaly with these properties.") : left < 0.9 ? tr(" The model explains part of the anomaly.") : left <= 1.02 ? tr(" The model explains almost none of the anomaly.") : tr(" WORSE than no model: the anomaly is misplaced or far too strong.")) })}</div>
       {geo && <div style={small}>{tr("{modelName}: {v}; background {background}. {cells} mesh cells carry the model.", { modelName: geo.modelName, v: geo.units.map((u) => u.left ? tr("{unit} (left out)", { unit: u.label }) : tr("{unit} {value} (contrast {contrast})", { unit: u.label, value: u.value, contrast: (u.contrast >= 0 ? "+" : "") + +u.contrast.toPrecision(3) })).join(", "), background: geo.background, cells: run.modelCells.toLocaleString() })}</div>}
       {run.sampled && <div role="status" style={small}>{tr("Too many blocks to lay exactly: sampled, so approximate.") /* #5492 */}</div>}
       {Object.entries(modelLostShares(run)).map(([cause, v]) => (

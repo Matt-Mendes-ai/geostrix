@@ -46,7 +46,8 @@ export function readingsOf(model) {
 // the electrodes in another coordinate system (projectReproject.js)
 export function moveReadings(p, xy) {
   const x = b64ToF32(p.x), y = b64ToF32(p.y), pts = Array.from(x, (dx, i) => xy(p.base[0] + dx, p.base[1] + y[i])), base = [pts[0][0], pts[0][1], p.base[2]];
-  return { ...p, base, x: f32ToB64(pts.map((q) => q[0] - base[0])), y: f32ToB64(pts.map((q) => q[1] - base[1])) };
+  const t = p.lineTest, there = (q) => (Array.isArray(q) ? [...xy(q[0], q[1]), ...q.slice(2)] : q); // #6112
+  return { ...p, base, x: f32ToB64(pts.map((q) => q[0] - base[0])), y: f32ToB64(pts.map((q) => q[1] - base[1])), ...(Array.isArray(t?.lines) ? { lineTest: { ...t, top: there(t.top), lines: t.lines.map((l) => ({ ...l, top: there(l.top) })) } } : {}) };
 }
 
 export const labelOf = (d, i) => (d.lines && d.names[d.lines[i]] ? `${d.names[d.lines[i]]} · ${d.rows[i]}` : String(d.rows[i]));

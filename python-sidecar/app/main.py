@@ -404,6 +404,15 @@ def _validate_dcip3d(req):
     u_ip = req.get("ipUse")
     if u_ip is not None and (not isinstance(u_ip, list) or len(u_ip) != len(r) or not all(isinstance(v, bool) for v in u_ip) or not any(u_ip)):
         raise HTTPException(400, "ipUse must hold true / false per reading, with at least one true.")
+    t = req.get("lineTest")  # TASKS.csv #6112 — optional: each line's chargeability left out in turn (dcip3d.py line_test)
+    if t is not None:
+        on, hide = (t.get("lineOf"), t.get("hide")) if isinstance(t, dict) else (None, None)
+        whole = lambda v: isinstance(v, list) and all(isinstance(k, int) and not isinstance(k, bool) for k in v)
+        if ch is None or not whole(on) or len(on) != len(r) or not whole(hide) or not hide or len(hide) > len(set(on)) or not isinstance(t.get("cut", 0), (int, float)):
+            raise HTTPException(400, "lineTest needs a chargeability, one line number per reading (lineOf) and the lines to hide.")
+        used = [k for i, k in enumerate(on) if u_ip is None or u_ip[i]]
+        if any(set(used) <= {k} or k not in set(used) for k in hide):
+            raise HTTPException(400, "lineTest: a hidden line needs chargeability readings, on it and on another line.")
 
 
 # TASKS.csv #1985 — Euler deconvolution of a grid / equivalent-source gridding of a point survey (Harmonica, app/geophys/pfields.py)

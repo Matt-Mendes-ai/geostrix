@@ -1520,7 +1520,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     const cols = guessGeophysColumns(sn.headers);
     openPick(pick, { fileName: file.name, columns: sn.headers, rows: sn.sample, source: "csv", xCol: cols.x, yCol: cols.y, zCol: cols.z, valueCol: cols.value, lineCol: cols.line, fidCol: cols.fid, labelCol: cols.label, ...cleaningDefaults(sn.headers),
       stream: { file, delimiter: sn.delimiter, headers: sn.headers, skipLines: sn.headerLine + 1, estimate, keepEvery } });
-    setError({ info: true, text: tr("\"{name}\" is {v} MB, about {rows} readings: too big to read whole. Choose what to keep below, then Import.", { name: file.name, v: (file.size / 1e6).toFixed(0), rows: estimate.toLocaleString() }) });
+    setError({ info: true, text: tr("\"{name}\" is {v} MB, about {rows} readings: too big to read whole. Choose what to keep, then Import.", { name: file.name, v: (file.size / 1e6).toFixed(0), rows: estimate.toLocaleString() }) });
   };
   // TASKS.csv #5439 — the read under way, stopped when its picker goes (Cancel, or another file): Cancel closed the picker and the survey was imported all the same
   const streamRead = keptRef(shownScope(), "geophys.stream"); // { file, stop }; #5483
@@ -1528,7 +1528,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
   const confirmStreamed = async () => {
     const p = xyzPending, st = p.stream;
     const pValue = valueColOrChannel(p.valueCol, p.channels, p.channelPick); // #4619 — the first ticked channel when no Value is picked
-    if (!p.xCol || !p.yCol || !pValue) { setXyzError({ info: false, text: tr("Pick an X, Y, and Value column before importing.") }); return; }
+    if (!p.xCol || !p.yCol || !pValue) { setXyzError({ info: false, text: tr("Pick X, Y and Value columns first.") }); return; }
     const keep = [...new Set([p.xCol, p.yCol, p.zCol, pValue, p.lineCol, p.fidCol, p.labelCol, p.sqCol, ...(p.channels || [])].filter(Boolean))]; // channels: #4241
     const label = tr("Reading {name}", { name: p.fileName });
     setXyzPending((q) => (q ? { ...q, streaming: true } : q));
@@ -1558,7 +1558,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     const d = pending.despike ? despikeAlongLines(q.rows, valueOf, lineOf) : { rows: q.rows, dropped: 0 };
     return { rows: d.rows, lowQuality: q.dropped, spikes: d.dropped };
   };
-  const cleaningNote = (c) => (c.lowQuality || c.spikes ? " " + [c.lowQuality ? tr("Dropped {n} reading(s) with signal quality under {q}.", { n: c.lowQuality.toLocaleString(), q: xyzPending?.minQuality ?? 50 }) : "", c.spikes ? tr("Dropped {n} spike(s) more than 6 MAD from the running median along their line.", { n: c.spikes.toLocaleString() }) : ""].filter(Boolean).join(" ") : "");
+  const cleaningNote = (c) => (c.lowQuality || c.spikes ? " " + [c.lowQuality ? tr("Dropped {n} reading(s) with signal quality under {q}.", { n: c.lowQuality.toLocaleString(), q: xyzPending?.minQuality ?? 50 }) : "", c.spikes ? tr("Dropped {n} spike(s) over 6 MAD from the running median along their line.", { n: c.spikes.toLocaleString() }) : ""].filter(Boolean).join(" ") : "");
   const importXYZFile = async (file, pick) => {
     if (!file) return;
     setXyzError(null);
@@ -1573,7 +1573,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         if (headerless) { g.z = columns[2] || ""; g.value = columns[3] || ""; }
         openPick(pick, { fileName: file.name, columns, rows: sample, xCol: gx, yCol: gy, zCol: g.z, valueCol: g.value || onlyValueLeft(columns, [gx, gy, g.z].filter(Boolean), sample), header: gemHeaderInfo(head), headerEpsg: gemHeaderEpsg(head) || geosoftHeaderEpsg(head) /* #2832 */, ...cleaningDefaults(columns), ...xyzChannels(columns, headerless) /* #4241 */,
           stream: { file, kind: "xyz", columns, estimate, keepEvery: suggestKeepEvery(estimate, undefined, (layers.geophys_pts || []).length) } });
-        setXyzError({ info: true, text: tr("\"{name}\" is {v} MB, about {rows} readings: too big to read whole. Choose what to keep below, then Import.", { name: file.name, v: (file.size / 1e6).toFixed(0), rows: estimate.toLocaleString() }) });
+        setXyzError({ info: true, text: tr("\"{name}\" is {v} MB, about {rows} readings: too big to read whole. Choose what to keep, then Import.", { name: file.name, v: (file.size / 1e6).toFixed(0), rows: estimate.toLocaleString() }) });
         return;
       }
       const text = await file.text();
@@ -1617,7 +1617,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       openPick(pick, { fileName: dat.name, columns, rows, source: "csv", xCol: xyGuess(columns, rows).x, yCol: xyGuess(columns, rows).y /* #4233 */, zCol: g.z, valueCol: g.value,
         lineCol: columns.find((c) => /^(line|line_?no|lineno|flight|flight_?line)$/i.test(c)) || "", ...cleaningDefaults(columns),
         ...(big ? { stream: { file: dat, kind: "gdf", layout, columns, estimate, keepEvery: suggestKeepEvery(estimate, undefined, (layers.geophys_pts || []).length) } } : {}) });
-      if (big) setXyzError({ info: true, text: tr("\"{name}\" is {v} MB, about {rows} readings: too big to read whole. Choose what to keep below, then Import.", { name: dat.name, v: (dat.size / 1e6).toFixed(0), rows: estimate.toLocaleString() }) });
+      if (big) setXyzError({ info: true, text: tr("\"{name}\" is {v} MB, about {rows} readings: too big to read whole. Choose what to keep, then Import.", { name: dat.name, v: (dat.size / 1e6).toFixed(0), rows: estimate.toLocaleString() }) });
     } catch (err) {
       return { file: { name: dat?.name || dfn?.name }, error: err };
     }
@@ -1686,7 +1686,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
   };
   const confirmBatchXYZ = async () => {
     const { xCol, yCol, zCol, valueCol, batch } = xyzPending;
-    if (!xCol || !yCol || !valueCol) { setXyzError({ info: false, text: tr("Pick an X, Y, and Value column before importing.") }); return; }
+    if (!xCol || !yCol || !valueCol) { setXyzError({ info: false, text: tr("Pick X, Y and Value columns first.") }); return; }
     const degrees = pickerDegreesState(), unread = degreesText(degrees);
     if (unread) { setXyzError({ info: false, text: unread }); return; } // #5994 — several files at once: asked in the same picker, and the answer was not used
     const { files, gpsFiles, keepEvery } = batch;
@@ -1785,7 +1785,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       clashNote, // #3319
       keepEvery > 1 ? tr("Kept 1 reading in {n}: a short anomaly between kept readings is not shown.", { n: keepEvery }) : "",
       lowQuality ? tr("Dropped {n} reading(s) with signal quality under {q}.", { n: lowQuality.toLocaleString(), q: minQ }) : "", // #1583
-      spikes ? tr("Dropped {n} spike(s) more than 6 MAD from the running median along their line.", { n: spikes.toLocaleString() }) : "",
+      spikes ? tr("Dropped {n} spike(s) over 6 MAD from the running median along their line.", { n: spikes.toLocaleString() }) : "",
       // #1585 — said either way: corrected against which days, or not corrected at all
       bases.length ? tr("Diurnal-corrected {files} of {n} files against their day's base ({used} readings; {left} left out: outside the base coverage, in a gap over a minute or without a time).", { files: dcFiles, n: files.length - failed.length, used: dcUsed.toLocaleString(), left: dcLeft.toLocaleString() }) : "",
       bases.length && noBase.length ? tr("No base for {v}: imported raw.", { v: noBase.join(", ") }) : "",
@@ -1823,7 +1823,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     const parsedRows = withPositionsValue(Array.isArray(streamedRows) ? streamedRows : everyNth(xyzPending.rows, thinBy), valueCol); // #3447 — positions only: every value 0
     if (thinBy > 1) streamNote = `${streamNote || ""}${tr(" Kept 1 in {n} of the file's {seen} readings.", { n: thinBy, seen: xyzPending.rows.length.toLocaleString() })}`;
     if (!xCol || !yCol || !valueCol) {
-      setXyzError({ info: false, text: tr("Pick an X, Y, and Value column before importing.") });
+      setXyzError({ info: false, text: tr("Pick X, Y and Value columns first.") });
       return;
     }
     const degrees = pickerDegreesState(), unread = degreesText(degrees);

@@ -59,7 +59,7 @@ export default function DcipMergePanel() {
     try {
       const est = await runEstimation("block", req.points, req.opts, { onProgress: (f) => setBusy(f), signal: ctrl.signal });
       const cells = betweenLines(unstretchCells(est.cells, req.stretch, kind), samples.points, R);
-      if (!cells.length) { setMsg({ ok: false, text: tr("No blocks: no two lines are within {R} m of each other — try a larger radius.", { R }), to: radiusBox }); return; }
+      if (!cells.length) { setMsg({ ok: false, text: tr("No blocks: no two lines within {R} m — try a larger radius.", { R }), to: radiusBox }); return; }
       const vals = cells.map((k) => k.value);
       const lo = percentile(vals, 0), hi = percentile(vals, 1), p98 = percentile(vals, 0.98);
       const names = models.map((m) => (m.name || "").replace(/^.*— (IP|DC) line /, "")).join(", ");
