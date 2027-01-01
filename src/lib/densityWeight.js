@@ -36,13 +36,13 @@ export function densityLookup(rows, range = DEFAULT_DENSITY_RANGE) {
     if (!a) return null;
     let lo = 0, hi = a.length; // the first row that, or one before it, reaches past `from`: no earlier row can overlap the span
     while (lo < hi) { const m = (lo + hi) >> 1; if (a[m].reach <= from + EPS) lo = m + 1; else hi = m; }
-    let w = 0, s = 0;
+    let w = 0, s = 0, low = Infinity, top = -Infinity;
     for (let i = lo; i < a.length && a[i].from < to - EPS; i++) {
       const ov = Math.min(a[i].to, to) - Math.max(a[i].from, from);
       if (ov <= EPS) continue;
-      w += ov; s += ov * a[i].v;
+      w += ov; s += ov * a[i].v; if (a[i].v < low) low = a[i].v; if (a[i].v > top) top = a[i].v;
     }
-    return w > EPS ? s / w : null;
+    return w > EPS ? meanWithin(s / w, low, top) : null;
   };
   // TASKS.csv #6119 — whether the readings cover all of a span, with no gap
   at.covers = (hole, from, to) => {
@@ -67,30 +67,33 @@ export function sampleDensity(densityAt) {
   const one = (hole, r, from, to) => { const a = Math.max(from, num(r.from)), b = Math.min(to, num(r.to)); return b > a && (a > num(r.from) || b < num(r.to)) && covered(hole, r) ? densityAt(hole, a, b) ?? whole(hole, r) : whole(hole, r); };
   return (hole, src, from, to) => {
     if (!Array.isArray(src)) return one(hole, src, from, to);
-    let s = 0, n = 0;
-    for (const r of src) { const d = one(hole, r, from, to); if (d != null) { s += d; n++; } }
-    return n ? s / n : null;
+    let s = 0, n = 0, low = Infinity, top = -Infinity;
+    for (const r of src) { const d = one(hole, r, from, to); if (d != null) { s += d; n++; if (d < low) low = d; if (d > top) top = d; } }
+    return n ? meanWithin(s / n, low, top) : null;
   };
 }
 
 // parts [{ v, w, rho }] (a grade, its length in metres and its density or null) -> { grade, weighted, meanRho, noDensityM, noDensityN }.
 // A part with no density takes the mean density of the parts that have one (length-weighted), so it counts as an average sample rather than
 // being dropped or dragging the grade; with no density anywhere the grade is by length alone (weighted: false).
+// TASKS.csv #6137 — a mean lies within what it is made of: samples of one grade (after a top cut) gave 5.517999999999999 for 5.518, under a cut-off at that
+// grade. So does a mean density.
+export const meanWithin = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 export function weightedGrade(parts) {
-  let wl = 0, gl = 0, known = 0, knownRho = 0, noM = 0, noN = 0, any = false;
+  let wl = 0, gl = 0, known = 0, knownRho = 0, noM = 0, noN = 0, any = false, lo = Infinity, hi = -Infinity, rLo = Infinity, rHi = -Infinity;
   for (const p of parts) {
     if (!(p.w > 0)) continue;
-    wl += p.w; gl += p.v * p.w;
-    if (p.rho != null && p.rho > 0) { any = true; known += p.w; knownRho += p.w * p.rho; } else { noM += p.w; noN++; }
+    wl += p.w; gl += p.v * p.w; if (p.v < lo) lo = p.v; if (p.v > hi) hi = p.v;
+    if (p.rho != null && p.rho > 0) { any = true; if (p.rho < rLo) rLo = p.rho; if (p.rho > rHi) rHi = p.rho; known += p.w; knownRho += p.w * p.rho; } else { noM += p.w; noN++; }
   }
   if (!(wl > 0)) return { grade: null, weighted: false, meanRho: null, noDensityM: 0, noDensityN: 0 };
-  if (!any) return { grade: gl / wl, weighted: false, meanRho: null, noDensityM: noM, noDensityN: noN };
-  const mean = knownRho / known;
+  if (!any) return { grade: meanWithin(gl / wl, lo, hi), weighted: false, meanRho: null, noDensityM: noM, noDensityN: noN };
+  const mean = meanWithin(knownRho / known, rLo, rHi);
   let num = 0, den = 0;
   for (const p of parts) {
     if (!(p.w > 0)) continue;
     const r = p.rho != null && p.rho > 0 ? p.rho : mean;
     num += p.v * p.w * r; den += p.w * r;
   }
-  return { grade: num / den, weighted: true, meanRho: mean, noDensityM: noM, noDensityN: noN };
+  return { grade: meanWithin(num / den, lo, hi), weighted: true, meanRho: mean, noDensityM: noM, noDensityN: noN };
 }

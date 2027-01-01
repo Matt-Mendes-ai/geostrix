@@ -1,6 +1,6 @@
 import { isMarkedQcRow } from "./qaqcCore.js"; // TASKS.csv #601; #3159: from qaqcCore (#1345), so geochem.js no longer pulls all of qaqc.js into startup
 import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the interface language
-import { sampleDensity, weightedGrade } from "./densityWeight.js"; // TASKS.csv #3562 — grades weighted by length x density
+import { sampleDensity, weightedGrade, meanWithin } from "./densityWeight.js"; // TASKS.csv #3562 — grades weighted by length x density
 import { ELEMENT_SYMBOLS, MAJOR_PCT, isElementColumn, oxideOfHeader, unitBasis, oxideBasisUnit, oxidesOfElement, PRECIOUS_METALS } from "./geochemColumns.js"; // TASKS.csv #3159 — moved there for the startup code
 export * from "./geochemColumns.js"; // TASKS.csv #3159
 import { holeIvKey, ivEnds, ivKey, mm } from "./depthKey.js"; // TASKS.csv #5745
@@ -1240,7 +1240,7 @@ export function compositeDownhole(assays, symbol, unit, elementUnits, opts = {})
       // a re-assay's metre twice: rows 0-1 @10 and 0-1 @6, no core 1-2 -> composite 0-2 had coverage 1.0 and passed
       // any minCoverage with 1 of 2 m sampled.
       while (segIdx < segs.length && segs[segIdx].to <= from + EPS) segIdx++;
-      let gradeLen = 0, coveredLen = 0, conflictLen = 0;
+      let gradeLen = 0, coveredLen = 0, conflictLen = 0, low = Infinity, top = -Infinity; // low, top: #6137
       const dparts = densityOf ? [] : null;
       const touched = stats ? [] : null; // TASKS.csv #3269 — the readings this window takes, marked used if it is kept
       const dHere = domRows ? domainAt(domRows, (from + to) / 2) : null;
@@ -1250,7 +1250,7 @@ export function compositeDownhole(assays, symbol, unit, elementUnits, opts = {})
         const ov = Math.min(g.to, to) - Math.max(g.from, from);
         if (ov <= EPS || g.value == null) continue;
         const v = cutSegValue(g, capHere, symbol, unit, elementUnits); // #5316
-        gradeLen += v * ov;
+        gradeLen += v * ov; if (v < low) low = v; if (v > top) top = v;
         coveredLen += ov;
         if (dparts) dparts.push({ v, w: ov, rho: densityOf(hole_id, g.src, Math.max(g.from, from), Math.min(g.to, to)) });
         if (g.conflict) conflictLen += ov;
@@ -1273,7 +1273,7 @@ export function compositeDownhole(assays, symbol, unit, elementUnits, opts = {})
       const wg = dparts ? weightedGrade(dparts) : null;
       composites.push({
         hole_id, from, to, length: segLen,
-        avgGrade: wg?.weighted ? wg.grade : coveredLen > 0 ? gradeLen / coveredLen : 0,
+        avgGrade: wg?.weighted ? wg.grade : coveredLen > 0 ? meanWithin(gradeLen / coveredLen, low, top) /* #6137 */ : 0,
         ...(wg ? { weighting: wg.weighted ? "density" : "length", meanDensity: wg.meanRho, noDensityM: wg.noDensityM } : {}),
         coverage,
         conflictLength: conflictLen, // #532 — metres where overlapping rows disagreed (averaged)

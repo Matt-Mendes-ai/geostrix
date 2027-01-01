@@ -6,12 +6,12 @@ import assert from "node:assert/strict";
 import { densityLookup } from "../src/lib/densityWeight.js";
 
 const row = (from, to, value, hole_id = "A") => ({ hole_id, from, to, value });
-// the plain rule: the length-weighted mean of every usable row of the hole that overlaps the span
+// the plain rule: the length-weighted mean of every usable row of the hole that overlaps the span, never outside those rows' own values (#6137)
 const full = (rows, hole, from, to, range = { min: 1, max: 6 }) => {
-  let w = 0, s = 0;
+  let w = 0, s = 0; const used = [];
   const use = rows.filter((r) => r.hole_id === hole && r.value >= range.min && r.value <= range.max && r.to > r.from).sort((a, b) => a.from - b.from || a.to - b.to);
-  for (const r of use) { const ov = Math.min(r.to, to) - Math.max(r.from, from); if (ov > 1e-6) { w += ov; s += ov * r.value; } }
-  return w > 1e-6 ? s / w : null;
+  for (const r of use) { const ov = Math.min(r.to, to) - Math.max(r.from, from); if (ov > 1e-6) { w += ov; s += ov * r.value; used.push(r.value); } }
+  return w > 1e-6 ? Math.min(Math.max(s / w, Math.min(...used)), Math.max(...used)) : null;
 };
 
 test("the audit's rows: a long interval behind 7, 8 or 40 short ones", () => {
