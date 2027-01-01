@@ -19180,5 +19180,8 @@
   "Bench above": "Banco superior",
   "Bench below": "Banco inferior",
   "Include the {n} blast holes": "Incluir los {n} pozos de tronadura",
-  "Blast holes": "Pozos de tronadura"
+  "Blast holes": "Pozos de tronadura",
+  "Dip {v} at {d} m, beside {list}: is a minus sign missing or extra?": "Inclinación {v} a {d} m, junto a {list}: ¿falta o sobra un signo menos?",
+  "{v} at {d} m": "{v} a {d} m",
+  "{n} stations of this hole; this is the first.": "{n} estaciones de este sondaje; esta es la primera."
 }

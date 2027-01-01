@@ -19180,5 +19180,8 @@
   "Bench above": "المصطبة الأعلى",
   "Bench below": "المصطبة الأدنى",
   "Include the {n} blast holes": "تضمين {n} من ثقوب التفجير",
-  "Blast holes": "ثقوب التفجير"
+  "Blast holes": "ثقوب التفجير",
+  "Dip {v} at {d} m, beside {list}: is a minus sign missing or extra?": "الميل {v} عند {d} م، بجوار {list}: هل هناك إشارة ناقص مفقودة أو زائدة؟",
+  "{v} at {d} m": "{v} عند {d} م",
+  "{n} stations of this hole; this is the first.": "{n} محطات في هذا الثقب؛ وهذه أولاها."
 }

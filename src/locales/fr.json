@@ -19180,5 +19180,8 @@
   "Bench above": "Gradin supérieur",
   "Bench below": "Gradin inférieur",
   "Include the {n} blast holes": "Inclure les {n} trous de tir",
-  "Blast holes": "Trous de tir"
+  "Blast holes": "Trous de tir",
+  "Dip {v} at {d} m, beside {list}: is a minus sign missing or extra?": "Plongée {v} à {d} m, à côté de {list} : manque-t-il un signe moins, ou y en a-t-il un de trop ?",
+  "{v} at {d} m": "{v} à {d} m",
+  "{n} stations of this hole; this is the first.": "{n} stations de ce sondage ; celle-ci est la première."
 }

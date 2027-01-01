@@ -174,6 +174,30 @@ export const DOGLEG_MIN_DEG = 2, DOGLEG_ERROR_MIN_DEG = 5, DOGLEG_ERROR_DEFAULT 
 export const SETUP_OFF_AZ = 5, SETUP_OFF_DIP = 3;
 const near = (a, b) => Math.abs(((a - b + 540) % 360) - 180) <= 0.05;
 const sameAttitude = (s, c) => Number.isFinite(s.azimuth) && Number.isFinite(s.dip) && Number.isFinite(c.azimuth) && Number.isFinite(c.dip) && near(s.azimuth, c.azimuth) && Math.abs(Math.abs(s.dip) - Math.abs(c.dip)) <= 0.05;
+// TASKS.csv #6148 (Matt's yes, 2026-12-31) — stations of a hole that point the other way than the rest of it, where the sign is wrong and not the hole turning: one dip typed without its minus
+// in a 46-station file was answered with "re-import with the other sign", which would have turned the 45 good ones. Stored dips are positive downward. A run of stations of the other direction
+// counts when each station beside it is much nearer with the sign turned (half the jump or less) and the jump is more than a hole makes: between two stations SIGN_JUMP_DEG and the dogleg limit, at the top or the end of the hole (one
+// station beside it: a hole may cross the horizontal there) SIGN_JUMP_END_DEG at SIGN_JUMP_END_RATE, or SIGN_JUMP_SURE_DEG at any spacing. Which direction is the hole's own: the more stations, then the collar's, then downward.
+// stations: one hole's, sorted by depth. -> null, or { n, at: station, beside: [station] } of the first such run, n = the stations of all of them.
+const SIGN_JUMP_DEG = 6, SIGN_JUMP_END_DEG = 20, SIGN_JUMP_END_RATE = 5, SIGN_JUMP_SURE_DEG = 60;
+export function oddDipSigns(stations, collarDip = NaN, warnRate = 3) {
+  const s = stations.filter((x) => Number.isFinite(x.dip) && Number.isFinite(x.depth)), up = s.filter((x) => x.dip < 0).length, down = s.filter((x) => x.dip > 0).length;
+  if (!up || !down) return null;
+  const own = up === down ? (collarDip < 0 ? -1 : 1) : up > down ? -1 : 1;
+  let n = 0, first = null;
+  for (let i = 0; i < s.length; i++) {
+    if (Math.sign(s[i].dip) !== -own) continue; // a station at 0° has no side
+    let j = i; while (j + 1 < s.length && Math.sign(s[j + 1].dip) === -own) j++;
+    const pairs = [[s[i - 1], s[i]], [s[j + 1], s[j]]].filter(([b]) => b), ends = pairs.length < 2;
+    const wrong = pairs.every(([b, a]) => {
+      const jump = Math.abs(a.dip - b.dip), rate = (jump * 30) / Math.max(Math.abs(a.depth - b.depth), 10);
+      return Math.abs(a.dip + b.dip) <= jump / 2 && (jump >= SIGN_JUMP_SURE_DEG || (ends ? jump >= SIGN_JUMP_END_DEG && rate > SIGN_JUMP_END_RATE : jump >= SIGN_JUMP_DEG && rate > warnRate));
+    });
+    if (wrong) { n += j - i + 1; first = first || { at: s[i], beside: pairs.map(([b]) => b) }; }
+    i = j;
+  }
+  return first && { n, ...first };
+}
 function* validateSurveyAndTrajectorySteps(collars, survey, { doglegWarn = 3, doglegError = DOGLEG_ERROR_DEFAULT, project } = {}) { // TASKS.csv #3136 — pauses (yield) for the sliced run
   const issues = [];
   let tick = 0;
@@ -258,7 +282,7 @@ function* validateSurveyAndTrajectorySteps(collars, survey, { doglegWarn = 3, do
     // azimuth (>45°) and dip (>30°) jumps that ignored both inclination and interval length: a gyro-surveyed hole
     // at dip 89° whose azimuth swung 10 -> 200° over 30 m (a true bend of 2°) was flagged, while az 90 -> 120 / dip
     // 60 -> 45 over 3 m (a 23° bend, ~233°/30 m — a typo or a bad shot) was not. Same cos-dogleg formula as the
-    // minimum-curvature desurvey (desurvey.js); inclination from vertical = 90 - |dip|.
+    // minimum-curvature desurvey (desurvey.js); inclination from vertical = 90 - dip, with the dip's sign as the trace takes it (#6148: |dip| hid a 133° bend at a lost minus sign).
     const rad = Math.PI / 180;
     let bends = 0, sharpest = null, hardError = false; // #3526 — one row per hole
     for (let i = 1; i < sorted.length; i++) {
@@ -266,7 +290,7 @@ function* validateSurveyAndTrajectorySteps(collars, survey, { doglegWarn = 3, do
       if (!Number.isFinite(a.azimuth) || !Number.isFinite(b.azimuth) || !Number.isFinite(a.dip) || !Number.isFinite(b.dip)) continue;
       const dMD = b.depth - a.depth;
       if (!(dMD > 0)) continue;
-      const I1 = (90 - Math.abs(a.dip)) * rad, I2 = (90 - Math.abs(b.dip)) * rad, dAz = (b.azimuth - a.azimuth) * rad;
+      const I1 = (90 - a.dip) * rad, I2 = (90 - b.dip) * rad, dAz = (b.azimuth - a.azimuth) * rad;
       const cosDL = Math.min(1, Math.max(-1, Math.cos(I2 - I1) - Math.sin(I1) * Math.sin(I2) * (1 - Math.cos(dAz))));
       const dl = Math.acos(cosDL) / rad;
       // the rate over at least 10 m and only for a bend of >= DOGLEG_MIN_DEG: stations a few cm or metres apart (repeat shots,
@@ -323,7 +347,14 @@ function* validateSurveyAndTrajectorySteps(collars, survey, { doglegWarn = 3, do
   const collarById = new Map(collars.map((c) => [c.hole_id, c]));
   yield;
   const upward = new Set();
-  byHole.forEach((stations, holeId) => { if (stations.some((s) => Number.isFinite(s.dip) && s.dip < 0)) upward.add(holeId); });
+  const asTyped = (s) => `${s.dip > 0 ? "−" : ""}${+Math.abs(s.dip).toFixed(1)}°`; // #6148 — as a file with negative = down has it
+  byHole.forEach((stations, holeId) => {
+    if (!stations.some((s) => Number.isFinite(s.dip) && s.dip < 0)) return;
+    const odd = oddDipSigns([...stations].sort((a, b) => a.depth - b.depth), collarById.get(holeId)?.dip, doglegWarn);
+    if (!odd) { upward.add(holeId); return; }
+    pushIssue(issues, "warning", "Survey", holeId, tr("Dip {v} at {d} m, beside {list}: is a minus sign missing or extra?", { v: asTyped(odd.at), d: +odd.at.depth.toFixed(1), list: odd.beside.map((b) => tr("{v} at {d} m", { v: asTyped(b), d: +b.depth.toFixed(1) })).join(", ") })
+      + (odd.n > 1 ? " " + tr("{n} stations of this hole; this is the first.", { n: odd.n }) : ""));
+  });
   traceable.forEach((c) => { if (c.dip < 0) upward.add(c.hole_id); });
   upward.forEach((holeId) => pushIssue(issues, "warning", "Survey", holeId, tr("Points upward (a dip above horizontal). Correct for an underground up-hole; for surface drilling, re-import the survey/collars with the other dip sign convention.")));
   // TASKS.csv #339 — a survey deeper than the collar's end-of-hole depth: one of the two is wrong.

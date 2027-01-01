@@ -273,6 +273,7 @@ export default [
     warnings: [
       { says: "No survey station between 0 m and 339 m (68% of the hole): the path there is interpolated, not measured.", do: "Find the missing stations, or accept that part as interpolated.", more: "A gap is listed when it is over 50 m and over five times the hole's usual spacing, or over 100 m and a quarter of the hole. A survey that stops short of the hole's end has its own warning." },
       { says: "Dogleg 4.2° over 10 m between 150 m and 160 m", do: "Check those stations for a typo or a bad shot; a real deflection is fine.", more: "Close stations scale a small angle into a large rate, so the rate is taken over at least 10 m." },
+      { says: "Dip 66° at 200 m, beside −67° at 150 m, −65° at 250 m: is a minus sign missing or extra?", do: "Correct that dip in the survey file and import it again." }, // TASKS.csv #6148
       { says: "No lithology, alteration, vein, structure or other log is in the project", more: "There are no logged contacts to model from.", do: "Import the logs, or model from assays and shells only." },
       { says: "37 unsampled gap(s) of more than 5 m lie between samples inside the sampled range", do: "Check the lab's sample list for those metres." },
       { says: "127 of 559 holes with a collar have no assays", do: "Check whether they were assayed, and whether the hole ids match." },

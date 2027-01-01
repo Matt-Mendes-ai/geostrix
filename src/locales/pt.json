@@ -19180,5 +19180,8 @@
   "Bench above": "Banco acima",
   "Bench below": "Banco abaixo",
   "Include the {n} blast holes": "Incluir os {n} furos de desmonte",
-  "Blast holes": "Furos de desmonte"
+  "Blast holes": "Furos de desmonte",
+  "Dip {v} at {d} m, beside {list}: is a minus sign missing or extra?": "Mergulho {v} a {d} m, ao lado de {list}: falta ou sobra um sinal de menos?",
+  "{v} at {d} m": "{v} a {d} m",
+  "{n} stations of this hole; this is the first.": "{n} estações deste furo; esta é a primeira."
 }
