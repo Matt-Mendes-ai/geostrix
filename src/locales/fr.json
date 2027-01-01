@@ -954,7 +954,7 @@
   "Group all {n}": "Regrouper les {n}",
   "({n} more not listed)": "({n} de plus non listés)",
   "Surface / legend colour for this group": "Couleur de surface / légende de ce groupe",
-  "Contains a cross-cutting code (fault/dyke/breccia) — excluded from the Stratigraphic stack, same rail as a raw cross-cutting code": "Contient un code recoupant (faille/dyke/brèche) — exclu de la pile stratigraphique, comme un code recoupant brut",
+  "Contains a cross-cutting code (fault/dyke/breccia): left out of the Strat. stack": "Contient un code recoupant (faille/dyke/brèche) : exclu de la pile stratigraphique",
   "X-cut": "Recoup.",
   "Every member is overburden — modelled as an overburden_base surface": "Tous les membres sont des morts-terrains — modélisés comme une surface overburden_base",
   "OB": "MT",

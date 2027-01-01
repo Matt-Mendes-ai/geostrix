@@ -47,7 +47,7 @@ function GroupCard({ g, open, setOpen, crossCuts, role, setRole /* #6144: under 
         <input type="color" value={g.color || "#8a7fbf"} onChange={(e) => update(g.id, { color: e.target.value })} title={tr("Surface / legend colour for this group")} aria-label={tr("Colour of {name}", { name: g.name })} />
         <button type="button" data-btn-own="" className="lg-open" aria-expanded={open} title={open ? g.name : `${g.name}: ${tr("Choose which codes belong to this group")}`} onClick={() => setOpen(open ? null : g.id)}>
           <span className="lg-name"><bdi>{g.name}</bdi></span>
-          {crossCuts && role !== "overburden" && <span className="lg-badge lg-badge--cut" title={tr("Contains a cross-cutting code (fault/dyke/breccia) — excluded from the Stratigraphic stack, same rail as a raw cross-cutting code")}>{tr("X-cut")}</span>}
+          {crossCuts && role !== "overburden" && <span className="lg-badge lg-badge--cut" title={tr("Contains a cross-cutting code (fault/dyke/breccia): left out of the Strat. stack")}>{tr("X-cut")}</span>}
           {role === "overburden" && <span className="lg-badge" title={setRole ? tr("Modelling codes") : tr("Every member is overburden — modelled as an overburden_base surface")}>{tr("OB")}</span>}
           <small>{num(codes.length)}</small><Mark size={14} className={open ? undefined : "sp-flip"} />
         </button>

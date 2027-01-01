@@ -954,7 +954,7 @@
   "Group all {n}": "Agrupar los {n}",
   "({n} more not listed)": "({n} más sin listar)",
   "Surface / legend colour for this group": "Color de superficie / leyenda de este grupo",
-  "Contains a cross-cutting code (fault/dyke/breccia) — excluded from the Stratigraphic stack, same rail as a raw cross-cutting code": "Contiene un código que corta (falla/dique/brecha) — se excluye de la pila estratigráfica, igual que un código original que corta",
+  "Contains a cross-cutting code (fault/dyke/breccia): left out of the Strat. stack": "Contiene un código que corta (falla/dique/brecha): se excluye de la pila estratigráfica",
   "X-cut": "Corta",
   "Every member is overburden — modelled as an overburden_base surface": "Todos los miembros son cobertura — se modela como una superficie overburden_base",
   "OB": "CB",

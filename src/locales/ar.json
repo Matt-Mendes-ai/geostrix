@@ -954,7 +954,7 @@
   "Group all {n}": "جمّع الكل ({n})",
   "({n} more not listed)": "({n} أخرى غير مدرجة)",
   "Surface / legend colour for this group": "لون السطح / مفتاح الرموز لهذه المجموعة",
-  "Contains a cross-cutting code (fault/dyke/breccia) — excluded from the Stratigraphic stack, same rail as a raw cross-cutting code": "يحتوي على رمز قاطع (صدع/قاطع/بريشيا) — مستبعد من العمود الطبقي، كالرمز القاطع الخام",
+  "Contains a cross-cutting code (fault/dyke/breccia): left out of the Strat. stack": "يحتوي على رمز قاطع (صدع/قاطع/بريشيا): مستبعد من العمود الطبقي",
   "X-cut": "قاطع",
   "Every member is overburden — modelled as an overburden_base surface": "كل الأعضاء غطاء سطحي — يُنمذج كسطح overburden_base",
   "OB": "غطاء",
