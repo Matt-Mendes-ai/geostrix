@@ -1521,7 +1521,7 @@
   ", rated over 10 m": ", évalué sur 10 m",
   "No survey rows and no collar azimuth/dip — this hole cannot be traced, so it and every interval, assay and pick on it are missing from the 3D view, sections and models.": "Pas de lignes de levé ni d'azimut/pendage au collet — ce sondage ne peut pas être tracé, donc lui et chaque intervalle, analyse et mesure qu'il porte manquent dans la vue 3D, les coupes et les modèles.",
   "No survey rows and no hole length — drawn as a straight hole of an ASSUMED 300 m. Add the end-of-hole depth to the collar file.": "Pas de lignes de levé ni de longueur de sondage — dessiné comme un sondage rectiligne d'une longueur SUPPOSÉE de 300 m. Ajoutez la profondeur de fin de sondage au fichier des collets.",
-  "Points upward (a dip above horizontal). Correct for an underground up-hole; for surface drilling, re-import the survey/collars with the other dip sign convention.": "Pointe vers le haut (pendage au-dessus de l'horizontale). Correct pour un sondage montant souterrain ; pour un forage de surface, réimportez le levé/les collets avec l'autre convention de signe du pendage.",
+  "Points upward. Right for an up-hole; else import with the other sign.": "Pointe vers le haut. Normal pour un sondage montant ; sinon, réimportez avec l'autre signe de plongée.",
   "Survey goes to {maxDepth} m but the collar's end-of-hole depth is {c} m — one of them is wrong.": "Le levé va jusqu'à {maxDepth} m mais la profondeur de fin de sondage du collet est {c} m — l'une des deux est fausse.",
   "{noTo} with a blank or non-numeric from/to": "{noTo} avec un de/à vide ou non numérique",
   "{swapped} with from > to": "{swapped} avec de > à",
@@ -11859,7 +11859,7 @@
   "{n} interval(s) are flagged {name}.": "{n} intervalle(s) sont marqués {name}.",
   "These values do not look like t/m³ (the middle value is {m}): a density in kg/m³ needs dividing by 1000 before it is used for tonnes.": "Ces valeurs ne semblent pas être en t/m³ (la valeur centrale est {m}) : une densité en kg/m³ doit être divisée par 1000 avant d'être utilisée pour les tonnes.",
   "The project's density (t/m³): the Grade-tonnage dialog and the tonnages of solids take their tonnes from this layer.": "La densité du projet (t/m³) : la fenêtre Teneur-tonnage et les tonnages des solides tirent leurs tonnes de cette couche.",
-  "{n} bends on this hole are over {v}°/30 m; this is the sharpest.": "{n} courbures de ce sondage dépassent {v}°/30 m ; celle-ci est la plus forte.",
+  "{n} bends over {v}°/30 m; this is the sharpest.": "{n} courbures dépassent {v}°/30 m ; celle-ci est la plus forte.",
   "No lithology, alteration, vein, structure or other log is in the project: the {n} holes have only their collars, so modelling tools have no logged contacts to build from.": "Le projet ne contient aucun log de lithologie, d'altération, de veines, de structures ni d'autre type : les {n} sondages n'ont que leurs collets, de sorte que les outils de modélisation n'ont aucun contact consigné dont partir.",
   "{n} assayed interval(s) in {h} hole(s) that have densities have no {layer} interval overlapping them ({list}): a tonnage there has no measured density to use.": "{n} intervalle(s) analysé(s) dans {h} sondage(s) qui ont des densités n'ont aucun intervalle de {layer} qui les recouvre ({list}) : un tonnage à cet endroit n'a pas de densité mesurée à utiliser.",
   "{layer} rows by '{field}': {list}.": "Lignes de {layer} par « {field} » : {list}.",
@@ -19181,7 +19181,6 @@
   "Bench below": "Gradin inférieur",
   "Include the {n} blast holes": "Inclure les {n} trous de tir",
   "Blast holes": "Trous de tir",
-  "Dip {v} at {d} m, beside {list}: is a minus sign missing or extra?": "Plongée {v} à {d} m, à côté de {list} : manque-t-il un signe moins, ou y en a-t-il un de trop ?",
-  "{v} at {d} m": "{v} à {d} m",
-  "{n} stations of this hole; this is the first.": "{n} stations de ce sondage ; celle-ci est la première."
+  "Dip {v} at {d} m, beside {list}: minus sign missing or extra?": "Plongée {v} à {d} m, à côté de {list} : manque-t-il un signe moins, ou y en a-t-il un de trop ?",
+  "{n} such stations.": "{n} stations de ce genre."
 }

@@ -1521,7 +1521,7 @@
   ", rated over 10 m": ", calculado sobre 10 m",
   "No survey rows and no collar azimuth/dip — this hole cannot be traced, so it and every interval, assay and pick on it are missing from the 3D view, sections and models.": "Sin filas de survey y sin azimut/inclinación de collar — este sondaje no se puede trazar, así que él y todos sus intervalos, ensayes y picks faltan en la vista 3D, las secciones y los modelos.",
   "No survey rows and no hole length — drawn as a straight hole of an ASSUMED 300 m. Add the end-of-hole depth to the collar file.": "Sin filas de survey y sin largo de sondaje — se dibuja como un sondaje recto de 300 m SUPUESTOS. Agregue la profundidad final al archivo de collares.",
-  "Points upward (a dip above horizontal). Correct for an underground up-hole; for surface drilling, re-import the survey/collars with the other dip sign convention.": "Apunta hacia arriba (una inclinación sobre la horizontal). Correcto para un sondaje ascendente subterráneo; para perforación de superficie, vuelva a importar el survey/los collares con la otra convención de signo de inclinación.",
+  "Points upward. Right for an up-hole; else import with the other sign.": "Apunta hacia arriba. Correcto en un sondaje ascendente; si no, importe de nuevo con el otro signo de inclinación.",
   "Survey goes to {maxDepth} m but the collar's end-of-hole depth is {c} m — one of them is wrong.": "El survey llega a {maxDepth} m pero la profundidad final del collar es {c} m — uno de los dos está mal.",
   "{noTo} with a blank or non-numeric from/to": "{noTo} con desde/hasta vacío o no numérico",
   "{swapped} with from > to": "{swapped} con desde > hasta",
@@ -11859,7 +11859,7 @@
   "{n} interval(s) are flagged {name}.": "{n} intervalo(s) están marcados como {name}.",
   "These values do not look like t/m³ (the middle value is {m}): a density in kg/m³ needs dividing by 1000 before it is used for tonnes.": "Estos valores no parecen estar en t/m³ (el valor central es {m}): una densidad en kg/m³ debe dividirse entre 1000 antes de usarla para toneladas.",
   "The project's density (t/m³): the Grade-tonnage dialog and the tonnages of solids take their tonnes from this layer.": "La densidad del proyecto (t/m³): el cuadro de Ley-tonelaje y los tonelajes de los sólidos toman sus toneladas de esta capa.",
-  "{n} bends on this hole are over {v}°/30 m; this is the sharpest.": "{n} flexiones de este sondaje superan {v}°/30 m; esta es la más fuerte.",
+  "{n} bends over {v}°/30 m; this is the sharpest.": "{n} flexiones superan {v}°/30 m; esta es la más fuerte.",
   "No lithology, alteration, vein, structure or other log is in the project: the {n} holes have only their collars, so modelling tools have no logged contacts to build from.": "El proyecto no tiene ningún registro de litología, alteración, vetas, estructuras ni de otro tipo: los {n} sondajes solo tienen sus collares, así que las herramientas de modelado no tienen contactos registrados de dónde partir.",
   "{n} assayed interval(s) in {h} hole(s) that have densities have no {layer} interval overlapping them ({list}): a tonnage there has no measured density to use.": "{n} intervalo(s) con ensayes en {h} sondaje(s) que sí tienen densidades no tienen ningún intervalo de {layer} que se les superponga ({list}): un tonelaje ahí no tiene una densidad medida que usar.",
   "{layer} rows by '{field}': {list}.": "Filas de {layer} por '{field}': {list}.",
@@ -19181,7 +19181,6 @@
   "Bench below": "Banco inferior",
   "Include the {n} blast holes": "Incluir los {n} pozos de tronadura",
   "Blast holes": "Pozos de tronadura",
-  "Dip {v} at {d} m, beside {list}: is a minus sign missing or extra?": "Inclinación {v} a {d} m, junto a {list}: ¿falta o sobra un signo menos?",
-  "{v} at {d} m": "{v} a {d} m",
-  "{n} stations of this hole; this is the first.": "{n} estaciones de este sondaje; esta es la primera."
+  "Dip {v} at {d} m, beside {list}: minus sign missing or extra?": "Inclinación {v} a {d} m, junto a {list}: ¿falta o sobra un signo menos?",
+  "{n} such stations.": "{n} estaciones así."
 }

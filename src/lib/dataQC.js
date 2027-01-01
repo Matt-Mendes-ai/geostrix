@@ -304,7 +304,7 @@ function* validateSurveyAndTrajectorySteps(collars, survey, { doglegWarn = 3, do
     }
     if (sharpest) {
       const msg = tr("Dogleg {dl}° over {dMD} m between {depth} m and {depth2} m ({dls}°/30 m{v}, over {v2}°/30 m): a typo, a bad shot or a real deflection (wedge)?", { dl: sharpest.dl.toFixed(1), dMD: sharpest.dMD.toFixed(1), depth: sharpest.depth, depth2: sharpest.depth2, dls: sharpest.dls.toFixed(1), v: sharpest.dMD < 10 ? tr(", rated over 10 m") : "", v2: hardError ? doglegError : doglegWarn })
-        + (bends > 1 ? " " + tr("{n} bends on this hole are over {v}°/30 m; this is the sharpest.", { n: bends, v: doglegWarn }) : "");
+        + (bends > 1 ? " " + tr("{n} bends over {v}°/30 m; this is the sharpest.", { n: bends, v: doglegWarn }) : "");
       pushIssue(issues, hardError ? "error" : "warning", "Survey", holeId, msg);
       issues[issues.length - 1].minor = true; // sorted below the other issues of its severity (Data QC's list)
     }
@@ -352,11 +352,11 @@ function* validateSurveyAndTrajectorySteps(collars, survey, { doglegWarn = 3, do
     if (!stations.some((s) => Number.isFinite(s.dip) && s.dip < 0)) return;
     const odd = oddDipSigns([...stations].sort((a, b) => a.depth - b.depth), collarById.get(holeId)?.dip, doglegWarn);
     if (!odd) { upward.add(holeId); return; }
-    pushIssue(issues, "warning", "Survey", holeId, tr("Dip {v} at {d} m, beside {list}: is a minus sign missing or extra?", { v: asTyped(odd.at), d: +odd.at.depth.toFixed(1), list: odd.beside.map((b) => tr("{v} at {d} m", { v: asTyped(b), d: +b.depth.toFixed(1) })).join(", ") })
-      + (odd.n > 1 ? " " + tr("{n} stations of this hole; this is the first.", { n: odd.n }) : ""));
+    pushIssue(issues, "warning", "Survey", holeId, tr("Dip {v} at {d} m, beside {list}: minus sign missing or extra?", { v: asTyped(odd.at), d: +odd.at.depth.toFixed(1), list: odd.beside.map((b) => `${asTyped(b)} (${tr("{v} m", { v: +b.depth.toFixed(1) })})`).join(", ") })
+      + (odd.n > 1 ? " " + tr("{n} such stations.", { n: odd.n }) : ""));
   });
   traceable.forEach((c) => { if (c.dip < 0) upward.add(c.hole_id); });
-  upward.forEach((holeId) => pushIssue(issues, "warning", "Survey", holeId, tr("Points upward (a dip above horizontal). Correct for an underground up-hole; for surface drilling, re-import the survey/collars with the other dip sign convention.")));
+  upward.forEach((holeId) => pushIssue(issues, "warning", "Survey", holeId, tr("Points upward. Right for an up-hole; else import with the other sign.")));
   // TASKS.csv #339 — a survey deeper than the collar's end-of-hole depth: one of the two is wrong.
   for (const [holeId, stations] of byHole) {
     if (++tick % HOLE_STEP === 0) yield;

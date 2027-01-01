@@ -42,9 +42,9 @@ test("a hole with several bends is one row: the sharpest, and how many", () => {
   const r = doglegs(qc([st(0, 0, -60), st(30, 0, -56), st(60, 0, -60), st(90, 0, -55), st(120, 0, -60)]));
   assert.equal(r.length, 1);
   assert.match(r[0].message, /^Dogleg 5\.0° over 30\.0 m between 60 m and 90 m \(5\.0°\/30 m, over 3°\/30 m\)/);
-  assert.match(r[0].message, /4 bends on this hole are over 3°\/30 m; this is the sharpest\.$/);
+  assert.match(r[0].message, /4 bends over 3°\/30 m; this is the sharpest\.$/);
   // a single bend says nothing about a count
-  assert.doesNotMatch(doglegs(qc([st(0, 0, -60), st(30, 0, -55)]))[0].message, /bends on this hole/);
+  assert.doesNotMatch(doglegs(qc([st(0, 0, -60), st(30, 0, -55)]))[0].message, /bends over/);
 });
 
 test("the list is worst first: errors, warnings, notes; the survey bends after the other warnings; the CSV uses the same order", () => {
@@ -63,6 +63,6 @@ test("wired: the dialog passes the 20°/30 m error rate, sorts with qcSorted, an
   assert.match(m, /const shown = useMemo\(\(\) => qcSorted\(result\.issues\.filter/);
   for (const lang of ["es", "pt", "fr", "ar"]) {
     const d = JSON.parse(fs.readFileSync(new URL(`../src/locales/${lang}.json`, import.meta.url), "utf8"));
-    assert.ok(d["{n} bends on this hole are over {v}°/30 m; this is the sharpest."], lang);
+    assert.ok(d["{n} bends over {v}°/30 m; this is the sharpest."], lang);
   }
 });

@@ -1521,7 +1521,7 @@
   ", rated over 10 m": "، مقيّم على 10 م",
   "No survey rows and no collar azimuth/dip — this hole cannot be traced, so it and every interval, assay and pick on it are missing from the 3D view, sections and models.": "لا صفوف مسح ولا سمت/ميل للفوهة — لا يمكن رسم مسار هذا الثقب، فيغيب هو وكل فترة وتحليل وقياس عليه من العرض ثلاثي الأبعاد والمقاطع والنماذج.",
   "No survey rows and no hole length — drawn as a straight hole of an ASSUMED 300 m. Add the end-of-hole depth to the collar file.": "لا صفوف مسح ولا طول ثقب — رُسم كثقب مستقيم بطول مفترض 300 م. أضف عمق نهاية الثقب إلى ملف الفوهات.",
-  "Points upward (a dip above horizontal). Correct for an underground up-hole; for surface drilling, re-import the survey/collars with the other dip sign convention.": "يتجه إلى الأعلى (ميل فوق الأفق). صحيح لثقب صاعد تحت الأرض؛ أما للحفر السطحي فأعد استيراد المسح/الفوهات باصطلاح إشارة الميل الآخر.",
+  "Points upward. Right for an up-hole; else import with the other sign.": "يتجه إلى الأعلى. صحيح لثقب صاعد؛ وإلا فاستورد مرة أخرى بإشارة الميل الأخرى.",
   "Survey goes to {maxDepth} m but the collar's end-of-hole depth is {c} m — one of them is wrong.": "يصل المسح إلى {maxDepth} م لكن عمق نهاية الثقب في الفوهة {c} م — أحدهما خطأ.",
   "{noTo} with a blank or non-numeric from/to": "{noTo} بقيمة من/إلى فارغة أو غير رقمية",
   "{swapped} with from > to": "{swapped} حيث من > إلى",
@@ -11859,7 +11859,7 @@
   "{n} interval(s) are flagged {name}.": "{n} فاصلة موسومة بـ {name}.",
   "These values do not look like t/m³ (the middle value is {m}): a density in kg/m³ needs dividing by 1000 before it is used for tonnes.": "لا تبدو هذه القيم بوحدة طن/م³ (القيمة الوسطى {m}): يجب قسمة الكثافة بوحدة كغ/م³ على 1000 قبل استخدامها لحساب الأطنان.",
   "The project's density (t/m³): the Grade-tonnage dialog and the tonnages of solids take their tonnes from this layer.": "كثافة المشروع (طن/م³): تأخذ نافذة العيار والطنية وأطنان المجسمات أطنانها من هذه الطبقة.",
-  "{n} bends on this hole are over {v}°/30 m; this is the sharpest.": "{n} انحناءات في هذه الحفرة تتجاوز {v}°/30 م؛ وهذا أشدها.",
+  "{n} bends over {v}°/30 m; this is the sharpest.": "{n} انحناءات تتجاوز {v}°/30 م؛ وهذا أشدها.",
   "No lithology, alteration, vein, structure or other log is in the project: the {n} holes have only their collars, so modelling tools have no logged contacts to build from.": "لا يوجد في المشروع أي سجل للصخور أو التحوّل أو العروق أو التراكيب أو غيرها: لا تملك الحفر الـ {n} سوى فوهاتها، لذا ليست لدى أدوات النمذجة ملامسات مسجّلة تبني عليها.",
   "{n} assayed interval(s) in {h} hole(s) that have densities have no {layer} interval overlapping them ({list}): a tonnage there has no measured density to use.": "{n} فاصلة محلَّلة في {h} حفرة لديها كثافات لا تتداخل معها أي فاصلة من {layer} ({list}): لا توجد كثافة مقيسة لاستخدامها في حساب الأطنان هناك.",
   "{layer} rows by '{field}': {list}.": "صفوف {layer} حسب '{field}': {list}.",
@@ -19181,7 +19181,6 @@
   "Bench below": "المصطبة الأدنى",
   "Include the {n} blast holes": "تضمين {n} من ثقوب التفجير",
   "Blast holes": "ثقوب التفجير",
-  "Dip {v} at {d} m, beside {list}: is a minus sign missing or extra?": "الميل {v} عند {d} م، بجوار {list}: هل هناك إشارة ناقص مفقودة أو زائدة؟",
-  "{v} at {d} m": "{v} عند {d} م",
-  "{n} stations of this hole; this is the first.": "{n} محطات في هذا الثقب؛ وهذه أولاها."
+  "Dip {v} at {d} m, beside {list}: minus sign missing or extra?": "الميل {v} عند {d} م، بجوار {list}: هل هناك إشارة ناقص مفقودة أو زائدة؟",
+  "{n} such stations.": "{n} محطات كهذه."
 }

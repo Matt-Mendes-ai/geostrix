@@ -9,11 +9,11 @@ const hole = (dips, { step = 50, az = 45, dip = dips[0], length = null, az2 = az
   survey: dips.map((d, i) => ({ hole_id: "H1", depth: i * step, azimuth: i % 2 ? az2 : az, dip: d })),
 });
 const said = (h) => runDataQC({ project: {}, layers: {}, assays: [], ...h }).issues.filter((i) => i.category === "Survey").map((i) => ({ sev: i.severity, m: i.message }));
-const has = (l, re) => l.some((i) => re.test(i.m)), UP = /^Points upward/, SIGN = /is a minus sign missing/;
+const has = (l, re) => l.some((i) => re.test(i.m)), UP = /^Points upward/, SIGN = /minus sign missing/;
 
 test("one station without its minus sign is named with its depth and neighbours; no advice to re-import the good ones; its bend is an error", () => {
   const l = said(hole([70, 69, 68, 67, -66, 65, 64, 63]));
-  assert.ok(l.some((i) => i.m === "Dip 66° at 200 m, beside −67° at 150 m, −65° at 250 m: is a minus sign missing or extra?"), JSON.stringify(l));
+  assert.ok(l.some((i) => i.m === "Dip 66° at 200 m, beside −67° (150 m), −65° (250 m): minus sign missing or extra?"), JSON.stringify(l));
   assert.ok(!has(l, UP));
   const bend = l.find((i) => /^Dogleg/.test(i.m)); assert.equal(bend.sev, "error"); assert.match(bend.m, /^Dogleg 133\.0° over 50\.0 m between 150 m and 200 m/);
 });
