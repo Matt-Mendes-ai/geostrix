@@ -1521,7 +1521,7 @@
   ", rated over 10 m": ", évalué sur 10 m",
   "No survey rows and no collar azimuth/dip — this hole cannot be traced, so it and every interval, assay and pick on it are missing from the 3D view, sections and models.": "Pas de lignes de levé ni d'azimut/pendage au collet — ce sondage ne peut pas être tracé, donc lui et chaque intervalle, analyse et mesure qu'il porte manquent dans la vue 3D, les coupes et les modèles.",
   "No survey rows and no hole length — drawn as a straight hole of an ASSUMED 300 m. Add the end-of-hole depth to the collar file.": "Pas de lignes de levé ni de longueur de sondage — dessiné comme un sondage rectiligne d'une longueur SUPPOSÉE de 300 m. Ajoutez la profondeur de fin de sondage au fichier des collets.",
-  "Points upward. Right for an up-hole; else import with the other sign.": "Pointe vers le haut. Normal pour un sondage montant ; sinon, réimportez avec l'autre signe de plongée.",
+  "Points upward. Right for an up-hole; else import with the other sign.": "Pointe vers le haut. Normal pour un sondage montant ; sinon, réimportez avec l'autre signe de pendage.",
   "Survey goes to {maxDepth} m but the collar's end-of-hole depth is {c} m — one of them is wrong.": "Le levé va jusqu'à {maxDepth} m mais la profondeur de fin de sondage du collet est {c} m — l'une des deux est fausse.",
   "{noTo} with a blank or non-numeric from/to": "{noTo} avec un de/à vide ou non numérique",
   "{swapped} with from > to": "{swapped} avec de > à",
@@ -19181,6 +19181,6 @@
   "Bench below": "Gradin inférieur",
   "Include the {n} blast holes": "Inclure les {n} trous de tir",
   "Blast holes": "Trous de tir",
-  "Dip {v} at {d} m, beside {list}: minus sign missing or extra?": "Plongée {v} à {d} m, à côté de {list} : manque-t-il un signe moins, ou y en a-t-il un de trop ?",
+  "Dip {v} at {d} m, beside {list}: minus sign missing or extra?": "Pendage {v} à {d} m, à côté de {list} : manque-t-il un signe moins, ou y en a-t-il un de trop ?",
   "{n} such stations.": "{n} stations de ce genre."
 }

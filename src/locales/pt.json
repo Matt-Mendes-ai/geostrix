@@ -1521,7 +1521,7 @@
   ", rated over 10 m": ", calculado sobre 10 m",
   "No survey rows and no collar azimuth/dip — this hole cannot be traced, so it and every interval, assay and pick on it are missing from the 3D view, sections and models.": "Sem linhas de survey e sem azimute/inclinação da boca — este furo não pode ser traçado, então ele e todos os seus intervalos, análises e picks ficam fora da visualização 3D, das seções e dos modelos.",
   "No survey rows and no hole length — drawn as a straight hole of an ASSUMED 300 m. Add the end-of-hole depth to the collar file.": "Sem linhas de survey e sem comprimento do furo — desenhado como um furo reto de 300 m SUPOSTOS. Adicione a profundidade final ao arquivo de bocas.",
-  "Points upward. Right for an up-hole; else import with the other sign.": "Aponta para cima. Correto em um furo ascendente; senão, importe de novo com o outro sinal de mergulho.",
+  "Points upward. Right for an up-hole; else import with the other sign.": "Aponta para cima. Correto em um furo ascendente; senão, importe de novo com o outro sinal de inclinação.",
   "Survey goes to {maxDepth} m but the collar's end-of-hole depth is {c} m — one of them is wrong.": "O survey vai até {maxDepth} m mas a profundidade final da boca é {c} m — um dos dois está errado.",
   "{noTo} with a blank or non-numeric from/to": "{noTo} com de/até vazio ou não numérico",
   "{swapped} with from > to": "{swapped} com de > até",
@@ -19181,6 +19181,6 @@
   "Bench below": "Banco abaixo",
   "Include the {n} blast holes": "Incluir os {n} furos de desmonte",
   "Blast holes": "Furos de desmonte",
-  "Dip {v} at {d} m, beside {list}: minus sign missing or extra?": "Mergulho {v} a {d} m, ao lado de {list}: falta ou sobra um sinal de menos?",
+  "Dip {v} at {d} m, beside {list}: minus sign missing or extra?": "Inclinação {v} a {d} m, ao lado de {list}: falta ou sobra um sinal de menos?",
   "{n} such stations.": "{n} estações assim."
 }
