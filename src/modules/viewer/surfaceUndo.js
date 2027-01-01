@@ -57,6 +57,7 @@ export function stashSurface({ grave, meshes, group, surfaces }, id) {
 export function useSurfaceUndo({ implicitSurfaces, setImplicitSurfaces, implicitMeshesRef, implicitGroupRef, grave, hydrationRef, viewerUiStateSeq, surfaceIds, setSurfaceIds, undoCheckpoint, setNotices, updateTerrain }) {
   const now = useRef(implicitSurfaces); now.current = implicitSurfaces;
   const ids = useRef(surfaceIds); ids.current = surfaceIds;
+  const own = useRef([]); // #6143 — the lists this hook wrote itself and has not seen come back: not an Undo
   const ready = () => hydrationRef.current.seq === viewerUiStateSeq && !hydrationRef.current.pending;
   useEffect(() => { // surfaces -> ids
     grave.current.step = (grave.current.step || 0) + 1; // #5321 — what was removed in one go is one step
@@ -64,11 +65,13 @@ export function useSurfaceUndo({ implicitSurfaces, setImplicitSurfaces, implicit
     const have = implicitSurfaces.map((s) => s.id);
     if (sameIds(ids.current, have)) return;
     undoCheckpoint?.(); // the step before this one ends here: an add / remove is an undo step of its own
-    setSurfaceIds(have);
+    own.current.push(have); setSurfaceIds(have);
   }, [implicitSurfaces]);
   const asked = useRef(surfaceIds);
   useEffect(() => { // ids -> surfaces (an Undo / Redo)
     const before = new Set(asked.current); asked.current = surfaceIds;
+    const mine = own.current.indexOf(surfaceIds); own.current.splice(0, mine + 1);
+    if (mine >= 0) return; // #6143 — more surfaces may have come in with it: taking those for an Undo put them out and back without end
     if (!ready()) return;
     const cur = now.current, have = cur.map((s) => s.id);
     const { remove, restore, order } = reconcileSurfaces(have, surfaceIds, grave.current);

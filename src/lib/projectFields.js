@@ -35,6 +35,7 @@ export function expandTerrain(t) {
 import { compactLayers, expandLayers } from "./compactRows.js"; // TASKS.csv #374
 import { compactTable, compactTableSliced /* #3104 */, expandTable, expandTableSliced, budgetPause /* #3423 */, nextTask /* #6086 */, compactIntervalLayers, expandIntervalLayers, compactCustomLayers, expandCustomLayers } from "./compactTable.js"; // TASKS.csv #555; custom layers: #2334
 import { compactSurfaces, expandSurfaces } from "./compactSurfaces.js"; // TASKS.csv #483
+import { ownIds } from "./freshId.js"; // TASKS.csv #6143
 import { layerWith, layerRowCount, rowsRefOf } from "./tableFields.js"; // TASKS.csv #5718
 import { isTable, rowsOf, tableOps } from "./rowTable.js"; // TASKS.csv #3424 — the light half: a Table's save and decode go through tableOps (filled
 // by ./rowTableBuild.js when it loads; a Table exists only once it has), and the sliced decode imports it on demand (startup size)
@@ -336,7 +337,7 @@ export const FIELDS = [
   { key: "surfaceQc", track: "undo", empty: () => null }, // TASKS.csv #842 — { records, certificates, settings } or null
   { key: "evidenceOverlay", track: "dirty", empty: () => null }, // TASKS.csv #1003 — { layers, operator, gamma, training } or null
   { key: "generatedSurfaces", track: "dirty", empty: list, // TASKS.csv #52
-    save: compactSurfaces, load: (data) => expandSurfaces(data.generatedSurfaces || []) }, // #483 — large meshes stored compact
+    save: compactSurfaces, load: (data) => ownIds(expandSurfaces(data.generatedSurfaces || [])) /* #6143 */ }, // #483 — large meshes stored compact
   { key: "modelDomains", track: "dirty", empty: list },
   { key: "dbImports", track: "dirty", empty: list }, // TASKS.csv #1963 — [{ id, target, dbSource: { profile, schema, table, limit }, fileName, choices, when }]
 ];

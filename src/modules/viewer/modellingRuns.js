@@ -4,6 +4,7 @@
 import * as THREE from "three";
 import { inputsElsewhere, oldInputsLine } from "../../lib/oldInputs.js"; // TASKS.csv #5401
 import { layerStamp } from "../../lib/layerStamp.js"; // TASKS.csv #2388
+import { freshId } from "../../lib/freshId.js"; // TASKS.csv #6143
 import { unitSourceRows } from "../../lib/unitSource.js"; // TASKS.csv #5278
 import { assayStamps } from "../../lib/assayStamp.js"; // TASKS.csv #3686
 import { rowsByHole, holeRowsOfCodes, firstFromByHole } from "../../lib/rowsByHole.js"; // TASKS.csv #2906; holeRowsOfCodes / firstFromByHole: #3387
@@ -786,7 +787,7 @@ export function createModellingRuns(ctx, mcRef) {
       const mesh = new THREE.Mesh(geo, mat);
       mesh.userData = { tip: `${spec.label}\n${sceneVerts.length} vertices${clipDomain ? ` (clipped to "${clipDomain.name}")` : ""}${topoClipped ? " (cut at topography)" : ""}` };
       implicitGroupRef.current?.add(mesh);
-      const id = `impl_${Date.now()}_${spec.meshName}`;
+      const id = freshId(implicitMeshesRef.current, `impl_${Date.now()}_${spec.meshName}`); // #6143 — two units of one name in a stack
       implicitMeshesRef.current[id] = mesh;
       newMeshes.push(mesh); addedLabels.push(spec.label); if (OWN_SURFACE_TYPES.has(spec.type)) ownIds.push(id);
       // TASKS.csv #3119 — the mesh's positions and its query (lib/meshQuery.js), built once for the fold check and the order check below

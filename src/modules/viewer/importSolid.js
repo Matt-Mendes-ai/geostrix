@@ -7,6 +7,7 @@ import { drawnCorners } from "../../lib/bodyCorners.js"; // TASKS.csv #5928
 import { solidBounds, SOLID_FACE_WARN } from "../../lib/solidImportMeta.js"; // TASKS.csv #148; #552 split
 import { tieOf } from "../../lib/localGridTie.js"; // TASKS.csv #3186
 import { landed } from "../../lib/projectJobs.js"; // TASKS.csv #3953
+import { freshId } from "../../lib/freshId.js"; // TASKS.csv #6143
 import { askConfirm } from "../../lib/confirmDialog.js"; // TASKS.csv #3957
 import { infoNotice, notice, errorNotice, asFailure } from "../../lib/notices.js";
 import { blockUnitStats } from "../../lib/blockUnitStats.js"; // TASKS.csv #877
@@ -200,7 +201,7 @@ export async function importSolidFile(c, file, extras = []) {
         const nVerts = w.length / 3, nTris = part.indices.length / 3;
         mesh.userData = { tip: `${name} (imported ${solid.format})\n${nVerts} vertices, ${nTris} triangles` };
         implicitGroupRef.current?.add(mesh);
-        const id = `impl_${stamp}_imported${layered ? `_${k}` : ""}`;
+        const id = freshId(implicitMeshesRef.current, `impl_${stamp}_imported${layered ? `_${k}` : ""}`); // #6143 — files dropped together
         implicitMeshesRef.current[id] = mesh;
         // #491 — was box.expandByObject(mesh), which walks every vertex through the world matrix (~50 ms per
         // 250k vertices). The typed-array bounding box moved by the world matrix is the same box here: the
