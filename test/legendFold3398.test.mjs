@@ -1,4 +1,4 @@
-// TASKS.csv #3398 (Matt: 'make the legend in the 3d view always collapsable'; Orion_2026: Lithology plus a 60-class MagSusc voxel group
+// TASKS.csv #3398 (Matt: 'make the legend in the 3d view always collapsable'; Lithology plus a 60-class MagSusc voxel group
 // covering the left third of the view) — the legend's collapse and each group's fold are the user's, saved with the view's figure settings.
 import test from "node:test";
 import assert from "node:assert/strict";

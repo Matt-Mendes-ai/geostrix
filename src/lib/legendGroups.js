@@ -450,7 +450,7 @@ export function numericLayerLegendGroups({ keys = ["geotech", "recovery", "sg", 
 // TASKS.csv #1398 — the 3D legend's rows shared out between its groups: one row per group in turn until `max` are given, so a long
 // group (lithology) cannot push the others out and short groups (#381: grade classes) still show in full; groups in their own
 // order (lithology first). -> { rows: [{ label, color, kind, opacity, group, head }], shown, total }
-// TASKS.csv #3398 (Matt: 'make the legend in the 3d view always collapsable'; Orion_2026, a 60-class MagSusc voxel group filling the
+// TASKS.csv #3398 (Matt: 'make the legend in the 3d view always collapsable'; a 60-class MagSusc voxel group filling the
 // legend) — a folded group keeps only its heading, one row that says how many it holds; folded: the group keys the user folded
 export function foldLegendGroups(groups, folded) {
   const f = new Set(folded || []);

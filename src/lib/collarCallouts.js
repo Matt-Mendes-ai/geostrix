@@ -1,4 +1,4 @@
-// TASKS.csv #3397 (Matt: "draw call outs where more than 1 drill hole is located") — his Orion plan showed 7 holes as 4 dots and 4 labels:
+// TASKS.csv #3397 (Matt: "draw call outs where more than 1 drill hole is located") — a plan showed 7 holes as 4 dots and 4 labels:
 // holes drilled from one pad sit a few metres apart, their ids overprinted and the declutter (collarMapStyle.declutterLabels) dropped all
 // but the first. Holes that start at one spot (within PAD_M metres, or closer on screen than two labels can be told apart) are one pad:
 // one ring round them and a callout, a leader line to a small box listing each id with its colour-by swatch, put where it clears the

@@ -158,7 +158,7 @@ export function despikeMosaic(elev, w, h, { minM = 40, ratio = 3 } = {}) {
 }
 
 // TASKS.csv #814 — Matt, after #799: "downloaded the high res srtm but still the same issue. a cone that wasn't supposed
-// to be there". At Orion (-130.2612, 56.3608) the AWS tiles THEMSELVES hold a smooth peak 1,931 m high, ~300 m above
+// to be there". At a project in northern BC the AWS tiles THEMSELVES hold a smooth peak 1,931 m high, ~300 m above
 // the ground around it and ~200 m across (40 pixels: no single-pixel test can see it), with a flat 1,541 m run beside it
 // (a void fill); Copernicus GLO-30 shows a plain slope there. This only FINDS such cones, it never changes the data: a
 // real horn or nunatak must not be flattened by a guess. Candidates are summits (the highest pixel within ~30 m); one is

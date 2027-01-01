@@ -91,8 +91,8 @@ export default [
     ],
     warnings: [
       { says: "3 column(s) of the file were not imported: method, low_recovery, comment. Add one under Extra fields in the import dialog to keep it.", do: "Add the ones you need under Extra fields and import again." },
-      { says: "2 hole id(s) in the file have no collar (OR-26-14, OR-26-15): their 312 station(s) were left out.", do: "Import the collars first, or fix the ids (a leading zero, a dash or the letter case)." },
-      { says: "Replaced the earlier survey of 2 hole(s) (OR-26-01, OR-26-02) — Ctrl+Z to undo.", do: "Ctrl+Z undoes it if that was not meant.", more: "A hole's new stations replace its earlier survey. A file that starts at or below where the earlier survey ends is added below it instead (the message then says Added below…). An identical survey changes nothing, and says so." },
+      { says: "2 hole id(s) in the file have no collar (ER-26-14, ER-26-15): their 312 station(s) were left out.", do: "Import the collars first, or fix the ids (a leading zero, a dash or the letter case)." },
+      { says: "Replaced the earlier survey of 2 hole(s) (ER-26-01, ER-26-02) — Ctrl+Z to undo.", do: "Ctrl+Z undoes it if that was not meant.", more: "A hole's new stations replace its earlier survey. A file that starts at or below where the earlier survey ends is added below it instead (the message then says Added below…). An identical survey changes nothing, and says so." },
       { says: "No hole ID: 14.", do: "Open Data QC for the counts by file, correct the file and import again." },
     ],
     howto: { folded: true,

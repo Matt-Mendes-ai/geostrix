@@ -376,7 +376,7 @@ export function mapStyleSignature(layer) {
 // polygon layer.
 //
 // WHY PROXIMITY, NOT SHARED EDGES. The first version matched identical edges (same two vertices in two
-// polygons), which only works on a vertex-topological map. Measured on Matt's real Orion geology map,
+// polygons), which only works on a vertex-topological map. Measured on a real geology map,
 // 97.8% of polygon edges had no identical partner: QGIS snapping had put neighbouring boundaries onto
 // each other's SEGMENTS (641 of 1,454 sampled vertices within 0.5 m of a neighbour, only 216 exactly
 // coincident), not onto shared vertices. So each boundary is sampled every `spacing` metres and each

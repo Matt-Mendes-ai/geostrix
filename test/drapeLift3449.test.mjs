@@ -1,7 +1,7 @@
 // TASKS.csv #3449 (Matt, v0.1.117: "Hillshade is off in elevation y quite a bit. same with imagery") — a raster over the whole terrain floated
 // hundreds of metres above it, the same height everywhere: the drape's lift was one number, the worst rise anywhere in the box, and next to
 // a reprojected terrain's no-data corners (filled with the mean for sampling, never drawn: #421) a ridge's skipped node rose hundreds of
-// metres above a quad that reached down to the fill. Copernicus GLO-30 at 56.35 N, -130.25 W in EPSG:3156: 380 m (513 nodes), 496 m (1,025).
+// metres above a quad that reached down to the fill. Copernicus GLO-30 in northern BC, reprojected: 380 m (513 nodes), 496 m (1,025).
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";

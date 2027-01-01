@@ -15,7 +15,7 @@
 //
 // QAQC samples are identified purely by hole_id naming convention — the common lab practice of
 // inserting QC samples into the sample stream under a distinguishing ID (e.g. "STD-OREAS622",
-// "BLANK-07", "OR-26-01-DUP") rather than a separate "sample type" column GeoStrix doesn't have
+// "BLANK-07", "ER-26-01-DUP") rather than a separate "sample type" column GeoStrix doesn't have
 // anywhere in its assay import schema. Patterns are deliberately simple substring matches (not a
 // prescribed lab format) and exposed as an argument so a project whose lab uses different conventions
 // isn't stuck with these defaults.
@@ -215,7 +215,7 @@ export function methodBlankLimits(methodLimits, mult) {
 }
 
 // Strips a recognized duplicate marker substring out of a hole_id to recover the original sample's
-// own hole_id (e.g. "OR-26-01-DUP" -> "OR-26-01"), so a duplicate row can be matched back to its
+// own hole_id (e.g. "ER-26-01-DUP" -> "ER-26-01"), so a duplicate row can be matched back to its
 // original by hole_id + interval. Falls back to the untouched hole_id if no marker matched (caller
 // then just won't find a pairing, which is the correct outcome for an unrecognized naming scheme).
 function stripDuplicateMarker(hole_id, patterns) {

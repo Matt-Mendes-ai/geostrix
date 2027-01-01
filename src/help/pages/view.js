@@ -36,7 +36,7 @@ export default [
       { name: "Own window", what: "Opens the section in its own window, beside another.", more: "How to choose: Only to compare two side by side; it uses more memory than a tab." },
     ],
     warnings: [
-      { says: "OR-26-09: outside the ±25 m buffer — projected onto the section, no data drawn here", do: "Widen Buffer ± to see its data on this section." },
+      { says: "ER-26-09: outside the ±25 m buffer — projected onto the section, no data drawn here", do: "Widen Buffer ± to see its data on this section." },
     ],
     howto: { folded: true,
       sample: "WA lode gold",
@@ -74,8 +74,8 @@ export default [
     ],
     warnings: [
       { says: "Enter a centre easting and northing — there are no drillholes to centre the section on.", do: "Type Centre E and Centre N." },
-      { says: "OR-26-01 is vertical, so it has no bearing of its own — the section runs at the typed azimuth, 90°.", do: "Type the azimuth you want before the scissors." },
-      { says: "OR-26-04 has no desurveyed trace to cut a section through.", do: "Check the hole's collar and survey rows." },
+      { says: "ER-26-01 is vertical, so it has no bearing of its own — the section runs at the typed azimuth, 90°.", do: "Type the azimuth you want before the scissors." },
+      { says: "ER-26-04 has no desurveyed trace to cut a section through.", do: "Check the hole's collar and survey rows." },
       { says: "3 hole(s) lie over 5 m off the section (offset at the trace's end).", do: "Narrow the buffer, or tick Keep snaps on the section, when the offsets matter.", more: "Holes in the buffer but off the line are projected onto it; contacts snapped to them keep the hole's real position. Points not snapped to a hole sit on the section plane." },
     ],
     howto: { folded: true,

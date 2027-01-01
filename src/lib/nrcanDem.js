@@ -7,7 +7,7 @@
 //     sources. One file for the whole country; only the window around the area is read.
 //   HRDEM: the High Resolution DEM mosaic, 1 m lidar terrain where a lidar survey has been flown and no data elsewhere.
 //     Its tiles are found with NRCan's STAC catalogue (datacube.services.geo.ca). Where it has no data, MRDEM-30 fills in
-//     and the result says how much of the area is lidar. Measured (2026-10-22): no HRDEM at Orion (-130.26, 56.36) or
+//     and the result says how much of the area is lidar. Measured (2026-10-22): no HRDEM at a project in northern BC or
 //     Perk-Rocky (-125.07, 51.81); MRDEM-30 has both.
 // Each terrain node is the MEAN of the source pixels around it when a node spans more than ~1.5 pixels (the #799 rule:
 // no aliasing), else a bilinear sample - as in copernicusDem.js. Nodes are on a lon/lat grid (finishTerrain reprojects).

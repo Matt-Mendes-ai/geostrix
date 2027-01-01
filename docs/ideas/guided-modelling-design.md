@@ -90,7 +90,7 @@ geoML is a small "another way" chip only when the add-on is already installed; t
 
 **Leaving and coming back.** Close, Escape, another tab, quitting: nothing is lost. Model > Start here reopens on the first step neither done nor skipped.
 
-**The old synthetic sample** (OR-26 ids) needs no rename: the guide reads roles and order from the data, not from names.
+**The old synthetic sample** (ER-26 ids) needs no rename: the guide reads roles and order from the data, not from names.
 
 ## 3. Budgets
 

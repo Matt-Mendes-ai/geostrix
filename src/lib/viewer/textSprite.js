@@ -130,7 +130,7 @@ export function fillTextSprites(sprites) {
 }
 makeTextSprite.lazy = makeLazyTextSprites;
 
-// TASKS.csv #3399 (Matt: 'also draw callouts in the 3d view where more than 1 drill hole is located'; Orion_2026's 'OR-26-01 +2') — a pad's
+// TASKS.csv #3399 (Matt: 'also draw callouts in the 3d view where more than 1 drill hole is located'; a label read 'ER-26-01 +2') — a pad's
 // callout: a box listing each hole (a swatch of its colour when the holes are coloured by a collar field), up and to the right of the collar
 // with a short leader down to it. One canvas per callout (pads are few). The sprite's bottom-left corner is the collar; labelLines: its height
 // in label lines, for fitScreenLabels and the declutter's boxes. lines: [{ text, colour? }]

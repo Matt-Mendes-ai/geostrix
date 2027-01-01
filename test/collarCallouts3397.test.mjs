@@ -1,4 +1,4 @@
-// TASKS.csv #3397 (Matt: "draw call outs where more than 1 drill hole is located") — the Orion plan drew 7 holes on 4 pads as 4 dots and
+// TASKS.csv #3397 (Matt: "draw call outs where more than 1 drill hole is located") — a plan drew 7 holes on 4 pads as 4 dots and
 // 4 ids; holes from one pad now get one ring and a callout box listing each id (with its colour-by swatch), clear of the other labels.
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -16,11 +16,11 @@ function fakeCtx() {
     beginPath() {}, moveTo() {}, lineTo() {}, stroke() {}, fill() {}, arc: (x, y, r) => arcs.push({ x, y, r }),
   };
 }
-const ORION = [ // synthetic: 3 + 2 holes on two pads, 2 single holes
-  { hole_id: "OR-26-01", x: 0, y: 0, status: "Complete" }, { hole_id: "OR-26-02", x: 2, y: 1, status: "Complete" }, { hole_id: "OR-26-03", x: -1, y: 2.5, status: "Abandoned" },
-  { hole_id: "OR-26-04", x: 220, y: 140, status: "Complete" },
-  { hole_id: "OR-26-05", x: 400, y: -60, status: "Planned" }, { hole_id: "OR-26-06", x: 403, y: -58, status: "Complete" },
-  { hole_id: "OR-26-07", x: 120, y: -200, status: "Complete" },
+const PADS = [ // synthetic: 3 + 2 holes on two pads, 2 single holes
+  { hole_id: "ER-26-01", x: 0, y: 0, status: "Complete" }, { hole_id: "ER-26-02", x: 2, y: 1, status: "Complete" }, { hole_id: "ER-26-03", x: -1, y: 2.5, status: "Abandoned" },
+  { hole_id: "ER-26-04", x: 220, y: 140, status: "Complete" },
+  { hole_id: "ER-26-05", x: 400, y: -60, status: "Planned" }, { hole_id: "ER-26-06", x: 403, y: -58, status: "Complete" },
+  { hole_id: "ER-26-07", x: 120, y: -200, status: "Complete" },
 ];
 const fitView = (rows, W = 800, H = 600) => {
   const xs = rows.map((r) => r.x), ys = rows.map((r) => r.y), e = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
@@ -28,16 +28,16 @@ const fitView = (rows, W = 800, H = 600) => {
   return { m, X: (x) => (x - cx) / m + W / 2, Y: (y) => (cy - y) / m + H / 2, view: { w: W, h: H } };
 };
 
-test("the Orion holes are two pads and two single holes, at Fit and zoomed in", () => {
+test("seven holes are two pads and two single holes, at Fit and zoomed in", () => {
   for (const zoom of [1, 4]) {
-    const f = fitView(ORION), m = f.m / zoom;
-    const screen = ORION.map((c) => ({ x: (c.x - 200) / m + 400, y: (-c.y) / m + 300 }));
-    const pads = collarPads(ORION, screen, m).map((p) => p.members);
+    const f = fitView(PADS), m = f.m / zoom;
+    const screen = PADS.map((c) => ({ x: (c.x - 200) / m + 400, y: (-c.y) / m + 300 }));
+    const pads = collarPads(PADS, screen, m).map((p) => p.members);
     assert.deepEqual(pads, [[0, 1, 2], [3], [4, 5], [6]], `zoom ${zoom}`);
   }
   // zoomed in 16 times the pad's holes are 37-44 px apart: each gets its own label
-  const m = fitView(ORION).m / 16, screen = ORION.map((c) => ({ x: c.x / m, y: -c.y / m }));
-  assert.ok(collarPads(ORION, screen, m).every((p) => p.members.length === 1));
+  const m = fitView(PADS).m / 16, screen = PADS.map((c) => ({ x: c.x / m, y: -c.y / m }));
+  assert.ok(collarPads(PADS, screen, m).every((p) => p.members.length === 1));
 });
 
 test("a pad drawn wide on screen labels each hole; a 25 m grid at Fit is not one pad (no chaining)", () => {
@@ -64,16 +64,16 @@ test("callout boxes clear what is drawn and stay on the view; no room -> null", 
   assert.deepEqual(placeLabels([{ x: 0, y: 50, w: 40 }, { x: 10, y: 52, w: 40 }, { x: 0, y: 80, w: 40 }], new RectIndex()), [0, 2]);
 });
 
-test("drawn: every Orion id appears once, pad ids in a box with their status swatch; singles keep their plain label", () => {
-  const f = fitView(ORION), ctx = fakeCtx();
+test("drawn: every id appears once, pad ids in a box with their status swatch; singles keep their plain label", () => {
+  const f = fitView(PADS), ctx = fakeCtx();
   const colours = { Complete: "#2e7d32", Abandoned: "#c62828", Planned: "#1565c0" };
-  const r = drawCallouts(ctx, ORION, f.X, f.Y, f.view, { colourOf: (c) => colours[c.status], dotR: 3.6, mPerPx: f.m });
+  const r = drawCallouts(ctx, PADS, f.X, f.Y, f.view, { colourOf: (c) => colours[c.status], dotR: 3.6, mPerPx: f.m });
   assert.deepEqual({ pads: r.pads, callouts: r.callouts, labels: r.labels }, { pads: 2, callouts: 2, labels: 2 });
-  assert.deepEqual(ctx.texts.map((t) => t.t).sort(), ORION.map((c) => c.hole_id).sort(), "each id once, none dropped");
+  assert.deepEqual(ctx.texts.map((t) => t.t).sort(), PADS.map((c) => c.hole_id).sort(), "each id once, none dropped");
   assert.equal(ctx.rects.length, 2, "two callout boxes");
   const inBox = (t) => ctx.rects.some((b) => t.x >= b.x0 && t.x <= b.x1 && t.y >= b.y0 && t.y <= b.y1);
-  for (const id of ["OR-26-01", "OR-26-02", "OR-26-03", "OR-26-05", "OR-26-06"]) assert.ok(inBox(ctx.texts.find((t) => t.t === id)), id);
-  for (const id of ["OR-26-04", "OR-26-07"]) assert.ok(!inBox(ctx.texts.find((t) => t.t === id)), id);
+  for (const id of ["ER-26-01", "ER-26-02", "ER-26-03", "ER-26-05", "ER-26-06"]) assert.ok(inBox(ctx.texts.find((t) => t.t === id)), id);
+  for (const id of ["ER-26-04", "ER-26-07"]) assert.ok(!inBox(ctx.texts.find((t) => t.t === id)), id);
   const [b1, b2] = ctx.rects; // the boxes do not overlap each other
   assert.ok(!(b1.x0 < b2.x1 && b2.x0 < b1.x1 && b1.y0 < b2.y1 && b2.y0 < b1.y1));
   // swatches: one per listed hole (3.5 px), plus one ring per pad
@@ -108,13 +108,13 @@ test("wired into the Maps plan (and so into Snapshot to Layout, which captures t
 
 // TASKS.csv #3405 — callout boxes and labels stay clear of rectangles the plan keeps (the Collars chip, the grid's edge labels)
 test("keepClear: no callout box or label lands on a kept rectangle", () => {
-  const f = fitView(ORION);
+  const f = fitView(PADS);
   const free = fakeCtx();
-  drawCallouts(free, ORION, f.X, f.Y, f.view, { dotR: 3.6, mPerPx: f.m });
+  drawCallouts(free, PADS, f.X, f.Y, f.view, { dotR: 3.6, mPerPx: f.m });
   const b = free.rects[0]; // wherever a box went when nothing was kept clear: keep that spot clear
   const keep = [{ x0: b.x0 - 2, y0: b.y0 - 2, x1: b.x1 + 2, y1: b.y1 + 2 }];
   const ctx = fakeCtx();
-  drawCallouts(ctx, ORION, f.X, f.Y, f.view, { dotR: 3.6, mPerPx: f.m, keepClear: keep });
+  drawCallouts(ctx, PADS, f.X, f.Y, f.view, { dotR: 3.6, mPerPx: f.m, keepClear: keep });
   const hit = (r) => r.x0 < keep[0].x1 && keep[0].x0 < r.x1 && r.y0 < keep[0].y1 && keep[0].y0 < r.y1;
   for (const r of ctx.rects) assert.ok(!hit(r), "a box on the kept rectangle");
 });

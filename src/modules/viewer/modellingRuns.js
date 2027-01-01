@@ -402,7 +402,7 @@ export function createModellingRuns(ctx, mcRef) {
     // TASKS.csv #318 — the extent must also contain this run's own control points and orientations, not
     // only the hole traces. Drillhole-derived ones always lie on a trace so this changes nothing for
     // them, but a mapped surface contact (or a drawn section contact, #98) can run kilometres past the
-    // drilling: measured on the Orion map, 129 contact points reached 2.4 km south of a 4-hole extent
+    // drilling: measured on a real geology map, 129 contact points reached 2.4 km south of a 4-hole extent
     // and every one of the 12 outcrop orientations sat outside it. The anisotropy centre above stays
     // anchored on the traces, as its comment requires.
     const extentApiPts = [...(reachLib ? [] : allApiPts), ...specs.flatMap((s) => [...s.points, ...s.orientations, ...(s.boxPts || [])])]; // boxPts: #4006, a fault from map traces reaches down dip

@@ -1,6 +1,6 @@
 // TASKS.csv #814 — Copernicus GLO-30 as an online terrain source, and the cross-check that tells a real peak from an
 // artifact in the AWS Terrain Tiles. Matt chose "C": offer Copernicus, and have the AWS source WARN about suspect cones
-// (never change them). At Orion the AWS tiles hold a ~300 m cone that GLO-30 does not have.
+// (never change them). At a project in northern BC the AWS tiles hold a ~300 m cone that GLO-30 does not have.
 //
 // Copernicus DEM GLO-30 (ESA / Airbus, free and open): a global 1 arc-second model (~30 m; longitude spacing widens
 // north of 50°), one cloud-optimised GeoTIFF per 1° x 1° cell on AWS Open Data (copernicus-dem-30m, no account), read
@@ -138,7 +138,7 @@ export async function fetchCopernicusTerrain({ lonMin, latMin, lonMax, latMax, t
 }
 
 // TASKS.csv #814 — a cone the AWS tiles show is an ARTIFACT when GLO-30 at the same place shows less than 30 % of its rise
-// and the two rises differ by more than 100 m. Measured: Orion's cones scored 0.07-0.24 (GLO-30 rise 18-57 m against
+// and the two rises differ by more than 100 m. Measured: the cones at a project in northern BC scored 0.07-0.24 (GLO-30 rise 18-57 m against
 // 156-409 m); real isolated landforms 0.32 (Devils Tower, a 150 m wide tower GLO-30's 30 m cells smooth) to 0.99
 // (Matterhorn), Shiprock 0.80, Mount Assiniboine 0.62.
 export const isArtifactCone = (awsRiseM, copRiseM) => copRiseM < 0.3 * awsRiseM && awsRiseM - copRiseM > 100;

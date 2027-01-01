@@ -1,6 +1,6 @@
 # Sample drillhole dataset
 
-A small synthetic dataset (6 holes, `OR-26-01` through `OR-26-06`) built to exercise every import
+A small synthetic dataset (6 holes, `ER-26-01` through `ER-26-06`) built to exercise every import
 type in GeoStrix at once. It's a plausible VMS-style property: a silicified/sulphide-bearing breccia
 target (`SILBX`) with a QSP/CHL/SIL alteration halo, quartz-sulphide veining, elevated Au-Ag-Cu-Zn-Pb-As
 assays, lower RQD in the broken breccia, a magnetic-susceptibility low through the altered zone
