@@ -613,7 +613,7 @@ const zAt = (p, l) => { let i = 1; while (i < p.length - 1 && p[i][0] < l) i++; 
  * Two contacts that cross fill nothing (which one is on top cannot be told). An overburden contact is the base of its band: filled up to
  * `ground` (a function of l), not down.
  */
-export function fillAreas(contacts, { minL, maxL, minZ, ground = null }) {
+export function fillAreas(contacts, { minL, maxL, minZ, ground = null, isCover = isOverburden }) { // isCover: #6144, the project's roles
   const lines = [];
   for (const c of contacts || []) {
     const p = c.toEdge ? extendToEdges(c.pts, minL, maxL) : leftToRight(c.pts);
@@ -630,7 +630,7 @@ export function fillAreas(contacts, { minL, maxL, minZ, ground = null }) {
   const cuts = [...xs].sort((m, n) => m - n), areas = [];
   for (const c of lines) {
     if (crossed.has(c.id)) continue;
-    const up = isOverburden(c.unit) && ground;
+    const up = isCover(c.unit) && ground;
     const rings = [];
     let top = [], bottom = [], at = null;
     const close = () => { if (top.length) rings.push([...top, ...bottom.reverse()]); top = []; bottom = []; };
@@ -639,7 +639,7 @@ export function fillAreas(contacts, { minL, maxL, minZ, ground = null }) {
       if (l0 < c.p[0][0] || l1 > c.p[c.p.length - 1][0] || l1 - l0 <= 0) continue;
       const mid = (l0 + l1) / 2, z = zAt(c.p, mid);
       // the next contact below in this slice (the base of an overburden band is not a floor for itself)
-      const under = up ? null : lines.filter((o) => o.id !== c.id && !isOverburden(o.unit) && o.p[0][0] <= l0 && o.p[o.p.length - 1][0] >= l1 && zAt(o.p, mid) < z).sort((m, n) => zAt(n.p, mid) - zAt(m.p, mid))[0];
+      const under = up ? null : lines.filter((o) => o.id !== c.id && !isCover(o.unit) && o.p[0][0] <= l0 && o.p[o.p.length - 1][0] >= l1 && zAt(o.p, mid) < z).sort((m, n) => zAt(n.p, mid) - zAt(m.p, mid))[0];
       const floor = (l) => (under ? zAt(under.p, l) : minZ);
       const hiAt = up ? (l) => Math.max(ground(l), zAt(c.p, l)) : (l) => zAt(c.p, l), loAt = up ? (l) => zAt(c.p, l) : floor;
       if (top.length && top[top.length - 1][0] !== l0) close();

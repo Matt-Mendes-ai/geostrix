@@ -134,7 +134,7 @@ import { crsCell } from "../lib/crsCell.js"; // TASKS.csv #1053; #1493 — papap
 const toExportCsv = async (rows, opts) => (await import("../lib/tabular.js")).toExportCsv(rows, opts);
 const FenceDiagramModal = lazyModal(() => import("../components/FenceDiagramModal.jsx")); // TASKS.csv #139  // TASKS.csv #301
 const CoreOrientationCalculator = lazyModal(() => import("../components/CoreOrientationCalculator.jsx"));  // TASKS.csv #301
-import { codesInUse, connectIntervals, effectiveCode, codeInfo, leftOutLayers, withoutLeftOut } from "../lib/modellingCodes.js"; // TASKS.csv #599; #4026
+import { isCoverUnit, shownRole, codesInUse, connectIntervals, effectiveCode, codeInfo, leftOutLayers, withoutLeftOut } from "../lib/modellingCodes.js"; // TASKS.csv #599; #4026
 import { outcropLegendGroup /* TASKS.csv #1437 */, ASSAY_ELEMENT_COLORS, assayColorFor, assayHueIndex /* #3879 */, categoryLegendGroups, assayLegendGroups, voxelLegendGroups, rasterLegendGroups, LEGEND_CATEGORY_KEYS, mapLayerLegendGroups, boundaryLegendGroups, surfaceSampleLegendGroup , numericLayerLegendGroups, geophysLegendGroups /* #2878 */, importedSurfaceLegendGroups /* #3762 */ } from "../lib/legendGroups.js"; // TASKS.csv #725; map / boundary / samples: #948
 // TASKS.csv #843 — the anomaly map (lib/anomalyMap.js + lib/thresholds.js) and its controls load only when used: off the startup bundle
 const SurfaceAnomalyControls = retryLazy(() => import("../components/SurfaceAnomalyControls.jsx"));
@@ -2974,15 +2974,15 @@ ${describeTrend(t)}` };
   const lithoGroupKey = (g) => `group:${g.id}`;
   // TASKS.csv #810 — what a drawn section contact can be tagged with: modelling codes and group names as well as the
   // logged codes, so a contact can feed a "X (code)" or group unit (the picker used to offer logged codes only)
-  const sectionUnitTags = useMemo(() => ({ codes: modellingCodeList.map((c) => c.name), groups: lithoGroups.filter((g) => (g.codes || []).length).map((g) => g.name), explicit: (explicitSurfaces || []).map((d) => d.name) /* #811 */,
+  const sectionUnitTags = useMemo(() => ({ codes: modellingCodeList.map((c) => c.name), groups: lithoGroups.filter((g) => (g.codes || []).length).map((g) => g.name), cover: Object.fromEntries([...litho_units, ...modellingCodeList.map((c) => c.name), ...lithoGroups.map((g) => g.name)].map((n) => [n, isCoverUnit(n, modellingCodes, mcGroupOf, mcodeDefaultRole)])) /* #6144 */, explicit: (explicitSurfaces || []).map((d) => d.name) /* #811 */,
     // TASKS.csv #868 — the logged unit an explicit surface is the upper contact of: its lines snap to that unit's tops
-    explicitUnits: Object.fromEntries((explicitSurfaces || []).filter((d) => d.contact !== "lower").map((d) => [d.name, (d.unit || d.name).trim()])) }), [modellingCodeList, lithoGroups, explicitSurfaces]);
+    explicitUnits: Object.fromEntries((explicitSurfaces || []).filter((d) => d.contact !== "lower").map((d) => [d.name, (d.unit || d.name).trim()])) }), [modellingCodeList, modellingCodes, unitLayers.litho, lithoGroups, explicitSurfaces]);
   // Returns the group object for a `group:` key (null if it was deleted since), else the raw code.
   const resolveLithoTarget = (v) => (isLithoGroupKey(v) ? (lithoGroups.find((g) => g.id === v.slice(6)) || null) : isMcodeKey(v) ? { kind: "mcode", name: v.slice(6) } : v); // #599 mcode:
   // A group's role comes from its member codes: shared role if every member agrees, else null
   // ("mixed" — no badge, no guessing). Cross-cutting if ANY member is, which is what keeps a group
   // off the Stack picker under the same safety rail a raw fault/dyke/breccia code already gets.
-  const lithoGroupRole = (g) => { const roles = new Set((g.codes || []).map(roleForLithology)); return roles.size === 1 ? [...roles][0] : null; };
+  const lithoGroupRole = (g) => { const roles = new Set((g.codes || []).map(roleForLithology)); return shownRole(roles.size === 1 ? [...roles][0] : null, g, modellingCodes, mcGroupOf, mcodeDefaultRole); }; // #6144: a role set by hand wins
   const lithoGroupCrossCuts = (g) => (g.codes || []).some((c) => isCrossCuttingRole(roleForLithology(c)));
   const alt_units = distinctValues(layers.alt || []).map(([v]) => v);
   const vein_units = veinSourceUnits(layers, modellingCodes, lithoGroups); // TASKS.csv #144; lithology vein codes: #2226

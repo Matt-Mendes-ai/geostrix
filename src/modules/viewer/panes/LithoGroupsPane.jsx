@@ -39,7 +39,7 @@ function SameRock({ litho, lithoGroups, addLithoGroup }) {
   );
 }
 
-function GroupCard({ g, open, setOpen, crossCuts, role, all, lithoGroups, update, remove, askPrompt }) {
+function GroupCard({ g, open, setOpen, crossCuts, role, setRole /* #6144: under Modelling codes, wins over the codes */, all, lithoGroups, update, remove, askPrompt }) {
   const codes = g.codes || [], [before, after] = tr("Role: {role}", { role: "\u0001" }).split("\u0001"), Mark = open ? ChevronDown : ChevronRight;
   return (
     <div className="tl-card lg-group" data-open={open || undefined}>
@@ -47,8 +47,8 @@ function GroupCard({ g, open, setOpen, crossCuts, role, all, lithoGroups, update
         <input type="color" value={g.color || "#8a7fbf"} onChange={(e) => update(g.id, { color: e.target.value })} title={tr("Surface / legend colour for this group")} aria-label={tr("Colour of {name}", { name: g.name })} />
         <button type="button" data-btn-own="" className="lg-open" aria-expanded={open} title={open ? g.name : `${g.name}: ${tr("Choose which codes belong to this group")}`} onClick={() => setOpen(open ? null : g.id)}>
           <span className="lg-name"><bdi>{g.name}</bdi></span>
-          {crossCuts && <span className="lg-badge lg-badge--cut" title={tr("Contains a cross-cutting code (fault/dyke/breccia) — excluded from the Stratigraphic stack, same rail as a raw cross-cutting code")}>{tr("X-cut")}</span>}
-          {!crossCuts && role === "overburden" && <span className="lg-badge" title={tr("Every member is overburden — modelled as an overburden_base surface")}>{tr("OB")}</span>}
+          {crossCuts && role !== "overburden" && <span className="lg-badge lg-badge--cut" title={tr("Contains a cross-cutting code (fault/dyke/breccia) — excluded from the Stratigraphic stack, same rail as a raw cross-cutting code")}>{tr("X-cut")}</span>}
+          {role === "overburden" && <span className="lg-badge" title={setRole ? tr("Modelling codes") : tr("Every member is overburden — modelled as an overburden_base surface")}>{tr("OB")}</span>}
           <small>{num(codes.length)}</small><Mark size={14} className={open ? undefined : "sp-flip"} />
         </button>
       </div>
@@ -64,10 +64,10 @@ function GroupCard({ g, open, setOpen, crossCuts, role, all, lithoGroups, update
             );
           })}
         </div>
-        {codes.length > 0 && groupNameHint(g) && <div style={muted}>{tr("Its name suggests {role}: set that in Modelling codes if it is what you mean.", { role: tr(groupNameHint(g)) })}</div>}
+        {codes.length > 0 && !setRole && groupNameHint(g) && <div style={muted}>{tr("Its name suggests {role}: set that in Modelling codes if it is what you mean.", { role: tr(groupNameHint(g)) })}</div>}
         <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
           {/* TASKS.csv #2052 — one rule for the group's role, said here */}
-          <span style={{ ...muted, flex: 1 }} title={codes.length ? tr("Role: {role}, from its codes (Modelling codes, the implicit picker and the stack all read it).", { role: tr(groupMemberRole(g)) }) : undefined}>{codes.length > 0 && <>{before}<b>{tr(groupMemberRole(g))}</b>{after}</>}</span>
+          <span style={{ ...muted, flex: 1 }} title={setRole ? tr("Modelling codes") : codes.length ? tr("Role: {role}, from its codes (Modelling codes, the implicit picker and the stack all read it).", { role: tr(groupMemberRole(g)) }) : undefined}>{codes.length > 0 && <>{before}<b>{tr(setRole || groupMemberRole(g))}</b>{after}</>}</span>
           <MoreMenu title={tr("More")} down fit>
             <button type="button" className="gs-btn gs-btn--sm" onClick={menuItem(() => askPrompt("Rename lithology group:", g.name, (name) => { if (name && name.trim()) update(g.id, { name: name.trim() }); }))}>{tr("Rename")}</button>
             <button type="button" className="gs-btn gs-btn--sm" style={{ color: "var(--color-danger-icon)" }} title={tr("Delete lithology group \"{name}\" (its codes stay in the log, just ungrouped)", { name: g.name })} onClick={menuItem(async () => { if (await askConfirm(tr("Delete lithology group \"{name}\"? Its codes stay in the log — they just stop being modelled together.", { name: g.name }))) remove(g.id); })}>{tr("Delete")}</button>
@@ -79,7 +79,7 @@ function GroupCard({ g, open, setOpen, crossCuts, role, all, lithoGroups, update
 }
 
 // TASKS.csv #5779 group 17 (Matt, 2026-12-27: "build all five as drawn") — a card for one rock under several codes, a card per group, the suggestions, then New group
-export default function LithoGroupsPane({ addLithoGroup, askPrompt, emptyPaneHint, expandedLithoGroupId, layers, lithoGroupCrossCuts, lithoGroupRole, lithoGroups, lithoUnitsAll, litho_units, paneHeader, removeLithoGroup, setExpandedLithoGroupId, toolPane, updateLithoGroup }) {
+export default function LithoGroupsPane({ addLithoGroup, askPrompt, emptyPaneHint, expandedLithoGroupId, layers, lithoGroupCrossCuts, lithoGroupRole, lithoGroups, lithoUnitsAll, litho_units, paneHeader, removeLithoGroup, setRoleOf, setExpandedLithoGroupId, toolPane, updateLithoGroup }) {
   if (toolPane !== "groups") return null;
   const none = lithoGroups.length === 0, noneYet = none && <div style={muted}>{tr("No groups yet.")}</div>;
   return (<>
@@ -91,7 +91,7 @@ export default function LithoGroupsPane({ addLithoGroup, askPrompt, emptyPaneHin
         {groupOverlaps(lithoGroups).map((o) => ( // TASKS.csv #1685 — a saved project with a code in two groups: the tools would disagree
           <div key={o.code} style={amberBox}>{tr("{code} is in {n} groups ({groups}): the tools would read different memberships. Click it in the group it belongs to, and it leaves the others.", { code: o.code, n: o.groups.length, groups: o.groups.join(", ") })}</div>
         ))}
-        {lithoGroups.map((g) => <GroupCard key={g.id} g={g} open={expandedLithoGroupId === g.id} setOpen={setExpandedLithoGroupId} crossCuts={lithoGroupCrossCuts(g)} role={lithoGroupRole(g)} all={lithoUnitsAll} lithoGroups={lithoGroups} update={updateLithoGroup} remove={removeLithoGroup} askPrompt={askPrompt} />)}
+        {lithoGroups.map((g) => <GroupCard key={g.id} g={g} open={expandedLithoGroupId === g.id} setOpen={setExpandedLithoGroupId} crossCuts={lithoGroupCrossCuts(g)} role={lithoGroupRole(g)} setRole={setRoleOf?.(g)} all={lithoUnitsAll} lithoGroups={lithoGroups} update={updateLithoGroup} remove={removeLithoGroup} askPrompt={askPrompt} />)}
         <Suspense fallback={noneYet && <div className="tl-card">{noneYet}</div>}><LithoSuggestBox noneYet={noneYet} /></Suspense>{/* TASKS.csv #2004 — codes that name the same rock, proposed into groups from their meaning */}
       </>) }]}
       action={{ label: tr("New group"), icon: <Plus size={14} />, onClick: () => askPrompt("New lithology group name:", "", (name) => { if (name && name.trim()) setExpandedLithoGroupId(addLithoGroup({ name: name.trim() })); }), title: tr("New lithology group") }} />

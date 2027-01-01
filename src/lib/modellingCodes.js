@@ -67,6 +67,11 @@ export function isCoverUnit(target, mc, groupOf, defaultRole) {
   const name = target && typeof target === "object" ? target.name : (target && groupOf?.(target)) || target;
   return !!name && codeInfo(mc, name, defaultRole).role === "overburden";
 }
+// TASKS.csv #6144 — the role a list shows for that unit: `role` (read from its name or its codes), except where the rule above says otherwise about cover
+export function shownRole(role, target, mc, groupOf, defaultRole) {
+  if (isCoverUnit(target, mc, groupOf, defaultRole)) return "overburden";
+  return role === "overburden" ? codeInfo(mc, target && typeof target === "object" ? target.name : groupOf?.(target) || target, defaultRole).role : role;
+}
 
 // Per hole, top-down runs of one code: touching rows with the same effective code merge (row splits are
 // not contacts, #354). A run records whether something touches it from above (`above`: the run above, or

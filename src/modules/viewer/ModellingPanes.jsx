@@ -10,7 +10,7 @@ import { useMachineMemoryGB, fetchFits } from "../../lib/fetchMemory.js"; // TAS
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { withChangeLog } from "../../lib/explicitLog.js"; // TASKS.csv #878
 import { roleForLithology, isOverturnedValue } from "../../lib/layers.js"; // group roles: #2052
-import { isCoverUnit, codedRuns, topsForCode, basesForCode, codeInfo, overburdenBases, leftOutLayers, leftOutIn, isLeftOutUnit } from "../../lib/modellingCodes.js"; // TASKS.csv #871; #1684
+import { isCoverUnit, shownRole, codedRuns, topsForCode, basesForCode, codeInfo, overburdenBases, leftOutLayers, leftOutIn, isLeftOutUnit } from "../../lib/modellingCodes.js"; // TASKS.csv #871; #1684
 import { pileFromRuns, absentTops, orderFromHoles } from "../../lib/pileTops.js"; // TASKS.csv #2921; orderFromHoles: #2926
 import { holesOrderPlan } from "../../lib/holesOrder.js"; // TASKS.csv #3994 — Sort by the holes
 import { addAllCandidates } from "../../lib/stackAddAll.js"; // TASKS.csv #3999 — Add all
@@ -286,7 +286,7 @@ export default function ModellingPanes(props) {
   // #599); recomputed only when the logs, the modelling codes or the groups change
   // TASKS.csv #2532 (review #2486) — a raw lithology code's role: the one set for it in Modelling codes when listed there, else the guess from its name
   const mcodeRole = useMemo(() => new Map((modellingCodeList || []).map((c) => [c.name, c.role])), [modellingCodeList]);
-  const rawRole = (u) => mcodeRole.get(u) || roleForLithology(u);
+  const rawRole = (u) => shownRole(mcodeRole.get(u) || roleForLithology(u), u, modellingCodes, mcGroupOf, mcodeDefaultRole); // #6144
   const setExplicitLogged = useMemo(() => withChangeLog(setExplicitSurfaces), [setExplicitSurfaces]);
   // TASKS.csv #901 — the Explicit surface pane's scene handles: one object while its parts are the same (it was a new
   // object every render, so the pane's effects that list it re-ran on every render)
@@ -620,7 +620,7 @@ export default function ModellingPanes(props) {
         {toolPane === "mapmodel" && <MapModelPane {...{ MapModelPanel, collars, desurveyMethod, implicitBusy, implicitGroupRef, implicitMeshesRef, layers, leftOutNote, mapLayers, originRef, paneHeader, runMapModel, setImplicitSurfaces, setNotices, surfaceStructures, survey, terrain, toolPane }} />}{/* TASKS.csv #817 */}
         {toolPane === "explicit" && <ExplicitPane {...{ ExplicitSurfacePanel, askPrompt, explicitPickFor, explicitScene, explicitSnap, explicitSurfaces, explicitTrend, implicitMeshesRef, implicitSurfaces, lithoGroups, litho_units, mapLayers, modellingCodeList, paneHeader, removeImplicitSurface, sectionImages, sections, setDigitizeImageId, setExplicitLogged, setExplicitPickFor, setExplicitSnap, setExplicitSurfaces, surfaceStructures, terrain, toolPane, topsOfUnit, tracesSeq }} />}
         {toolPane === "mcodes" && <CodesPane {...{ emptyPaneHint, litho_units, mcodesPane, paneHeader, toolPane }} />}
-        {toolPane === "groups" && <LithoGroupsPane {...{ addLithoGroup, askPrompt, emptyPaneHint, expandedLithoGroupId, layers, lithoGroupCrossCuts, lithoGroupRole, lithoGroups, lithoUnitsAll, litho_units, paneHeader, removeLithoGroup, setExpandedLithoGroupId, toolPane, updateLithoGroup }} />}
+        {toolPane === "groups" && <LithoGroupsPane {...{ setRoleOf: (g) => (modellingCodes?.codes || []).find((c) => c.name === g.name)?.role || null /* #6144 */, addLithoGroup, askPrompt, emptyPaneHint, expandedLithoGroupId, layers, lithoGroupCrossCuts, lithoGroupRole, lithoGroups, lithoUnitsAll, litho_units, paneHeader, removeLithoGroup, setExpandedLithoGroupId, toolPane, updateLithoGroup }} />}
         {toolPane === "correlation" && <CorrelationPane {...{ SurfaceGeologyProjection, collars, emptyPaneHint, litho_units, mapConstraint, mapLayers, mcodesPane, paneHeader, projectMapContact, setFenceOpen, setMapConstraint, surfaceStructures, terrain, toolPane }} />}
         {toolPane === "geoml" && <GeomlPane {...{ PredictivePanel, assayElements, assays, clipToTopo, collars, desurveyMethod, layers, leftOutNote, lithoGroups, modellingCodes, paneHeader, setNotices, survey, surfaceStructures /* #5244 */, terrain, toolPane, trendFor, visibleHoles }} />}
         {toolPane === "implicit" && <ImplicitPane {...{ clusterGuard, clusterNote, implicitCount, implicitSurfaces, collars, emptyPaneHint, gempyTitle, implicitBusy, implicitTarget, includeSectionContacts, leftOutCodes, leftOutNote, lithoGroupCrossCuts, lithoGroupKey, lithoGroupRole, lithoGroups, litho_units, mcodeNames, mcodeRole, modellingCodeList, paneHeader, rawRole, runImplicitModel, sections, sensBudget, sensN, sensSigmaDeg, sensSigmaPos, setImplicitTarget, setIncludeSectionContacts, setSensBudget, setSensN, setSensSigmaDeg, setSensSigmaPos, toolPane, panel }} />}

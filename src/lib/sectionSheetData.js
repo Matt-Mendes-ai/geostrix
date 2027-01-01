@@ -64,12 +64,13 @@ export function sectionSheetData(shown, { contacts = [], textFont, asTable = fal
   const litho = `${LAYER_META.litho.label}: `;
   const rocks = merged((data.intervals || []).filter((r) => String(r.label).startsWith(litho)).map((r) => ({ hole_id: r.hole_id, from: r.from, to: r.to, color: r.color, label: r.label.slice(litho.length) })));
   const { name, epsg, crsSet } = data.project || {};
+  const coverOf = data.unitTags?.cover || {}, coverNow = [...new Set(contacts.map((c) => c.unit))].filter((u) => u in coverOf).map((u) => [u, coverOf[u]]);
   return {
     section: data.section, ...(data.bent ? { bent: true } : {}) /* #5805 */, rlOffset: data.rlOffset || 0, title: data.title || "", textFont, wrongPaths: data.wrongPaths || null,
     holes: data.holes.map(({ hole_id, trace, runs, assumed, noDirection, world }) => ({ hole_id, trace: trace.map(({ x, y, z, md }) => ({ x, y, z, md })), ...(runs ? { runs } : {}), ...(assumed?.length ? { assumed } : {}), ...(data.bent && data.bestRule?.trueWidth && world ? { world } : {}) /* #5807 */, ...(noDirection ? { noDirection } : {}) })),
     plannedHoles: (data.plannedHoles || []).map((h) => ({ name: h.name, trace: h.trace.map(({ x, y, z }) => ({ x, y, z })) })),
     elevationProfile: data.elevationProfile || null, elevationProfileWide: data.elevationProfileWide || null,
-    surfaceTraces: data.surfaceTraces || [], contacts, project: { name, epsg, crsSet }, results, marks, rocks, ...(asTable ? { asTable } : {}), /* #5790 */ ...(noDistance ? { noDistance } : {}), /* #5844 */ ...(names ? { names } : {}), // #5858: only once chosen
+    surfaceTraces: data.surfaceTraces || [], contacts, ...(coverNow.length ? { unitTags: { cover: Object.fromEntries(coverNow) } } : {}) /* #6144: kept with the sheet */, project: { name, epsg, crsSet }, results, marks, rocks, ...(asTable ? { asTable } : {}), /* #5790 */ ...(noDistance ? { noDistance } : {}), /* #5844 */ ...(names ? { names } : {}), // #5858: only once chosen
     ...(edits ? { callouts: edits } : {}), // #6063: the call-outs taken off, and the typed ones
     classes: present.map((i, k) => [`${items[i][0]} ${group.key.slice("assay_".length)}`, cols[k], ...(i === 0 && items.length > 1 ? [true /* thin */] : [])]), // "1–3 g/t Au"
   };

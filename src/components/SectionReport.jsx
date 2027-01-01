@@ -449,7 +449,8 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   const lz = (c) => c.points.map((p) => [along(p.x, p.y), p.z]);
   const ground = elevationProfile?.length > 1 ? (l) => { const e = elevationProfile; let i = 1; while (i < e.length - 1 && e[i].d < l) i++; const a = e[i - 1], b = e[i]; return b.d === a.d ? b.z : a.z + ((l - a.d) * (b.z - a.z)) / (b.d - a.d); } : null;
   const uppers = contacts.filter((c) => (c.kind || "contact") === "contact"), outlines = contacts.filter((c) => c.kind === "outline");
-  const filled = fillAreas(uppers.map((c) => ({ id: c.id, unit: c.unit, pts: lz(c), toEdge: c.toEdge })), { minL, maxL, minZ, ground });
+  const isCover = (unit) => data.unitTags?.cover?.[unit] ?? isOverburden(unit); // #6144: the role modelling uses; a name the project does not know, or a saved sheet: by the name
+  const filled = fillAreas(uppers.map((c) => ({ id: c.id, unit: c.unit, pts: lz(c), toEdge: c.toEdge })), { minL, maxL, minZ, ground, isCover });
   const colourOf = new Map(contacts.map((c) => [c.unit, c.color || INK]));
   const ringPts = (r) => str(r.map(([l, zz]) => [sx(l), sz(zz)]));
   const solids = surfaceTraces.map((s) => ({ id: s.id, color: s.color, rings: closedRings(s.segs) })).filter((s) => s.rings.length);
@@ -825,8 +826,8 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
       ))}
       <g clipPath={`url(#${clip})`}>
         <g data-fills="" clipPath={clipGround ? `url(#${clip}Ground)` : undefined}>
-          {filled.areas.filter((a) => !isOverburden(a.unit)).map((a) => a.rings.map((r, i) => <polygon key={`${a.id}${i}`} data-fill={a.unit} points={ringPts(r)} fill={colourOf.get(a.unit)} fillOpacity="0.35" />))}
-          {filled.areas.filter((a) => isOverburden(a.unit)).map((a) => a.rings.map((r, i) => <polygon key={`${a.id}${i}`} data-fill={a.unit} points={ringPts(r)} fill="#e9e0c4" />))}
+          {filled.areas.filter((a) => !isCover(a.unit)).map((a) => a.rings.map((r, i) => <polygon key={`${a.id}${i}`} data-fill={a.unit} points={ringPts(r)} fill={colourOf.get(a.unit)} fillOpacity="0.35" />))}
+          {filled.areas.filter((a) => isCover(a.unit)).map((a) => a.rings.map((r, i) => <polygon key={`${a.id}${i}`} data-fill={a.unit} points={ringPts(r)} fill="#e9e0c4" />))}
           {solids.map((s) => s.rings.map((r, i) => <polygon key={`${s.id}${i}`} data-fill="" points={ringPts(r)} fill={s.color} fillOpacity="0.45" />))}
           {outlines.map((c) => <g key={c.id}><polygon points={str(c.points.map(P))} fill="#ffffff" /><polygon data-fill={c.unit} points={str(c.points.map(P))} fill={c.color || INK} fillOpacity="0.6" /><polygon points={str(c.points.map(P))} fill={`url(#${clip}Hatch)`} stroke={c.color || INK} strokeWidth="1.6" strokeDasharray={c.inferred ? "7 5" : undefined} /></g>)}
         </g>
