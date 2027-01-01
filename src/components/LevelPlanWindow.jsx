@@ -313,9 +313,10 @@ export default function LevelPlanWindow({ planCtx, zRange, defaultRl, at = null 
   const inp = { width: 72, background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 6, padding: "6px 8px", fontSize: "var(--font-size-base)", color: "var(--color-text)" };
   const tick = { display: "flex", alignItems: "center", gap: 5, height: 32, fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)" };
   const warn = { color: "var(--color-warn-text)", fontSize: "var(--font-size-sm)" };
-  const chip = (name, value, title) => <span className="ge-stat" title={title}>{name} <b>{value}</b></span>;
-  // what the project has, not what this RL cuts, sets the room the counts keep, so a different RL never moves a row (#3970)
-  const inputs = ctxRef.current(), countsRoom = 330 + ((inputs.voxelModels || []).length ? 105 : 0) + (Object.keys(inputs.implicitMeshes || {}).length ? 115 : 0);
+  // #6149 — the counts take the room they need in any language and text size, and go on a line of their own when the row is full: a guess in px cut the first one. What the project has, not what this RL
+  // cuts, keeps its room (not shown while it has no count, before the others), so a different RL never moves a row (#3970)
+  const chip = (name, value, title, { on = true, of = (inputs.traces || []).length } = {}) => <span key={name} className="ge-stat" title={title} style={on ? undefined : { order: -1, visibility: "hidden" }}>{name} <b style={{ display: "inline-block", minWidth: `${String(of).length}ch` }}>{value}</b></span>;
+  const inputs = ctxRef.current(), nModels = (inputs.voxelModels || []).length, nSurfaces = Object.keys(inputs.implicitMeshes || {}).length;
   const figure = (
         <svg ref={svgRef} width={W} height={H} viewBox={`0 0 ${W} ${H}`} fontFamily="'Segoe UI', system-ui, Arial, sans-serif" role="img" aria-label={tr("Level plan at {rl} m", { rl })} onClick={onClick} onMouseDown={onDown} onMouseMove={onMove} onMouseUp={onUp} onDoubleClick={() => !drawing && setView(null)} style={{ display: "block", background: "#ffffff", border: "1px solid var(--color-border)", borderRadius: 6, cursor: drawing ? "crosshair" : "grab", position: "absolute", left: 0, top: 0 }}>
           <g key={`plan${dataKey}`}>{/* #2929 — one build's layers, replaced whole on an RL change */}
@@ -386,12 +387,12 @@ export default function LevelPlanWindow({ planCtx, zRange, defaultRl, at = null 
         </Field>
         <label style={tick} title={tr("Off to start with above {n} pierce points: hover a pierce point for its hole id", { n: LABELS_AUTO_MAX })}><input type="checkbox" checked={labels} onChange={(e) => setLabels(e.target.checked)} />{tr("Hole ids")}</label>
         <label style={tick} title={tr("Frame the holes that are in the slab (zoomed in) instead of the whole project (a fixed frame as the RL moves)")}><input type="checkbox" checked={fitSlab} onChange={(e) => setFitSlab(e.target.checked)} />{tr("Fit to slab")}</label>
-        <div style={{ flex: `1 1 ${countsRoom}px`, minWidth: 0, height: 32, overflow: "hidden", display: "flex", gap: 7, alignItems: "center", justifyContent: "flex-end", whiteSpace: "nowrap", fontSize: "var(--font-size-sm)", color: "var(--color-text)" }}>{/* #3970 — a fixed height */}
+        <div style={{ flex: "1 0 auto", maxWidth: "100%", minHeight: 32, display: "flex", flexWrap: "wrap", gap: 7, alignItems: "center", justifyContent: "flex-end", whiteSpace: "nowrap", fontSize: "var(--font-size-sm)", color: "var(--color-text)" }}>
           {chip(tr("Pierce points"), pierceCount)}
           {chip(tr("Holes in slab"), inSlab)}
-          {idLabels && chip(tr("Labels left out"), idLabels.hidden, tr("Hole ids: 'ID +n' means n more hole(s) within a few pixels (hover for the list); {hidden} label(s) did not fit. Zoom in, or hover a pierce point.", { hidden: idLabels.hidden }))}{/* #2212 */}
-          {data.voxelSlices.length > 0 && chip(tr("Models cut"), data.voxelSlices.length)}
-          {data.surfaceCuts.length > 0 && chip(tr("Surfaces cut"), data.surfaceCuts.length)}
+          {chip(tr("Labels left out"), idLabels?.hidden ?? 0, idLabels && tr("Hole ids: 'ID +n' means n more hole(s) within a few pixels (hover for the list); {hidden} label(s) did not fit. Zoom in, or hover a pierce point.", { hidden: idLabels.hidden }), { on: !!idLabels })}{/* #2212 */}
+          {nModels > 0 && chip(tr("Models cut"), data.voxelSlices.length, undefined, { on: data.voxelSlices.length > 0, of: nModels })}
+          {nSurfaces > 0 && chip(tr("Surfaces cut"), data.surfaceCuts.length, undefined, { on: data.surfaceCuts.length > 0, of: nSurfaces })}
         </div>
       </div>
       {leftOut > 0 && <div style={warn}>{tr("{n} hole(s) with a suspect collar elevation are outside this range (Data QC lists them)", { n: leftOut })}</div>}{/* #3029 */}

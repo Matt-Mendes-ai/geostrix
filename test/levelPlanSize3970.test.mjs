@@ -29,7 +29,10 @@ test("#3970 nothing in the dialog's size depends on the RL: fixed dialog, measur
   assert.match(s, /const s = Math\.min\(\(W - 2 \* PAD\) \/ \(x1 - x0\), \(H - 2 \* PAD\) \/ \(y1 - y0\)\);/, "equal E / N scale");
   assert.match(s, /view, W, H\]\);/, "the frame follows the plot box");
   // the rows around the plot
-  assert.match(s, /flex: `1 1 \$\{countsRoom\}px`, minWidth: 0, height: 32, overflow: "hidden"/, "the counts: a fixed-height box, its width from what the project has, not from what this RL cuts");
+  // #6149 — the counts take their own width, in any language and text size (a width in px cut the first one); what the project has keeps its room when this RL cuts none of it
+  assert.match(s, /flex: "1 0 auto", maxWidth: "100%", minHeight: 32, display: "flex", flexWrap: "wrap"/); assert.doesNotMatch(s, /countsRoom/);
+  assert.match(s, /style=\{on \? undefined : \{ order: -1, visibility: "hidden" \}\}/); assert.match(s, /minWidth: `\$\{String\(of\)\.length\}ch`/);
+  for (const re of [/\{nModels > 0 && chip\(tr\("Models cut"\)/, /\{nSurfaces > 0 && chip\(tr\("Surfaces cut"\)/, /\{chip\(tr\("Labels left out"\), idLabels\?\.hidden \?\? 0/]) assert.match(s, re);
   assert.match(s, /<select value=\{activeLayer\} disabled=\{!layerKeys\.length\}/, "Colour holes by keeps its place at an RL with no log");
   assert.match(s, /height: 34, overflowY: "auto"/, "the legend row scrolls");
   assert.match(s, /flex: "0 0 auto", height: "1\.6em", display: "flex"/, "the note row");
